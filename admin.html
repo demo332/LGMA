@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin · LGMA</title>
+  <link rel="icon" id="favicon" type="image/png" href="data:," />
+  <script src="logo.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <div class="bg-glow g1"></div><div class="bg-glow g2"></div>
+
+  <!-- ========== CONNEXION ========== -->
+  <section class="login" id="loginView" hidden>
+    <form class="login-card" id="loginForm" autocomplete="on">
+      <img data-logo class="login-logo" alt="LGMA" />
+      <h1>Espace admin</h1>
+      <p class="muted">Connecte-toi pour gérer les commandes.</p>
+      <label class="field"><span>E-mail</span><input type="email" id="loginEmail" autocomplete="username" required /></label>
+      <label class="field"><span>Mot de passe</span><input type="password" id="loginPass" autocomplete="current-password" required /></label>
+      <p class="login-error" id="loginError"></p>
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Se connecter</button>
+      <div class="demo-box" id="demoBox" hidden>
+        <b>Firebase n'est pas encore configuré.</b>
+        <span>Remplis <code>firebase-config.js</code> pour activer la vraie connexion. En attendant, tu peux voir le panel avec des fausses commandes.</span>
+        <button class="btn btn-ghost btn-block" type="button" id="demoBtn">Voir la démo →</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ========== PANEL ========== -->
+  <div class="app" id="appView" hidden>
+    <aside class="sidebar">
+      <a class="side-brand" href="index.html" title="Voir le site"><img data-logo alt="LGMA" /></a>
+      <nav class="side-nav" id="sideNav">
+        <button data-view="overview" class="on"><span class="ni">◎</span><span>Vue d'ensemble</span></button>
+        <button data-view="list"><span class="ni">☰</span><span>Commandes</span><em class="nav-badge" id="badgeNew"></em></button>
+        <button data-view="kanban"><span class="ni">▦</span><span>Suivi (tableau)</span></button>
+      </nav>
+      <div class="side-legend">
+        <p class="side-title">Statuts</p>
+        <ul id="legend"></ul>
+      </div>
+      <div class="side-foot">
+        <div class="me"><span class="avatar" id="meAvatar">A</span><div><b id="meName">Admin</b><small id="meMail"></small></div></div>
+        <button class="icon-btn" id="logoutBtn" title="Se déconnecter">⏻</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="viewTitle">Vue d'ensemble</h1>
+          <p class="muted" id="viewSub"></p>
+        </div>
+        <div class="top-actions">
+          <div class="search">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search" type="search" placeholder="Rechercher : nom, métier, tél…" autocomplete="off" />
+            <kbd>/</kbd>
+          </div>
+          <span class="live-pill" id="livePill"><i></i>En direct</span>
+          <button class="btn btn-ghost btn-sm" id="exportBtn" title="Exporter en CSV (Excel)">⇩ Export</button>
+        </div>
+      </header>
+      <div class="demo-banner" id="demoBanner" hidden>Mode démo : ce sont de fausses commandes. Configure Firebase pour voir les vraies.</div>
+
+      <!-- VUE D'ENSEMBLE -->
+      <section class="view" id="view-overview">
+        <div class="kpis" id="kpis"></div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h3>⚡ À traiter en priorité</h3><button class="link" data-goto="list" data-tab="nouvelle">Tout voir →</button></div>
+            <div id="priorityList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>📈 Commandes sur 14 jours</h3><span class="muted small" id="chartTotal"></span></div>
+            <div class="chart" id="chart"></div>
+            <div class="pipe" id="pipe"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel"><div class="panel-head"><h3>🏷️ Secteurs qui commandent</h3></div><div id="topSectors"></div></div>
+          <div class="panel"><div class="panel-head"><h3>🧩 Options les plus choisies</h3></div><div id="topOptions"></div></div>
+        </div>
+      </section>
+
+      <!-- LISTE -->
+      <section class="view" id="view-list" hidden>
+        <div class="tabs" id="tabs"></div>
+        <div class="filters">
+          <select id="fSector"><option value="">Tous les secteurs</option></select>
+          <select id="fSort">
+            <option value="recent">Plus récentes d'abord</option>
+            <option value="old">Plus anciennes d'abord</option>
+            <option value="totalDesc">Montant ↓</option>
+            <option value="totalAsc">Montant ↑</option>
+          </select>
+          <label class="check"><input type="checkbox" id="fUnseen" /> Non lues seulement</label>
+          <span class="muted small" id="listCount"></span>
+        </div>
+        <div class="table">
+          <div class="tr th">
+            <span>Client</span><span>Activité</span><span>Formule</span><span>Total</span><span>Reçue</span><span>Statut</span>
+          </div>
+          <div id="rows"></div>
+        </div>
+      </section>
+
+      <!-- KANBAN -->
+      <section class="view" id="view-kanban" hidden>
+        <p class="muted small hint">Glisse une carte d'une colonne à l'autre pour changer son statut.</p>
+        <div class="board" id="board"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========== FICHE COMMANDE ========== -->
+  <div class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-bg" data-close></div>
+    <aside class="drawer-panel" id="drawerPanel"></aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="data.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
