@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LGMA — Votre site internet pro dès 50€/mois</title>
   <meta name="description" content="LGMA crée le site internet de votre entreprise : design sur mesure, prise de rendez-vous, commande en ligne, QR code… dès 50€ par mois." />
-  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="icon" id="favicon" type="image/png" href="data:," />
+  <script src="logo.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -22,8 +23,7 @@
   <!-- NAV -->
   <header class="nav" id="nav">
     <a href="#top" class="brand" aria-label="LGMA accueil">
-      <img src="logo.svg" alt="" width="38" height="38" />
-      <span class="brand-name">LGMA<span class="dot">.</span></span>
+      <img data-logo class="brand-logo" alt="LGMA" width="84" height="58" />
     </a>
     <nav class="nav-links" id="navLinks">
       <a href="#offre">Offre</a>
@@ -187,7 +187,7 @@
     <!-- CTA / CONTACT -->
     <section class="section" id="contact">
       <div class="cta-box reveal">
-        <img src="logo.svg" alt="" width="64" height="64" class="cta-logo" />
+        <img data-logo class="cta-logo" alt="LGMA" width="260" height="179" />
         <h2>Prêt à avoir <span class="grad">un vrai site ?</span></h2>
         <p>Commandez en 2 minutes ou écrivez-nous, on répond vite.</p>
         <div class="hero-cta center">
@@ -199,7 +199,7 @@
   </main>
 
   <footer class="footer">
-    <div class="brand"><img src="logo.svg" alt="" width="30" height="30" /><span class="brand-name">LGMA<span class="dot">.</span></span></div>
+    <div class="brand"><img data-logo class="footer-logo" alt="LGMA" width="70" height="48" /></div>
     <p>© <span id="year"></span> LGMA · Micro-entreprise · Création de sites internet</p>
     <div class="f-links"><a href="#offre">Offre</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
   </footer>
@@ -210,7 +210,7 @@
     <div class="modal-panel">
       <div class="modal-head">
         <div class="mh-left">
-          <img src="logo.svg" alt="" width="30" height="30" />
+          <img data-logo class="modal-logo" alt="" width="58" height="40" />
           <div>
             <h2 id="modalTitle">Commander mon site</h2>
             <div class="stepper" id="stepper">
