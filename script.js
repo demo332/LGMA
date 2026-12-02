@@ -6,7 +6,7 @@
 const CONTACT_EMAIL = "contact@lgma.fr";
 
 // 👉 Mets ici ton "Website ID" Crisp (crisp.chat → Settings → Workspace Settings → Setup & Integrations)
-const CRISP_WEBSITE_ID = "COLLE-TON-ID-CRISP-ICI";
+const CRISP_WEBSITE_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
