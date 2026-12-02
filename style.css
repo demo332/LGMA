@@ -34,7 +34,7 @@ body {
 body.lock { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
-img { display: block; }
+img, svg { display: block; }
 
 /* Fond */
 .bg-grid {
@@ -261,7 +261,7 @@ h2 { font-family: var(--font-d); font-weight: 800; font-size: clamp(32px, 4.4vw,
   text-align: center; padding: 70px 30px; border-radius: 32px; border: 1px solid rgba(139,92,246,.35);
   background: radial-gradient(ellipse at top, rgba(139,92,246,.3), transparent 60%), radial-gradient(ellipse at bottom right, rgba(34,211,238,.18), transparent 60%), var(--bg2);
 }
-.cta-logo { margin: 0 auto 22px; filter: drop-shadow(0 10px 30px rgba(139,92,246,.6)); }
+.cta-logo { margin: 0 auto 22px; filter: drop-shadow(0 12px 36px rgba(139,92,246,.7)); animation: bob 5s ease-in-out infinite; }
 .cta-box p { color: var(--muted); margin-top: 12px; font-size: 17px; }
 
 /* Footer */
@@ -472,8 +472,9 @@ h2 { font-family: var(--font-d); font-weight: 800; font-size: clamp(32px, 4.4vw,
 
 /* Nav */
 .nav-links a.active { color: var(--text); background: rgba(255,255,255,.08); }
-.brand img { transition: transform .5s cubic-bezier(.2,1.6,.4,1); }
-.brand:hover img { transform: rotate(-12deg) scale(1.08); }
+.logo { display: block; flex: none; overflow: visible; filter: drop-shadow(0 6px 18px rgba(109,93,252,.45)); }
+.brand .logo { transition: transform .5s cubic-bezier(.2,1.6,.4,1); }
+.brand:hover .logo { transform: rotate(-12deg) scale(1.08); }
 
 /* Visuel du hero */
 .hero-visual { transition: transform .4s ease-out; }
@@ -563,4 +564,17 @@ h2 { letter-spacing: -.035em; line-height: 1.02; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal, .hero-title .w, .hero .lead, .hero .hero-cta, .hero .hero-price, .hero-checks { opacity: 1; transform: none; filter: none; }
   .swoosh path { stroke-dashoffset: 0; }
+}
+
+/* =========================================================
+   Logo image (logo.js)
+   ========================================================= */
+.brand-logo { height: 78px; width: auto; margin: -20px 0 -20px 6px; filter: drop-shadow(0 4px 16px rgba(124,58,237,.55)); transition: transform .5s cubic-bezier(.2,1.6,.4,1), filter .3s; }
+.brand:hover .brand-logo { transform: scale(1.06) rotate(-2deg); filter: drop-shadow(0 4px 22px rgba(34,211,238,.6)); }
+.footer-logo { height: 64px; width: auto; }
+.modal-logo { height: 50px; width: auto; margin: -6px 0; }
+.cta-logo { width: 260px; height: auto; margin: -10px auto 18px; filter: drop-shadow(0 14px 40px rgba(124,58,237,.6)); animation: bob 5s ease-in-out infinite; }
+@media (max-width: 560px) {
+  .brand-logo { height: 66px; margin: -16px 0 -16px 2px; }
+  .cta-logo { width: 210px; }
 }
