@@ -6,7 +6,7 @@
 const CONTACT_EMAIL = "contact@lgma.fr";
 
 // 👉 Mets ici ton "Website ID" Crisp (crisp.chat → Settings → Workspace Settings → Setup & Integrations)
-const CRISP_WEBSITE_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
+const CRISP_WEBSITE_ID = "COLLE-TON-ID-CRISP-ICI";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -138,6 +138,43 @@ $("#sectors").addEventListener("click", (e) => {
   const s = e.target.closest(".sector");
   if (s) openOrder({ cat: s.dataset.cat });
 });
+
+/* ---------- Effets visuels ---------- */
+const prog = $("#scrollProgress");
+const sections = $$("section[id]");
+const navAs = $$("#navLinks a");
+function onScroll() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  prog.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+  let cur = "";
+  sections.forEach((sec) => { if (sec.getBoundingClientRect().top < innerHeight * 0.4) cur = sec.id; });
+  navAs.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${cur}`));
+}
+addEventListener("scroll", onScroll, { passive: true });
+onScroll();
+
+// Projecteur qui suit la souris sur les cartes
+$$(".sector, .step, .why-card, .offer-config, .offer-base, .faq details").forEach((el) => el.classList.add("spot"));
+document.addEventListener("pointermove", (e) => {
+  const el = e.target.closest?.(".spot");
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  el.style.setProperty("--my", `${e.clientY - r.top}px`);
+});
+
+// Inclinaison 3D du visuel du hero
+const hv = $(".hero-visual");
+if (hv && matchMedia("(hover: hover)").matches) {
+  const hero = $(".hero");
+  hero.addEventListener("pointermove", (e) => {
+    const r = hero.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    hv.style.transform = `perspective(1200px) rotateY(${x * 8}deg) rotateX(${-y * 6}deg)`;
+  });
+  hero.addEventListener("pointerleave", () => (hv.style.transform = ""));
+}
 
 /* ---------- Apparition au scroll ---------- */
 const io = new IntersectionObserver((entries) => {
