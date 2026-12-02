@@ -5,9 +5,6 @@
 // 👉 Mets ici ton adresse e-mail : les commandes y seront envoyées
 const CONTACT_EMAIL = "contact@lgma.fr";
 
-// 👉 Mets ici ton "Website ID" Crisp (crisp.chat → Settings → Workspace Settings → Setup & Integrations)
-const CRISP_WEBSITE_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
-
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -37,37 +34,6 @@ function toast(msg) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove("show"), 2200);
 }
-
-/* ---------- Chat support Crisp ---------- */
-const crispReady = CRISP_WEBSITE_ID && !CRISP_WEBSITE_ID.startsWith("COLLE");
-if (crispReady) {
-  window.$crisp = [];
-  window.CRISP_WEBSITE_ID = CRISP_WEBSITE_ID;
-  // On cache la bulle par défaut de Crisp : c'est notre bouton "Support" qui ouvre le chat
-  $crisp.push(["do", "chat:hide"]);
-  $crisp.push(["on", "chat:closed", () => {
-    $crisp.push(["do", "chat:hide"]);
-    $("#supportBtn").classList.remove("hidden");
-  }]);
-  $crisp.push(["on", "message:received", () => {
-    // un message arrive : on affiche le chat
-    $crisp.push(["do", "chat:show"]);
-    $("#supportBtn").classList.add("hidden");
-  }]);
-  const s = document.createElement("script");
-  s.src = "https://client.crisp.chat/l.js";
-  s.async = true;
-  document.head.appendChild(s);
-}
-$("#supportBtn").addEventListener("click", () => {
-  if (crispReady) {
-    $crisp.push(["do", "chat:show"]);
-    $crisp.push(["do", "chat:open"]);
-    $("#supportBtn").classList.add("hidden");
-  } else {
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Support LGMA")}`;
-  }
-});
 
 /* ---------- Marquee ---------- */
 const marqueeItems = BUSINESSES.filter((_, i) => i % 3 === 0).map((b) => `<span>${b.icon} ${esc(b.name)}</span>`).join("");
@@ -138,43 +104,6 @@ $("#sectors").addEventListener("click", (e) => {
   const s = e.target.closest(".sector");
   if (s) openOrder({ cat: s.dataset.cat });
 });
-
-/* ---------- Effets visuels ---------- */
-const prog = $("#scrollProgress");
-const sections = $$("section[id]");
-const navAs = $$("#navLinks a");
-function onScroll() {
-  const max = document.documentElement.scrollHeight - innerHeight;
-  prog.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
-  let cur = "";
-  sections.forEach((sec) => { if (sec.getBoundingClientRect().top < innerHeight * 0.4) cur = sec.id; });
-  navAs.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${cur}`));
-}
-addEventListener("scroll", onScroll, { passive: true });
-onScroll();
-
-// Projecteur qui suit la souris sur les cartes
-$$(".sector, .step, .why-card, .offer-config, .offer-base, .faq details").forEach((el) => el.classList.add("spot"));
-document.addEventListener("pointermove", (e) => {
-  const el = e.target.closest?.(".spot");
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-  el.style.setProperty("--my", `${e.clientY - r.top}px`);
-});
-
-// Inclinaison 3D du visuel du hero
-const hv = $(".hero-visual");
-if (hv && matchMedia("(hover: hover)").matches) {
-  const hero = $(".hero");
-  hero.addEventListener("pointermove", (e) => {
-    const r = hero.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    hv.style.transform = `perspective(1200px) rotateY(${x * 8}deg) rotateX(${-y * 6}deg)`;
-  });
-  hero.addEventListener("pointerleave", () => (hv.style.transform = ""));
-}
 
 /* ---------- Apparition au scroll ---------- */
 const io = new IntersectionObserver((entries) => {
