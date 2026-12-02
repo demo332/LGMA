@@ -5,6 +5,9 @@
 // 👉 Mets ici ton adresse e-mail : les commandes y seront envoyées
 const CONTACT_EMAIL = "contact@lgma.fr";
 
+// 👉 Mets ici ton "Website ID" Crisp (crisp.chat → Settings → Workspace Settings → Setup & Integrations)
+const CRISP_WEBSITE_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -34,6 +37,37 @@ function toast(msg) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove("show"), 2200);
 }
+
+/* ---------- Chat support Crisp ---------- */
+const crispReady = CRISP_WEBSITE_ID && !CRISP_WEBSITE_ID.startsWith("COLLE");
+if (crispReady) {
+  window.$crisp = [];
+  window.CRISP_WEBSITE_ID = CRISP_WEBSITE_ID;
+  // On cache la bulle par défaut de Crisp : c'est notre bouton "Support" qui ouvre le chat
+  $crisp.push(["do", "chat:hide"]);
+  $crisp.push(["on", "chat:closed", () => {
+    $crisp.push(["do", "chat:hide"]);
+    $("#supportBtn").classList.remove("hidden");
+  }]);
+  $crisp.push(["on", "message:received", () => {
+    // un message arrive : on affiche le chat
+    $crisp.push(["do", "chat:show"]);
+    $("#supportBtn").classList.add("hidden");
+  }]);
+  const s = document.createElement("script");
+  s.src = "https://client.crisp.chat/l.js";
+  s.async = true;
+  document.head.appendChild(s);
+}
+$("#supportBtn").addEventListener("click", () => {
+  if (crispReady) {
+    $crisp.push(["do", "chat:show"]);
+    $crisp.push(["do", "chat:open"]);
+    $("#supportBtn").classList.add("hidden");
+  } else {
+    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Support LGMA")}`;
+  }
+});
 
 /* ---------- Marquee ---------- */
 const marqueeItems = BUSINESSES.filter((_, i) => i % 3 === 0).map((b) => `<span>${b.icon} ${esc(b.name)}</span>`).join("");
