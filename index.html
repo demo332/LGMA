@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LGMA — Votre site internet pro dès 50€/mois</title>
+  <meta name="description" content="LGMA crée le site internet de votre entreprise : design sur mesure, prise de rendez-vous, commande en ligne, QR code… dès 50€ par mois." />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow g1" aria-hidden="true"></div>
+  <div class="bg-glow g2" aria-hidden="true"></div>
+
+  <!-- NAV -->
+  <header class="nav" id="nav">
+    <a href="#top" class="brand" aria-label="LGMA accueil">
+      <img src="logo.svg" alt="" width="38" height="38" />
+      <span class="brand-name">LGMA<span class="dot">.</span></span>
+    </a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#offre">Offre</a>
+      <a href="#secteurs">Secteurs</a>
+      <a href="#process">Comment ça marche</a>
+      <a href="#faq">FAQ</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <button class="btn btn-primary btn-sm nav-cta" data-order>Commander un site</button>
+    <button class="burger" id="burger" aria-label="Menu"><span></span><span></span></button>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-text">
+        <span class="pill"><span class="live"></span> Micro-entreprise web · Création + gestion tout compris</span>
+        <h1>Le site de votre entreprise,<br /><span class="grad">sans prise de tête.</span></h1>
+        <p class="lead">On conçoit, on héberge et on fait vivre votre site internet. Rendez-vous en ligne, commande par QR code, boutique… vous choisissez, on s'occupe du reste.</p>
+        <div class="hero-cta">
+          <button class="btn btn-primary btn-lg" data-order>Commander mon site <span class="arrow">→</span></button>
+          <a href="#offre" class="btn btn-ghost btn-lg">Voir l'offre</a>
+        </div>
+        <div class="hero-price">
+          <div><strong>50€</strong><span>/mois</span></div>
+          <p>Prix de base · options à la carte · tout est modulable</p>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-bar"><i></i><i></i><i></i><span>votre-salon.fr</span></div>
+          <div class="mock-body">
+            <div class="mock-hero">
+              <div class="mh-line w60"></div>
+              <div class="mh-line w40"></div>
+              <div class="mh-btn">Prendre RDV</div>
+            </div>
+            <div class="mock-cards">
+              <div class="mc"><b>✂️</b><span>Coupe</span><em>25€</em></div>
+              <div class="mc"><b>🎨</b><span>Couleur</span><em>55€</em></div>
+              <div class="mc"><b>💆</b><span>Soin</span><em>20€</em></div>
+            </div>
+            <div class="mock-cal">
+              <span>Lun</span><span>Mar</span><span class="on">Mer</span><span>Jeu</span><span>Ven</span>
+              <span class="slot">9:00</span><span class="slot on">10:30</span><span class="slot">14:00</span><span class="slot">16:30</span><span class="slot">18:00</span>
+            </div>
+          </div>
+        </div>
+        <div class="float f1"><span class="fi">📅</span><div><b>Nouveau rendez-vous</b><small>Sarah · Mer. 10:30</small></div></div>
+        <div class="float f2"><span class="fi">🍔</span><div><b>Commande table 4</b><small>2 menus · 27,50€ payé</small></div></div>
+        <div class="float f3"><span class="qr"></span><div><b>Scanne & commande</b><small>QR code à table</small></div></div>
+      </div>
+    </section>
+
+    <!-- MARQUEE -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track" id="marquee"></div>
+    </div>
+
+    <!-- OFFRE -->
+    <section class="section" id="offre">
+      <div class="section-head reveal">
+        <span class="kicker">L'offre</span>
+        <h2>Un prix clair. <span class="grad">Des options à la carte.</span></h2>
+        <p>Partez de la base à 50€/mois et ajoutez seulement ce dont vous avez besoin. Le prix se calcule en direct.</p>
+      </div>
+
+      <div class="offer reveal">
+        <div class="offer-base">
+          <div class="ob-top">
+            <span class="badge">Base</span>
+            <div class="ob-price"><strong>50€</strong><span>/mois</span></div>
+            <p>Votre site professionnel, prêt à recevoir vos clients.</p>
+          </div>
+          <ul class="checks" id="includedList"></ul>
+        </div>
+
+        <div class="offer-config">
+          <div class="oc-head">
+            <h3>Composez votre formule</h3>
+            <p>Cochez les options : le total se met à jour.</p>
+          </div>
+          <div class="config-list" id="configList"></div>
+          <div class="oc-foot">
+            <div>
+              <small>Total estimé</small>
+              <div class="total"><strong id="configTotal">50</strong>€<span>/mois</span></div>
+            </div>
+            <button class="btn btn-primary" data-order data-from-config>Commander avec ces options →</button>
+          </div>
+          <p class="oc-note">+ des options spéciales selon votre métier (prise de RDV, QR code à table, boutique…) au moment de commander.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTEURS -->
+    <section class="section" id="secteurs">
+      <div class="section-head reveal">
+        <span class="kicker">Pour chaque métier</span>
+        <h2>Des fonctionnalités <span class="grad">pensées pour votre activité.</span></h2>
+        <p>Coiffeur, restaurant, garage, coach, artisan… Votre site s'adapte à votre façon de travailler.</p>
+      </div>
+      <div class="sectors" id="sectors"></div>
+    </section>
+
+    <!-- PROCESS -->
+    <section class="section" id="process">
+      <div class="section-head reveal">
+        <span class="kicker">Comment ça marche</span>
+        <h2>En ligne en <span class="grad">4 étapes.</span></h2>
+      </div>
+      <div class="steps">
+        <div class="step reveal"><span class="sn">01</span><h3>Vous commandez</h3><p>Choisissez votre type d'entreprise, vos options et décrivez votre projet en 2 minutes.</p></div>
+        <div class="step reveal"><span class="sn">02</span><h3>On en parle</h3><p>On vous recontacte pour caler les détails : couleurs, photos, textes, envies.</p></div>
+        <div class="step reveal"><span class="sn">03</span><h3>On crée</h3><p>On conçoit votre site sur mesure et vous le montre avant la mise en ligne.</p></div>
+        <div class="step reveal"><span class="sn">04</span><h3>C'est en ligne</h3><p>Votre site est publié. On reste là pour les modifications et le suivi.</p></div>
+      </div>
+    </section>
+
+    <!-- POURQUOI -->
+    <section class="section why">
+      <div class="why-grid">
+        <div class="why-card big reveal">
+          <h3>Pas de grosse facture au départ.</h3>
+          <p>Un abonnement mensuel simple au lieu de payer des centaines d'euros d'un coup. Vous gardez votre trésorerie pour votre activité.</p>
+          <div class="why-num"><span>50€</span><small>/mois pour démarrer</small></div>
+        </div>
+        <div class="why-card reveal"><span class="wi">⚡</span><h4>Rapide</h4><p>Des sites légers qui s'affichent vite, même en 4G.</p></div>
+        <div class="why-card reveal"><span class="wi">📱</span><h4>Mobile d'abord</h4><p>La majorité de vos clients vous trouvent sur leur téléphone.</p></div>
+        <div class="why-card reveal"><span class="wi">🎨</span><h4>Unique</h4><p>Pas de template copié-collé : un design à votre image.</p></div>
+        <div class="why-card reveal"><span class="wi">🤝</span><h4>Humain</h4><p>Un interlocuteur direct, qui répond et qui connaît votre projet.</p></div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="section-head reveal">
+        <span class="kicker">FAQ</span>
+        <h2>Questions <span class="grad">fréquentes.</span></h2>
+      </div>
+      <div class="faq reveal">
+        <details><summary>Qu'est-ce qui est inclus dans les 50€/mois ?</summary><p>La création de votre site sur mesure (jusqu'à 5 pages), adapté mobile, avec formulaire de contact, carte, horaires et liens vers vos réseaux. Les petites modifications de texte et de photos sont incluses.</p></details>
+        <details><summary>Pourquoi ajouter l'hébergement et le nom de domaine ?</summary><p>L'hébergement (+10€/mois) met votre site en ligne sur un serveur rapide et sécurisé. Le nom de domaine (+3€/mois) vous donne une adresse à votre nom, comme <em>votre-entreprise.fr</em>. Si vous avez déjà les vôtres, on peut s'y brancher.</p></details>
+        <details><summary>Comment marche le QR code pour commander à table ?</summary><p>Chaque table a son QR code. Le client le scanne avec son téléphone, voit votre carte, commande et peut payer directement. La commande arrive chez vous avec le numéro de table.</p></details>
+        <details><summary>Je peux gérer mes rendez-vous moi-même ?</summary><p>Oui. Avec l'option prise de rendez-vous, vous avez un panel admin pour voir, déplacer ou bloquer des créneaux, et vos clients réservent en ligne 24h/24.</p></details>
+        <details><summary>Je peux ajouter ou retirer des options plus tard ?</summary><p>Oui, votre formule évolue avec votre activité. Il suffit de nous le demander.</p></details>
+        <details><summary>En combien de temps mon site est prêt ?</summary><p>Ça dépend des options choisies. On vous donne un délai précis quand on vous recontacte après votre commande.</p></details>
+      </div>
+    </section>
+
+    <!-- CTA / CONTACT -->
+    <section class="section" id="contact">
+      <div class="cta-box reveal">
+        <img src="logo.svg" alt="" width="64" height="64" class="cta-logo" />
+        <h2>Prêt à avoir <span class="grad">un vrai site ?</span></h2>
+        <p>Commandez en 2 minutes ou écrivez-nous, on répond vite.</p>
+        <div class="hero-cta center">
+          <button class="btn btn-primary btn-lg" data-order>Commander mon site →</button>
+          <a class="btn btn-ghost btn-lg" id="mailLink" href="#">contact@lgma.fr</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand"><img src="logo.svg" alt="" width="30" height="30" /><span class="brand-name">LGMA<span class="dot">.</span></span></div>
+    <p>© <span id="year"></span> LGMA · Micro-entreprise · Création de sites internet</p>
+    <div class="f-links"><a href="#offre">Offre</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+  </footer>
+
+  <!-- MODALE DE COMMANDE -->
+  <div class="modal" id="orderModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div class="mh-left">
+          <img src="logo.svg" alt="" width="30" height="30" />
+          <div>
+            <h2 id="modalTitle">Commander mon site</h2>
+            <div class="stepper" id="stepper">
+              <span data-s="1">Entreprise</span><span data-s="2">Options</span><span data-s="3">Détails</span><span data-s="4">Récap</span>
+            </div>
+          </div>
+        </div>
+        <button class="close" data-close aria-label="Fermer">✕</button>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+
+      <div class="modal-body" id="modalBody"></div>
+
+      <div class="modal-foot" id="modalFoot">
+        <button class="btn btn-ghost" id="prevBtn">← Retour</button>
+        <div class="mf-total"><small>Total</small><div><strong id="orderTotal">50</strong>€<span>/mois</span></div></div>
+        <button class="btn btn-primary" id="nextBtn">Continuer →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
