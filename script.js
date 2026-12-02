@@ -1,0 +1,464 @@
+/* =========================================================
+   LGMA — Script
+   ========================================================= */
+
+// 👉 Mets ici ton adresse e-mail : les commandes y seront envoyées
+const CONTACT_EMAIL = "contact@lgma.fr";
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const euro = (n) => (Number.isInteger(n) ? n : n.toFixed(2).replace(".", ","));
+
+/* ---------- Divers ---------- */
+$("#year").textContent = new Date().getFullYear();
+$("#mailLink").href = `mailto:${CONTACT_EMAIL}`;
+$("#mailLink").textContent = CONTACT_EMAIL;
+
+const nav = $("#nav");
+addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 20), { passive: true });
+$("#burger").addEventListener("click", (e) => {
+  e.currentTarget.classList.toggle("open");
+  $("#navLinks").classList.toggle("open");
+});
+$$("#navLinks a").forEach((a) => a.addEventListener("click", () => {
+  $("#burger").classList.remove("open");
+  $("#navLinks").classList.remove("open");
+}));
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ---------- Marquee ---------- */
+const marqueeItems = BUSINESSES.filter((_, i) => i % 3 === 0).map((b) => `<span>${b.icon} ${esc(b.name)}</span>`).join("");
+$("#marquee").innerHTML = marqueeItems + marqueeItems;
+
+/* ---------- Carte d'option ---------- */
+function optHTML(o, checked) {
+  return `<label class="opt${checked ? " on" : ""}" data-id="${o.id}">
+    <input type="checkbox" ${checked ? "checked" : ""} />
+    <span class="box"></span>
+    <span class="ot">
+      <span class="on-name">${esc(o.name)}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ""}</span>
+      <span class="od">${esc(o.desc)}</span>
+    </span>
+    <span class="op">+${euro(o.price)}€</span>
+  </label>`;
+}
+
+/* ---------- Section offre : configurateur ---------- */
+$("#includedList").innerHTML = INCLUDED.map((i) => `<li>${esc(i)}</li>`).join("");
+const configSel = new Set(["hebergement", "domaine"]);
+
+function renderConfig() {
+  $("#configList").innerHTML = COMMON_OPTIONS.map((o) => optHTML(o, configSel.has(o.id))).join("");
+  updateConfigTotal();
+}
+function updateConfigTotal() {
+  const total = BASE_PRICE + COMMON_OPTIONS.filter((o) => configSel.has(o.id)).reduce((s, o) => s + o.price, 0);
+  animateNumber($("#configTotal"), total);
+}
+$("#configList").addEventListener("click", (e) => {
+  const card = e.target.closest(".opt");
+  if (!card) return;
+  e.preventDefault();
+  const id = card.dataset.id;
+  configSel.has(id) ? configSel.delete(id) : configSel.add(id);
+  card.classList.toggle("on");
+  updateConfigTotal();
+});
+renderConfig();
+
+function animateNumber(el, to) {
+  const from = parseFloat(String(el.textContent).replace(",", ".")) || 0;
+  if (from === to) return;
+  const start = performance.now();
+  const dur = 350;
+  cancelAnimationFrame(el._raf);
+  const step = (t) => {
+    const p = Math.min(1, (t - start) / dur);
+    const v = from + (to - from) * (1 - Math.pow(1 - p, 3));
+    el.textContent = p < 1 ? Math.round(v) : euro(to);
+    if (p < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+
+/* ---------- Section secteurs ---------- */
+$("#sectors").innerHTML = Object.entries(CATEGORIES)
+  .filter(([k]) => k !== "autre")
+  .map(([k, c]) => `<button class="sector reveal" data-cat="${k}">
+      <span class="si">${c.icon}</span>
+      <h3>${esc(c.label)}</h3>
+      <ul>${c.options.slice(0, 3).map((o) => `<li>${esc(o.name)}</li>`).join("")}</ul>
+      <span class="go">Commander pour ce secteur →</span>
+    </button>`)
+  .join("");
+$("#sectors").addEventListener("click", (e) => {
+  const s = e.target.closest(".sector");
+  if (s) openOrder({ cat: s.dataset.cat });
+});
+
+/* ---------- Apparition au scroll ---------- */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+  });
+}, { threshold: 0.12 });
+$$(".reveal").forEach((el, i) => { el.style.transitionDelay = `${(i % 4) * 70}ms`; io.observe(el); });
+
+/* =========================================================
+   TUNNEL DE COMMANDE
+   ========================================================= */
+const state = {
+  step: 1,
+  business: null,       // { name, cat, icon, spec, custom? }
+  selected: new Map(),  // id -> option
+  filterCat: "all",
+  query: "",
+  details: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "Dès que possible", message: "" },
+  sent: false,
+};
+
+const modal = $("#orderModal");
+const body = $("#modalBody");
+const prevBtn = $("#prevBtn");
+const nextBtn = $("#nextBtn");
+
+function availableOptions() {
+  if (!state.business) return COMMON_OPTIONS;
+  const list = [...(SPECIFIC[state.business.spec] || []), ...CATEGORIES[state.business.cat].options, ...COMMON_OPTIONS];
+  const seen = new Set();
+  return list.filter((o) => (seen.has(o.id) ? false : seen.add(o.id)));
+}
+function total() {
+  let t = BASE_PRICE;
+  state.selected.forEach((o) => (t += o.price));
+  return t;
+}
+function refreshTotal() {
+  animateNumber($("#orderTotal"), total());
+  const box = $(".mf-total");
+  box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
+}
+
+function openOrder({ cat, fromConfig } = {}) {
+  state.sent = false;
+  state.step = 1;
+  if (cat) { state.filterCat = cat; state.query = ""; }
+  if (fromConfig) {
+    COMMON_OPTIONS.forEach((o) => {
+      if (configSel.has(o.id)) state.selected.set(o.id, o);
+      else state.selected.delete(o.id);
+    });
+  } else if (state.selected.size === 0) {
+    ["hebergement", "domaine"].forEach((id) => state.selected.set(id, COMMON_OPTIONS.find((o) => o.id === id)));
+  }
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("lock");
+  render();
+  refreshTotal();
+  setTimeout(() => $("#bizSearch")?.focus({ preventScroll: true }), 300);
+}
+function closeOrder() {
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("lock");
+}
+$$("[data-order]").forEach((b) => b.addEventListener("click", () => openOrder({ fromConfig: b.hasAttribute("data-from-config") })));
+$$("[data-close]").forEach((b) => b.addEventListener("click", closeOrder));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("open")) closeOrder(); });
+
+prevBtn.addEventListener("click", () => { if (state.step > 1) { state.step--; render(); } });
+nextBtn.addEventListener("click", () => {
+  if (state.step === 3 && !validateDetails()) return;
+  if (state.step < 4) { state.step++; render(); }
+  else sendOrder();
+});
+
+function render() {
+  $$("#stepper span").forEach((s) => {
+    const n = +s.dataset.s;
+    s.classList.toggle("active", n === state.step);
+    s.classList.toggle("done", n < state.step);
+  });
+  $("#progressBar").style.width = `${state.step * 25}%`;
+  $("#modalFoot").style.display = state.sent ? "none" : "";
+  prevBtn.style.visibility = state.step === 1 ? "hidden" : "visible";
+  nextBtn.innerHTML = state.step === 4 ? "Envoyer ma demande ✓" : "Continuer →";
+  nextBtn.disabled = state.step === 1 && !state.business;
+
+  if (state.sent) return renderSuccess();
+  [renderStep1, renderStep2, renderStep3, renderStep4][state.step - 1]();
+  body.scrollTop = 0;
+}
+
+/* ----- Étape 1 : type d'entreprise ----- */
+function renderStep1() {
+  body.innerHTML = `
+    <h3 class="step-title">Quel est votre type d'entreprise ?</h3>
+    <p class="step-sub">On vous proposera ensuite les options les plus utiles pour votre activité.</p>
+    <div class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="bizSearch" type="search" placeholder="Rechercher : coiffeur, restaurant, plombier, tatouage…" value="${esc(state.query)}" autocomplete="off" />
+    </div>
+    <div class="chips" id="chips">
+      <button class="chip${state.filterCat === "all" ? " on" : ""}" data-cat="all">Tous</button>
+      ${Object.entries(CATEGORIES).map(([k, c]) => `<button class="chip${state.filterCat === k ? " on" : ""}" data-cat="${k}">${c.icon} ${esc(c.label)}</button>`).join("")}
+    </div>
+    <div class="biz-grid" id="bizGrid"></div>`;
+
+  const input = $("#bizSearch");
+  input.addEventListener("input", () => { state.query = input.value; renderBizGrid(); });
+  $("#chips").addEventListener("click", (e) => {
+    const c = e.target.closest(".chip");
+    if (!c) return;
+    state.filterCat = c.dataset.cat;
+    $$(".chip").forEach((x) => x.classList.toggle("on", x === c));
+    renderBizGrid();
+  });
+  $("#bizGrid").addEventListener("click", (e) => {
+    const b = e.target.closest(".biz");
+    if (!b) return;
+    if (b.dataset.custom) {
+      selectBusiness({ name: state.query.trim(), cat: "autre", icon: "✨", spec: null, custom: true });
+    } else {
+      selectBusiness(BUSINESSES[+b.dataset.i]);
+    }
+  });
+  renderBizGrid();
+}
+
+function renderBizGrid() {
+  const q = norm(state.query);
+  const words = q.split(/\s+/).filter(Boolean);
+  const list = BUSINESSES.map((b, i) => ({ ...b, i })).filter((b) => {
+    if (state.filterCat !== "all" && b.cat !== state.filterCat && !q) return false;
+    if (!words.length) return true;
+    const hay = norm(`${b.name} ${b.kw} ${CATEGORIES[b.cat].label}`);
+    return words.every((w) => hay.includes(w));
+  });
+  const cur = state.business;
+  let html = list.map((b) => `<button class="biz${cur && !cur.custom && cur.name === b.name ? " on" : ""}" data-i="${b.i}">
+      <span class="be">${b.icon}</span><span>${esc(b.name)}<small>${esc(CATEGORIES[b.cat].label)}</small></span>
+    </button>`).join("");
+  if (q) {
+    html += `<button class="biz custom${cur && cur.custom ? " on" : ""}" data-custom="1">
+      <span class="be">✨</span><span>Mon activité : « ${esc(state.query.trim())} »<small>Je ne trouve pas mon métier</small></span>
+    </button>`;
+  }
+  if (!list.length && !q) html = `<p class="empty">Aucun résultat.</p>`;
+  $("#bizGrid").innerHTML = html;
+}
+
+function selectBusiness(b) {
+  state.business = b;
+  // on garde les options encore disponibles pour ce métier
+  const avail = new Map(availableOptions().map((o) => [o.id, o]));
+  [...state.selected.keys()].forEach((id) => {
+    if (!avail.has(id)) state.selected.delete(id);
+    else state.selected.set(id, avail.get(id));
+  });
+  refreshTotal();
+  state.step = 2;
+  render();
+}
+
+/* ----- Étape 2 : options ----- */
+function renderStep2() {
+  const b = state.business;
+  const cat = CATEGORIES[b.cat];
+  const spec = SPECIFIC[b.spec] || [];
+  const specIds = new Set(spec.map((o) => o.id));
+  const catOpts = [...spec, ...cat.options.filter((o) => !specIds.has(o.id))];
+  const catIds = new Set(catOpts.map((o) => o.id));
+  const common = COMMON_OPTIONS.filter((o) => !catIds.has(o.id));
+
+  body.innerHTML = `
+    <div class="sel-biz">${b.icon} ${esc(b.name)} <button id="changeBiz">changer</button></div>
+    <h3 class="step-title">Choisissez vos options</h3>
+    <p class="step-sub">Cochez ce qui vous intéresse — vous pourrez toujours en ajouter ou en retirer plus tard.</p>
+
+    <div class="group">
+      <h4>✅ Inclus dans la base · ${BASE_PRICE}€/mois</h4>
+      <div class="included">${INCLUDED.map((i) => `<span>${esc(i)}</span>`).join("")}</div>
+    </div>
+
+    <div class="group">
+      <h4>${cat.icon} Recommandé pour ${esc(b.custom ? "votre activité" : b.name.toLowerCase())}</h4>
+      <p>Les fonctionnalités les plus utiles dans votre secteur.</p>
+      <div class="opt-grid" data-group>${catOpts.map((o) => optHTML(o, state.selected.has(o.id))).join("")}</div>
+    </div>
+
+    <div class="group">
+      <h4>🌐 Hébergement, visibilité & extras</h4>
+      <p>L'hébergement et le nom de domaine sont recommandés pour mettre votre site en ligne à votre nom.</p>
+      <div class="opt-grid" data-group>${common.map((o) => optHTML(o, state.selected.has(o.id))).join("")}</div>
+    </div>`;
+
+  $("#changeBiz").addEventListener("click", () => { state.step = 1; render(); });
+  const all = new Map([...catOpts, ...common].map((o) => [o.id, o]));
+  $$("[data-group]").forEach((g) => g.addEventListener("click", (e) => {
+    const card = e.target.closest(".opt");
+    if (!card) return;
+    e.preventDefault();
+    const id = card.dataset.id;
+    if (state.selected.has(id)) state.selected.delete(id);
+    else state.selected.set(id, all.get(id));
+    card.classList.toggle("on");
+    refreshTotal();
+  }));
+}
+
+/* ----- Étape 3 : détails ----- */
+const IDEAS = ["J'ai déjà un logo", "J'ai besoin de photos pro", "Couleurs : noir et or", "Style moderne et épuré", "J'ai déjà un nom de domaine", "Je veux un site comme …", "Lien Instagram / TikTok : …", "Horaires d'ouverture : …"];
+
+function renderStep3() {
+  const d = state.details;
+  body.innerHTML = `
+    <h3 class="step-title">Parlez-nous de votre projet</h3>
+    <p class="step-sub">Plus vous en dites, plus votre site vous ressemblera.</p>
+    <div class="form" id="detailsForm">
+      <div class="field full">
+        <label for="f-message">Détails supplémentaires</label>
+        <textarea id="f-message" data-k="message" placeholder="Écrivez tout ce que vous voulez : vos envies, couleurs, sites que vous aimez, textes, services, horaires, fonctionnalités spéciales…">${esc(d.message)}</textarea>
+        <div class="ideas" id="ideas">${IDEAS.map((i) => `<button type="button">+ ${esc(i)}</button>`).join("")}</div>
+      </div>
+      <div class="field"><label for="f-nom">Votre nom <em>*</em></label><input id="f-nom" data-k="nom" value="${esc(d.nom)}" placeholder="Prénom Nom" autocomplete="name" /></div>
+      <div class="field"><label for="f-ent">Nom de l'entreprise</label><input id="f-ent" data-k="entreprise" value="${esc(d.entreprise)}" placeholder="Ex : Le Salon de Léa" autocomplete="organization" /></div>
+      <div class="field"><label for="f-email">E-mail <em>*</em></label><input id="f-email" type="email" data-k="email" value="${esc(d.email)}" placeholder="vous@exemple.fr" autocomplete="email" /></div>
+      <div class="field"><label for="f-tel">Téléphone <em>*</em></label><input id="f-tel" type="tel" data-k="tel" value="${esc(d.tel)}" placeholder="06 12 34 56 78" autocomplete="tel" /></div>
+      <div class="field"><label for="f-ville">Ville</label><input id="f-ville" data-k="ville" value="${esc(d.ville)}" placeholder="Ex : Lyon" autocomplete="address-level2" /></div>
+      <div class="field"><label for="f-delai">Pour quand ?</label>
+        <select id="f-delai" data-k="delai">${["Dès que possible", "Dans le mois", "Dans 1 à 3 mois", "Pas pressé"].map((o) => `<option${o === d.delai ? " selected" : ""}>${o}</option>`).join("")}</select>
+      </div>
+      <div class="field full"><label for="f-site">Site actuel ou réseaux sociaux (facultatif)</label><input id="f-site" data-k="siteActuel" value="${esc(d.siteActuel)}" placeholder="https://… ou @votrecompte" /></div>
+      <p class="hint full">* champs obligatoires. Vos informations servent uniquement à vous recontacter.</p>
+    </div>`;
+
+  $("#detailsForm").addEventListener("input", (e) => {
+    const k = e.target.dataset.k;
+    if (k) { state.details[k] = e.target.value; e.target.closest(".field")?.classList.remove("err"); }
+  });
+  $("#ideas").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const ta = $("#f-message");
+    const txt = b.textContent.replace(/^\+ /, "");
+    ta.value = (ta.value.trim() ? ta.value.trimEnd() + "\n" : "") + txt;
+    state.details.message = ta.value;
+    ta.focus();
+    const pos = ta.value.length; ta.setSelectionRange(pos, pos);
+  });
+}
+
+function validateDetails() {
+  const d = state.details;
+  const checks = [
+    ["nom", d.nom.trim().length > 1],
+    ["email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())],
+    ["tel", d.tel.replace(/\D/g, "").length >= 9],
+  ];
+  let ok = true;
+  checks.forEach(([k, valid]) => {
+    const f = $(`[data-k="${k}"]`)?.closest(".field");
+    if (!valid) { ok = false; f?.classList.add("err"); }
+  });
+  if (!ok) toast("Merci de remplir nom, e-mail et téléphone");
+  return ok;
+}
+
+/* ----- Étape 4 : récap ----- */
+function renderStep4() {
+  const d = state.details;
+  const b = state.business;
+  const opts = [...state.selected.values()];
+  body.innerHTML = `
+    <h3 class="step-title">Récapitulatif de votre demande</h3>
+    <p class="step-sub">Vérifiez tout, puis envoyez : on vous recontacte rapidement pour valider ensemble.</p>
+    <div class="recap">
+      <div class="rc">
+        <h4>${b.icon} Site pour : ${esc(b.name)}</h4>
+        <div class="rline"><span>Site professionnel (base)</span><b>${BASE_PRICE}€</b></div>
+        ${opts.map((o) => `<div class="rline"><span>${esc(o.name)}</span><b>+${euro(o.price)}€</b></div>`).join("")}
+        <div class="rline tot"><span>Total mensuel</span><b>${euro(total())}€/mois</b></div>
+      </div>
+      <div class="rc">
+        <h4>Vos coordonnées</h4>
+        <div class="rinfo">
+          <div><span>Nom</span>${esc(d.nom)}</div>
+          ${d.entreprise ? `<div><span>Entreprise</span>${esc(d.entreprise)}</div>` : ""}
+          <div><span>Contact</span>${esc(d.email)} · ${esc(d.tel)}</div>
+          ${d.ville ? `<div><span>Ville</span>${esc(d.ville)}</div>` : ""}
+          <div><span>Délai</span>${esc(d.delai)}</div>
+        </div>
+        ${d.message.trim() ? `<h4 style="margin-top:16px">Détails</h4><div class="rdetails">${esc(d.message)}</div>` : ""}
+      </div>
+    </div>
+    <div class="send-row">
+      <button class="btn btn-ghost" id="copyBtn">📋 Copier le récap</button>
+      <button class="btn btn-ghost" id="editBtn">✏️ Modifier les options</button>
+    </div>`;
+  $("#copyBtn").addEventListener("click", () => {
+    navigator.clipboard?.writeText(buildSummary()).then(() => toast("Récap copié !"), () => toast("Copie impossible"));
+  });
+  $("#editBtn").addEventListener("click", () => { state.step = 2; render(); });
+}
+
+function buildSummary() {
+  const d = state.details;
+  const lines = [
+    `NOUVELLE COMMANDE DE SITE — LGMA`,
+    ``,
+    `Type d'entreprise : ${state.business.name} (${CATEGORIES[state.business.cat].label})`,
+    ``,
+    `FORMULE`,
+    `- Site professionnel (base) : ${BASE_PRICE}€/mois`,
+    ...[...state.selected.values()].map((o) => `- ${o.name} : +${euro(o.price)}€/mois`),
+    `TOTAL : ${euro(total())}€/mois`,
+    ``,
+    `CLIENT`,
+    `Nom : ${d.nom}`,
+    d.entreprise ? `Entreprise : ${d.entreprise}` : null,
+    `E-mail : ${d.email}`,
+    `Téléphone : ${d.tel}`,
+    d.ville ? `Ville : ${d.ville}` : null,
+    d.siteActuel ? `Site / réseaux : ${d.siteActuel}` : null,
+    `Délai : ${d.delai}`,
+    ``,
+    `DÉTAILS SUPPLÉMENTAIRES`,
+    d.message.trim() || "(aucun)",
+  ];
+  return lines.filter((l) => l !== null).join("\n");
+}
+
+function sendOrder() {
+  const subject = `Commande site — ${state.business.name} — ${state.details.entreprise || state.details.nom}`;
+  const href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildSummary())}`;
+  window.location.href = href;
+  state.sent = true;
+  render();
+}
+
+function renderSuccess() {
+  $("#progressBar").style.width = "100%";
+  body.innerHTML = `
+    <div class="success">
+      <div class="ok">✓</div>
+      <h3>Demande prête à partir !</h3>
+      <p>Votre messagerie s'est ouverte avec le récapitulatif : cliquez sur <b>Envoyer</b> pour nous le transmettre. Si rien ne s'est ouvert, copiez le récap et envoyez-le à <b>${esc(CONTACT_EMAIL)}</b>.</p>
+      <div class="hero-cta center">
+        <button class="btn btn-ghost" id="copyBtn2">📋 Copier le récap</button>
+        <button class="btn btn-primary" data-close-success>Terminer</button>
+      </div>
+    </div>`;
+  $("#copyBtn2").addEventListener("click", () => navigator.clipboard?.writeText(buildSummary()).then(() => toast("Récap copié !")));
+  $("[data-close-success]").addEventListener("click", closeOrder);
+}
