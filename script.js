@@ -221,6 +221,7 @@ function refreshTotal() {
 
 function openOrder({ cat, fromConfig } = {}) {
   state.sent = false;
+  state.sentMode = null;
   state.step = 1;
   if (cat) { state.filterCat = cat; state.query = ""; }
   if (fromConfig) {
@@ -510,11 +511,50 @@ function buildSummary() {
   return lines.filter((l) => l !== null).join("\n");
 }
 
-function sendOrder() {
+async function sendOrder() {
+  if (state.sending) return;
+  state.sending = true;
+  nextBtn.disabled = true;
+  nextBtn.textContent = "Envoi en cours…";
+
+  // 1) Envoi dans la base Firebase (le panel admin la reçoit en direct)
+  if (typeof FIREBASE_READY !== "undefined" && FIREBASE_READY) {
+    try {
+      const { initializeApp, getApps } = await import(FIREBASE_SDK + "firebase-app.js");
+      const { getFirestore, collection, addDoc, serverTimestamp } = await import(FIREBASE_SDK + "firebase-firestore.js");
+      const app = getApps()[0] || initializeApp(FIREBASE_CONFIG);
+      const d = state.details;
+      await addDoc(collection(getFirestore(app), "commandes"), {
+        statut: "nouvelle",
+        vu: false,
+        createdAt: serverTimestamp(),
+        business: { name: state.business.name, cat: state.business.cat, icon: state.business.icon || "✨", custom: !!state.business.custom },
+        options: [...state.selected.values()].map((o) => ({ id: o.id, name: o.name, price: o.price })),
+        base: BASE_PRICE,
+        total: total(),
+        client: {
+          nom: d.nom.trim(), entreprise: d.entreprise.trim(), email: d.email.trim(), tel: d.tel.trim(),
+          ville: d.ville.trim(), siteActuel: d.siteActuel.trim(), delai: d.delai,
+        },
+        message: d.message.trim().slice(0, 6000),
+      });
+      state.sentMode = "online";
+      state.sent = true;
+      state.sending = false;
+      render();
+      return;
+    } catch (err) {
+      console.error("Envoi Firebase impossible :", err);
+      toast("Envoi en ligne impossible, on passe par e-mail");
+    }
+  }
+
+  // 2) Secours : ouverture de la messagerie avec le récap
   const subject = `Commande site — ${state.business.name} — ${state.details.entreprise || state.details.nom}`;
-  const href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildSummary())}`;
-  window.location.href = href;
+  window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildSummary())}`;
+  state.sentMode = "mail";
   state.sent = true;
+  state.sending = false;
   render();
 }
 
@@ -523,8 +563,11 @@ function renderSuccess() {
   body.innerHTML = `
     <div class="success">
       <div class="ok">✓</div>
+      ${state.sentMode === "online" ? `
+      <h3>Commande envoyée !</h3>
+      <p>Merci ${esc(state.details.nom.split(" ")[0])}, on a bien reçu votre demande. On vous recontacte très vite au <b>${esc(state.details.tel)}</b> ou par e-mail pour en parler ensemble.</p>` : `
       <h3>Demande prête à partir !</h3>
-      <p>Votre messagerie s'est ouverte avec le récapitulatif : cliquez sur <b>Envoyer</b> pour nous le transmettre. Si rien ne s'est ouvert, copiez le récap et envoyez-le à <b>${esc(CONTACT_EMAIL)}</b>.</p>
+      <p>Votre messagerie s'est ouverte avec le récapitulatif : cliquez sur <b>Envoyer</b> pour nous le transmettre. Si rien ne s'est ouvert, copiez le récap et envoyez-le à <b>${esc(CONTACT_EMAIL)}</b>.</p>`}
       <div class="hero-cta center">
         <button class="btn btn-ghost" id="copyBtn2">📋 Copier le récap</button>
         <button class="btn btn-primary" data-close-success>Terminer</button>
