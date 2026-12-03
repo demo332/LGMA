@@ -55,7 +55,7 @@ const CATEGORIES = {
   restauration: {
     label: "Restauration", icon: "🍽️",
     options: [
-      { id: "qr_table", name: "QR code commande à table", desc: "Les clients scannent, commandent et paient depuis leur table", price: 15, tag: "Populaire" },
+      { id: "qr_table", name: "QR code commande à table", desc: "Les clients scannent le QR code et commandent depuis leur table", price: 15, tag: "Populaire" },
       { id: "click_collect", name: "Click & collect", desc: "Commande en ligne, retrait sur place", price: 12 },
       { id: "livraison", name: "Commande en livraison", desc: "Zones, frais et suivi de livraison sans commission", price: 15 },
       { id: "menu_digital", name: "Menu digital interactif", desc: "Carte avec photos, modifiable par vous", price: 5 },
@@ -447,7 +447,7 @@ const OPTION_HELP = {
   espace_client: "Chaque client a un espace privé avec mot de passe pour retrouver ses documents, factures ou le suivi de son dossier.",
 
   // Restauration
-  qr_table: "Un QR code est posé sur chaque table. Le client le scanne avec son téléphone, voit la carte, commande et peut payer directement depuis sa table, sans attendre le serveur. La commande vous arrive avec le numéro de table.",
+  qr_table: "Un QR code est posé sur chaque table. Le client le scanne avec son téléphone, voit votre carte et passe sa commande directement sur le site, sans attendre le serveur. La commande vous arrive avec le numéro de la table.",
   click_collect: "Le client commande en ligne et choisit une heure de retrait. Il passe récupérer sa commande sans faire la queue.",
   livraison: "Les clients commandent sur votre site et se font livrer. Vous choisissez vos zones et vos frais, et vous ne payez pas de commission aux plateformes.",
   menu_digital: "Votre carte en ligne avec des photos des plats. Vous la modifiez vous-même en quelques secondes (prix, plat du jour, rupture…).",
