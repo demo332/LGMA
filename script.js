@@ -75,16 +75,30 @@ $("#marquee").innerHTML = marqueeItems + marqueeItems;
 
 /* ---------- Carte d'option ---------- */
 function optHTML(o, checked) {
+  const help = typeof OPTION_HELP !== "undefined" && OPTION_HELP[o.id];
   return `<label class="opt${checked ? " on" : ""}" data-id="${o.id}">
     <input type="checkbox" ${checked ? "checked" : ""} />
     <span class="box"></span>
     <span class="ot">
-      <span class="on-name">${esc(o.name)}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ""}</span>
+      <span class="on-name">${esc(o.name)}${help ? `<button type="button" class="help-btn" aria-label="À quoi sert cette option ?" aria-expanded="false" title="À quoi ça sert ?">?</button>` : ""}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ""}</span>
       <span class="od">${esc(o.desc)}</span>
+      ${help ? `<span class="help-text" role="note">${esc(help)}</span>` : ""}
     </span>
     <span class="op">+${euro(o.price)}€</span>
   </label>`;
 }
+
+// Bouton "?" : ouvre / ferme l'explication sans cocher l'option
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".help-btn");
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const card = btn.closest(".opt");
+  const open = !card.classList.contains("help-open");
+  card.classList.toggle("help-open", open);
+  btn.setAttribute("aria-expanded", String(open));
+}, true);
 
 /* ---------- Section offre : configurateur ---------- */
 $("#includedList").innerHTML = INCLUDED.map((i) => `<li>${esc(i)}</li>`).join("");
