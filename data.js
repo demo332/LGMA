@@ -408,3 +408,122 @@ const BUSINESSES = [
   ["Club / collectif", "association", "👥", null, ""],
   ["Musée / galerie d'art", "association", "🖼️", null, "musee galerie"],
 ].map(([name, cat, icon, spec, kw]) => ({ name, cat, icon, spec, kw }));
+
+/* =========================================================
+   Explications des options (bouton "?")
+   Modifie les textes ici si tu veux les changer.
+   ========================================================= */
+const OPTION_HELP = {
+  // Options générales
+  hebergement: "C'est ce qui met votre site en ligne, 24h/24. On s'occupe du serveur, de la sécurité (le petit cadenas « https » dans le navigateur) et des sauvegardes : vous n'avez rien à gérer.",
+  domaine: "Votre propre adresse internet, par exemple « salon-lea.fr ». Plus facile à retenir, plus pro sur une carte de visite, et ça aide à être trouvé sur Google.",
+  email: "Des adresses e-mail à votre nom, comme contact@votre-entreprise.fr, au lieu d'une adresse Gmail. Ça inspire tout de suite plus confiance à vos clients.",
+  maintenance: "On garde votre site à jour et sécurisé, et vous nous demandez les changements quand vous voulez : nouveaux horaires, nouveaux tarifs, nouvelles photos… On s'en occupe.",
+  seo: "On optimise votre site pour qu'il remonte dans Google quand quelqu'un cherche votre métier dans votre ville (par exemple « coiffeur Lyon 3 »).",
+  fiche_google: "On crée et on gère votre fiche sur Google Maps : horaires, photos, numéro, lien vers votre site. C'est souvent la première chose que voient vos clients.",
+  avis: "Vos meilleurs avis Google s'affichent automatiquement sur votre site. Les nouveaux visiteurs voient que d'autres clients sont satisfaits.",
+  multilingue: "Une version de votre site dans une autre langue (anglais, espagnol…), avec un bouton pour changer de langue. Idéal si vous avez des clients touristes ou étrangers.",
+  blog: "Un espace « Actualités » où vous publiez vous-même vos nouveautés, promos ou événements. Ça montre que votre entreprise est active et ça aide sur Google.",
+  pages_sup: "Le site de base comprend 5 pages. Avec cette option, vous passez à 10 pages, pour présenter plus de services, une équipe, des réalisations…",
+  whatsapp: "Un bouton qui reste visible en bas de l'écran : en un clic, le client vous écrit sur WhatsApp ou vous appelle. Parfait sur téléphone.",
+  newsletter: "Vos clients s'inscrivent avec leur e-mail sur le site, et vous pouvez leur envoyer vos promos et nouveautés. Un bon moyen de les faire revenir.",
+  stats: "Chaque mois, vous voyez combien de personnes ont visité votre site, d'où elles viennent et ce qu'elles ont regardé.",
+  chatbot: "Un assistant automatique répond aux questions fréquentes de vos visiteurs (horaires, tarifs, adresse…), même la nuit et le week-end.",
+  logo: "On crée votre logo, ou on modernise celui que vous avez, avec des versions adaptées à vos réseaux sociaux (photo de profil, bannière…).",
+  rgpd: "Le bandeau cookies, les mentions légales et la politique de confidentialité, rédigés et mis en place pour vous aider à être en règle.",
+
+  // Rendez-vous & clients
+  rdv_admin: "Vos clients choisissent un créneau libre et réservent en ligne, 24h/24. Vous, vous avez un espace admin pour voir votre agenda, déplacer ou bloquer des créneaux.",
+  rappel_sms: "Le client reçoit automatiquement un SMS la veille de son rendez-vous. Résultat : beaucoup moins d'oublis et de rendez-vous manqués.",
+  acompte: "Le client paie une partie de la prestation au moment de réserver. Il est engagé, et vous êtes protégé si jamais il ne vient pas.",
+  multi_employes: "Chaque membre de votre équipe a son propre planning. Le client peut choisir avec qui il veut prendre rendez-vous.",
+  carte_prestations: "La liste de vos services avec leurs prix et leur durée, bien présentée et facile à mettre à jour.",
+  portfolio: "Une galerie photo de votre travail (avant / après, créations, événements…). Rien de tel pour donner envie aux nouveaux clients.",
+  fidelite: "Vos clients cumulent des points à chaque visite ou commande et débloquent des récompenses. Ça les encourage à revenir chez vous.",
+  cartes_cadeaux: "Vos clients achètent des bons cadeaux directement sur le site pour les offrir. Idéal pour les fêtes et les anniversaires.",
+  vente_produits: "Une petite boutique sur votre site pour vendre vos produits (soins, shampoings, cosmétiques…) avec paiement en ligne.",
+  paiement: "Vos clients paient directement sur le site par carte bancaire, Apple Pay ou Google Pay, de façon sécurisée. L'argent arrive sur votre compte bancaire.",
+  devis: "Un formulaire détaillé où le client décrit son besoin et peut joindre des photos. Vous recevez des demandes complètes, prêtes à chiffrer.",
+  espace_client: "Chaque client a un espace privé avec mot de passe pour retrouver ses documents, factures ou le suivi de son dossier.",
+
+  // Restauration
+  qr_table: "Un QR code est posé sur chaque table. Le client le scanne avec son téléphone, voit la carte, commande et peut payer directement depuis sa table, sans attendre le serveur. La commande vous arrive avec le numéro de table.",
+  click_collect: "Le client commande en ligne et choisit une heure de retrait. Il passe récupérer sa commande sans faire la queue.",
+  livraison: "Les clients commandent sur votre site et se font livrer. Vous choisissez vos zones et vos frais, et vous ne payez pas de commission aux plateformes.",
+  menu_digital: "Votre carte en ligne avec des photos des plats. Vous la modifiez vous-même en quelques secondes (prix, plat du jour, rupture…).",
+  resa_table: "Les clients réservent une table en ligne en choisissant la date, l'heure et le nombre de personnes. Vous recevez la réservation tout de suite.",
+  ecran_cuisine: "Les commandes du site (table, à emporter, livraison) s'affichent en direct sur une tablette ou un écran en cuisine. Plus de bons papier perdus.",
+  allergenes: "Les allergènes de chaque plat sont clairement affichés sur votre carte en ligne, comme l'exige la réglementation.",
+  privatisation: "Un formulaire pour les groupes et les événements (anniversaires, repas d'entreprise…) : date, nombre de personnes, budget.",
+  borne: "Le site peut aussi servir de borne de commande sur une tablette au comptoir : le client commande seul, comme dans les grandes chaînes.",
+  menus_compo: "Le client compose sa commande lui-même : taille, base, sauce, boisson, suppléments… Le prix se calcule automatiquement.",
+  evenements_bar: "Un agenda de vos soirées, concerts et matchs diffusés, avec la possibilité de réserver sa place.",
+  precommande: "Les clients commandent à l'avance leurs gâteaux, pains spéciaux ou plateaux, avec une date et une heure de retrait.",
+  devis_event: "Le client indique la date, le nombre d'invités et le type de menu souhaité, et vous recevez une demande prête à chiffrer.",
+
+  // Commerce
+  eshop: "Une vraie boutique en ligne : vos produits avec photos et prix, un panier et le paiement sécurisé. Vous vendez même quand votre magasin est fermé.",
+  stock: "Les quantités se mettent à jour à chaque vente. Un produit épuisé n'est plus vendable, et vous êtes prévenu quand le stock est bas.",
+  promo: "Vous créez vous-même des codes de réduction (-10 %, livraison offerte…) et des périodes de soldes en quelques clics.",
+  livraison_locale: "Vous livrez vos clients dans votre ville, et ils choisissent un créneau de livraison au moment de commander.",
+
+  // Santé
+  teleconsult: "Des consultations à distance par vidéo, de façon sécurisée. Le patient se connecte simplement depuis son téléphone ou son ordinateur.",
+  pre_consult: "Avant le rendez-vous, le patient remplit un questionnaire (motif, antécédents…). Vous gagnez du temps pendant la consultation.",
+  infos_pratiques: "Des pages claires sur vos tarifs, les remboursements, l'accès (parking, transports, accès handicapé). Moins d'appels pour des questions simples.",
+
+  // Sport & éducation
+  planning: "Le planning de vos cours en ligne. Les clients réservent leur place, et une liste d'attente se crée automatiquement quand c'est complet.",
+  abonnements: "Vos clients s'abonnent ou achètent des cartes de séances directement sur le site, avec paiement en ligne.",
+  espace_membre: "Un espace privé pour vos membres : leur profil, leur historique, leurs réservations ou des contenus réservés.",
+  coachs: "Une page pour présenter chaque coach ou membre de l'équipe : photo, spécialités, parcours.",
+  essai: "Un formulaire pour réserver une séance d'essai. Un excellent moyen d'attirer de nouveaux clients.",
+  inscription: "Les élèves ou leurs parents remplissent le dossier d'inscription en ligne. Fini les papiers à ressaisir.",
+  espace_eleve: "Un espace privé où élèves et parents retrouvent les cours, les documents et le suivi.",
+  elearning: "Mettez en ligne des vidéos et des modules de cours, accessibles uniquement aux personnes inscrites.",
+
+  // Artisans
+  realisations: "Une galerie photo de vos chantiers, avec des avant / après. C'est ce qui rassure le plus un client avant de vous appeler.",
+  zone: "Une carte qui montre les villes et départements où vous intervenez. Le client voit tout de suite si vous venez chez lui.",
+  urgence: "Un gros bouton « Appel urgence » bien visible sur téléphone, pour les dépannages rapides.",
+  certifs: "Vos labels et assurances (RGE, Qualibat, garantie décennale…) mis en avant pour rassurer vos clients.",
+
+  // Auto & transport
+  rdv_atelier: "Vos clients réservent en ligne leur révision, changement de pneus ou contrôle. Vous gérez les créneaux de l'atelier depuis votre espace admin.",
+  catalogue_vehicules: "Vos véhicules à vendre avec photos, prix et caractéristiques, et des filtres (marque, prix, kilométrage…).",
+  location: "Les clients voient les véhicules disponibles, choisissent leurs dates, et réservent avec paiement et caution en ligne.",
+  calcul_course: "Le client entre son adresse de départ et d'arrivée, et le prix de la course s'affiche automatiquement avant de réserver.",
+  resa_lecons: "Les élèves réservent leurs heures de conduite en ligne selon les disponibilités des moniteurs.",
+
+  // Immobilier & hôtellerie
+  biens: "Tous vos biens en ligne avec photos, et des filtres (prix, surface, ville, nombre de pièces) pour que les clients trouvent vite.",
+  visite_virtuelle: "Une visite en 360° : on se déplace dans les pièces depuis son téléphone ou son ordinateur, comme si on y était.",
+  estimation: "Un formulaire d'estimation pour que les propriétaires vous contactent. Un excellent moyen de trouver de nouveaux biens à vendre.",
+  alertes: "Les clients sont prévenus par e-mail dès qu'un nouveau bien correspond à leur recherche.",
+  resa_chambres: "Les clients voient les dates disponibles et réservent directement sur votre site, sans payer de commission aux plateformes.",
+  synchro: "Vos calendriers Booking, Airbnb et de votre site se mettent à jour ensemble, pour éviter les doubles réservations.",
+  activites: "Une page avec les bonnes adresses et activités autour de chez vous. Vos clients adorent, et ça aide sur Google.",
+  upsell: "À la réservation, le client peut ajouter des extras (petit-déjeuner, spa, late check-out…). Plus de revenus pour vous.",
+
+  // Événementiel & créatifs
+  dispos: "Un calendrier qui montre vos dates libres et réservées. Le client voit tout de suite si vous êtes disponible le jour J.",
+  galerie_privee: "Vous livrez les photos ou vidéos à vos clients dans une galerie privée protégée par mot de passe.",
+  boutique_tirages: "Vos clients commandent des tirages papier de leurs photos directement depuis le site.",
+  temoignages: "Des pages qui présentent vos clients et les résultats obtenus. Rien de mieux pour convaincre les prochains.",
+
+  // Beauté spécifique
+  portfolio_artistes: "Chaque tatoueur a sa propre galerie avec son style. Le client choisit l'artiste qui lui correspond.",
+  projet_tattoo: "Le client décrit son projet (zone, taille, style, budget) et envoie ses images de référence avant le rendez-vous.",
+  consentement: "Le client remplit et signe sa fiche de consentement en ligne avant la séance, et elle est archivée. Fini les papiers.",
+  flash: "Vous publiez vos flashs disponibles et vos flash days, et les clients réservent directement le dessin qu'ils veulent.",
+  file_attente: "Les clients voient en direct le temps d'attente et prennent un ticket depuis leur téléphone. Ils arrivent juste à temps.",
+
+  // Animaux
+  fiche_animal: "Une fiche pour chaque animal (race, poids, âge, besoins particuliers), remplie par le client et retrouvée à chaque visite.",
+
+  // Associations
+  adhesion: "Les membres s'inscrivent et paient leur cotisation en ligne. Vous avez la liste à jour sans rien ressaisir.",
+  dons: "Un bouton pour faire un don en ligne de façon sécurisée, ponctuel ou mensuel.",
+  agenda: "Tous vos événements à venir sur une page, avec la possibilité de s'y inscrire.",
+  billetterie: "Vendez vos billets en ligne. Chaque acheteur reçoit un billet avec QR code à scanner à l'entrée.",
+};
