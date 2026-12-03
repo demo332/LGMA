@@ -38,7 +38,7 @@
     <aside class="sidebar">
       <a class="side-brand" href="index.html" title="Voir le site"><img data-logo alt="LGMA" /></a>
       <nav class="side-nav" id="sideNav">
-        <button data-view="overview" class="on"><span class="ni">◎</span><span>Vue d'ensemble</span></button>
+        <button data-view="overview" class="on"><span class="ni">◎</span><span>Vue d'ensemble</span><em class="nav-badge red" id="badgeTodo" title="Relances en retard ou du jour"></em></button>
         <button data-view="list"><span class="ni">☰</span><span>Commandes</span><em class="nav-badge" id="badgeNew"></em></button>
         <button data-view="kanban"><span class="ni">▦</span><span>Suivi (tableau)</span></button>
       </nav>
@@ -66,6 +66,7 @@
           </div>
           <span class="live-pill" id="livePill"><i></i>En direct</span>
           <button class="btn btn-ghost btn-sm" id="exportBtn" title="Exporter en CSV (Excel)">⇩ Export</button>
+          <button class="btn btn-primary btn-sm" id="newBtn" title="Ajouter une commande à la main">＋ Nouvelle commande</button>
         </div>
       </header>
       <div class="demo-banner" id="demoBanner" hidden>Mode démo : ce sont de fausses commandes. Configure Firebase pour voir les vraies.</div>
@@ -75,8 +76,18 @@
         <div class="kpis" id="kpis"></div>
         <div class="grid-2">
           <div class="panel">
-            <div class="panel-head"><h3>⚡ À traiter en priorité</h3><button class="link" data-goto="list" data-tab="nouvelle">Tout voir →</button></div>
+            <div class="panel-head"><h3>📅 À faire</h3><span class="muted small" id="todoCount"></span></div>
+            <div id="todoList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>⚡ Nouvelles demandes à traiter</h3><button class="link" data-goto="list" data-tab="nouvelle">Tout voir →</button></div>
             <div id="priorityList"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h3>🛠️ Projets en cours</h3><button class="link" data-goto="kanban">Suivi →</button></div>
+            <div id="projects"></div>
           </div>
           <div class="panel">
             <div class="panel-head"><h3>📈 Commandes sur 14 jours</h3><span class="muted small" id="chartTotal"></span></div>
