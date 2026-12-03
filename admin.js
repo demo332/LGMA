@@ -60,6 +60,9 @@ function normalize(id, d) {
     client: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "", ...(d.client || {}) },
     message: d.message || "", notes: d.notes || "",
     historique: Array.isArray(d.historique) ? d.historique : [],
+    etapes: d.etapes && typeof d.etapes === "object" ? d.etapes : {},
+    action: d.action || "", actionDate: d.actionDate || "",
+    remise: +d.remise || 0, manuel: !!d.manuel, source: d.source || "",
   };
 }
 
@@ -86,6 +89,7 @@ async function firebaseApi() {
     },
     update: (id, data) => fs.updateDoc(fs.doc(db, "commandes", id), data),
     remove: (id) => fs.deleteDoc(fs.doc(db, "commandes", id)),
+    create: async (data) => (await fs.addDoc(fs.collection(db, "commandes"), { ...data, createdAt: fs.serverTimestamp() })).id,
   };
 }
 
@@ -110,7 +114,10 @@ function demoApi() {
       business: { name: b.name, cat: b.cat, icon: b.icon },
       options: opts.map((o) => ({ id: o.id, name: o.name, price: o.price })), base: 50, total,
       client: { nom, entreprise: i % 3 === 0 ? `${b.name} ${nom.split(" ")[1]}` : "", email: norm(nom).replace(/\s+/g, ".") + "@exemple.fr", tel: "06 " + String(12345678 + i * 1111).replace(/(\d{2})(?=\d)/g, "$1 "), ville: pick(["Lyon", "Paris", "Marseille", "Lille", "Bordeaux", "Toulouse"], i), siteActuel: i % 4 === 0 ? "@" + norm(nom.split(" ")[0]) + "_officiel" : "", delai: pick(["Dès que possible", "Dans le mois", "Dans 1 à 3 mois"], i) },
-      message: pick(msgs, i), notes: i === 3 ? "Rappeler mardi après 14h." : "", historique: hist,
+      message: pick(msgs, i), notes: i === 3 ? "Couleurs : noir et or." : "", historique: hist,
+      etapes: st === "terminee" ? { appel: +createdAt, contenus: +createdAt, maquette: +createdAt, validee: +createdAt, enligne: +createdAt } : st === "en_cours" ? (i % 2 ? { appel: +createdAt, contenus: +createdAt, maquette: +createdAt } : { appel: +createdAt, contenus: +createdAt }) : st === "contacte" ? { appel: +createdAt } : {},
+      action: [3, 4, 7, 8, 13].includes(i) ? pick(["Rappeler pour valider les couleurs", "Relancer pour les photos", "Envoyer la maquette", "Rappeler pour le devis"], i) : "",
+      actionDate: ({ 3: -20, 4: 2, 7: 26, 8: 70, 13: -2 })[i] !== undefined ? new Date(Date.now() + ({ 3: -20, 4: 2, 7: 26, 8: 70, 13: -2 })[i] * 3600000).toISOString() : "",
     });
   });
   let cb = null;
@@ -123,6 +130,7 @@ function demoApi() {
     listen(onData) { cb = onData; emit(); },
     async update(id, data) { const o = list.find((x) => x.id === id); Object.assign(o, data); if (data.historique) o.historique = data.historique; emit(); },
     async remove(id) { list.splice(list.findIndex((x) => x.id === id), 1); emit(); },
+    async create(data) { const id = "demo" + Date.now(); list.push(normalize(id, { ...data, createdAt: new Date() })); setTimeout(emit, 150); return id; },
   };
 }
 
@@ -248,6 +256,7 @@ $("#fSector").addEventListener("change", (e) => { ui.sector = e.target.value; re
 $("#fSort").addEventListener("change", (e) => { ui.sort = e.target.value; renderAll(); });
 $("#fUnseen").addEventListener("change", (e) => { ui.unseen = e.target.checked; renderAll(); });
 $("#exportBtn").addEventListener("click", exportCSV);
+$("#newBtn").addEventListener("click", openNewOrder);
 addEventListener("keydown", (e) => {
   if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); $("#search").focus(); }
   if (e.key === "Escape") closeDrawer();
@@ -272,7 +281,7 @@ function filtered({ ignoreTab = false } = {}) {
     if (ui.sector && o.business.cat !== ui.sector) return false;
     if (ui.unseen && o.vu) return false;
     if (!words.length) return true;
-    const hay = norm([o.client.nom, o.client.entreprise, o.client.email, o.client.tel, o.client.ville, o.business.name, catLabel(o.business.cat), o.message, o.notes, ...o.options.map((x) => x.name)].join(" "));
+    const hay = norm([o.client.nom, o.client.entreprise, o.client.email, o.client.tel, o.client.ville, o.business.name, catLabel(o.business.cat), o.message, o.notes, o.action, o.source, ...o.options.map((x) => x.name)].join(" "));
     const digits = hay.replace(/\s/g, "");
     return words.every((w) => hay.includes(w) || digits.includes(w));
   });
@@ -291,6 +300,8 @@ function renderAll() {
   $$("[data-count]").forEach((el) => (el.textContent = counts[el.dataset.count]));
   const unseen = orders.filter((o) => !o.vu).length;
   $("#badgeNew").textContent = unseen || "";
+  const urgent = orders.filter((o) => { const a = actionInfo(o); return a && (a.state === "late" || a.state === "today"); }).length;
+  $("#badgeTodo").textContent = urgent || "";
   document.title = (unseen ? `(${unseen}) ` : "") + "Admin · LGMA";
   if (ui.view === "overview") renderOverview(counts);
   if (ui.view === "list") renderList(counts);
@@ -323,6 +334,29 @@ function renderOverview(counts) {
       <div class="prio-main"><b>${!o.vu ? '<span class="new-dot" style="display:inline-block;margin-right:6px"></span>' : ""}${esc(o.client.nom)}</b><small>${esc(o.business.name)} · ${euro(o.total)} €/mois</small></div>
       ${ageBadge(o)}
     </div>`).join("") : `<div class="empty-state"><b>🎉</b>Rien en attente, tout est traité !</div>`;
+
+  // À faire : relances & actions prévues
+  const todos = orders.map((o) => ({ o, a: actionInfo(o) })).filter((x) => x.a)
+    .sort((x, y) => (x.a.d ? x.a.d.getTime() : Infinity) - (y.a.d ? y.a.d.getTime() : Infinity));
+  const nLate = todos.filter((x) => x.a.state === "late").length, nToday = todos.filter((x) => x.a.state === "today").length;
+  $("#todoCount").textContent = todos.length ? `${nLate ? `${nLate} en retard · ` : ""}${nToday} aujourd'hui` : "";
+  $("#todoList").innerHTML = todos.length ? todos.slice(0, 7).map(({ o, a }) => `
+    <div class="todo ${a.state}" data-open="${o.id}">
+      <span class="todo-ic">${a.state === "late" ? "⏰" : a.state === "today" ? "📅" : "🗓️"}</span>
+      <div class="prio-main"><b>${esc(a.label)}</b><small>${esc(o.client.nom)} · ${esc(o.business.name)}</small></div>
+      <span class="when ${a.state}">${a.state === "late" ? "En retard · " : ""}${fmtWhen(a.d)}</span>
+      <button class="icon-btn done-btn" data-done="${o.id}" title="C'est fait">✓</button>
+    </div>`).join("") : `<div class="empty-state"><b>☕</b>Aucune relance prévue.<br/><span class="small">Ajoute une « prochaine action » dans la fiche d'un client.</span></div>`;
+
+  // Projets en cours : avancement
+  const projects = orders.filter((o) => ["contacte", "en_cours"].includes(o.statut)).sort((a, b) => progress(b).pct - progress(a).pct);
+  $("#projects").innerHTML = projects.length ? projects.slice(0, 7).map((o) => {
+    const p = progress(o); const nextStep = STEPS.find((s) => !o.etapes[s.id]);
+    return `<div class="proj" data-open="${o.id}">
+      <span class="bicon">${esc(o.business.icon)}</span>
+      <div class="prio-main"><b>${esc(o.client.nom)}</b><small>${nextStep ? `Prochaine étape : ${esc(nextStep.label)}` : "Toutes les étapes sont faites 🎉"}</small>${progHTML(o)}</div>
+    </div>`;
+  }).join("") : `<div class="empty-state"><b>🛠️</b>Aucun projet en cours pour le moment.</div>`;
 
   // Graphique 14 jours
   const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (13 - i)); return d; });
@@ -368,8 +402,8 @@ function renderList(counts) {
   $("#listCount").textContent = `${list.length} commande${list.length > 1 ? "s" : ""}`;
   $("#rows").innerHTML = list.length ? list.map((o) => `
     <div class="tr row ${o.vu ? "" : "unseen"}" data-open="${o.id}">
-      <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email)}</span></div></div>
-      <div class="cell-biz"><span>${esc(o.business.icon)}</span><span>${esc(o.business.name)}</span></div>
+      <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? '<span class="manual-tag" title="Ajoutée à la main">✍️</span>' : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${actionChip(o)}</div></div>
+      <div class="cell-biz-wrap"><div class="cell-biz"><span>${esc(o.business.icon)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
       <div class="total">${euro(o.total)}€<small>/mois</small></div>
       <div class="date"><b>${ago(o.createdAt)}</b>${fmtDate(o.createdAt)}</div>
@@ -390,6 +424,7 @@ function renderKanban() {
         <div class="card ${o.vu ? "" : "unseen"}" draggable="true" data-card="${o.id}" data-open="${o.id}">
           <div class="card-top">${avatar(o)}<b>${esc(o.client.nom)}</b>${o.vu ? "" : '<span class="new-dot"></span>'}</div>
           <div class="card-biz"><span>${esc(o.business.icon)}</span>${esc(o.business.name)}</div>
+          ${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}
           <div class="card-foot"><span class="total">${euro(o.total)}€<small>/mois</small></span><span>${ago(o.createdAt)}</span></div>
         </div>`).join("") || `<div class="col-empty">Glisse une carte ici</div>`}
       </div></div>`;
@@ -411,7 +446,13 @@ document.addEventListener("change", (e) => {
   const s = e.target.closest("[data-status]");
   if (s) setStatus(s.dataset.status, s.value);
 });
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
+  const done = e.target.closest("[data-done]");
+  if (done) {
+    const o = orders.find((x) => x.id === done.dataset.done);
+    if (o) { try { await api.update(o.id, { action: "", actionDate: "", historique: addHist(o, `✓ Fait : ${o.action || "action"}`) }); toast("✓ Action terminée"); } catch { toast("Impossible de mettre à jour"); } }
+    return;
+  }
   if (e.target.closest("select, a, button:not([data-open])")) return;
   const o = e.target.closest("[data-open]");
   if (o) openDrawer(o.dataset.open);
@@ -432,6 +473,7 @@ async function setStatus(id, statut) {
    ========================================================= */
 function openDrawer(id) {
   ui.openId = id;
+  ui.editing = null;
   $("#drawer").classList.add("open");
   $("#drawer").setAttribute("aria-hidden", "false");
   document.body.classList.add("lock");
@@ -442,22 +484,94 @@ function openDrawer(id) {
 function closeDrawer() {
   if (!ui.openId) return;
   ui.openId = null;
+  ui.editing = null;
   $("#drawer").classList.remove("open");
   $("#drawer").setAttribute("aria-hidden", "true");
   document.body.classList.remove("lock");
 }
 $("#drawer").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeDrawer(); });
 
-function renderDrawer(force = false) {
-  const o = orders.find((x) => x.id === ui.openId);
-  if (!o) { closeDrawer(); return; }
-  const panel = $("#drawerPanel");
-  const keepScroll = force ? 0 : ($(".d-body", panel)?.scrollTop || 0);
-  // ne pas écraser les notes pendant la saisie
-  if (!force && document.activeElement?.id === "notes") {
-    $(".seg").outerHTML = segHTML(o);
-    return;
+/* =========================================================
+   OUTILS : étapes du projet, prochaine action, options
+   ========================================================= */
+const STEPS = [
+  { id: "appel", label: "Premier appel fait" },
+  { id: "contenus", label: "Contenus reçus (logo, textes, photos)" },
+  { id: "maquette", label: "Maquette envoyée au client" },
+  { id: "validee", label: "Maquette validée par le client" },
+  { id: "enligne", label: "Site mis en ligne" },
+];
+// Changement de statut automatique quand on coche une étape
+const STEP_AUTO = { appel: ["nouvelle", "contacte"], contenus: ["nouvelle,contacte", "en_cours"], maquette: ["nouvelle,contacte", "en_cours"], validee: ["nouvelle,contacte", "en_cours"] };
+const SOURCES = ["Téléphone", "Bouche-à-oreille", "En boutique / en personne", "Réseaux sociaux", "Salon / événement", "Autre"];
+
+function progress(o) {
+  const n = STEPS.filter((s) => o.etapes[s.id]).length;
+  return { n, total: STEPS.length, pct: Math.round((n / STEPS.length) * 100) };
+}
+function progHTML(o, cls = "") {
+  const p = progress(o);
+  return `<div class="prog-wrap ${cls}" title="Avancement : ${p.n}/${p.total} étapes"><div class="prog"><i style="width:${p.pct}%"></i></div><span>${p.n}/${p.total}</span></div>`;
+}
+function showProgress(o) { return ["contacte", "en_cours", "terminee"].includes(o.statut) || progress(o).n > 0; }
+
+const pad = (n) => String(n).padStart(2, "0");
+const toInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function actionInfo(o) {
+  if (!o.action && !o.actionDate) return null;
+  const d = o.actionDate ? new Date(o.actionDate) : null;
+  let state = "later";
+  if (d && !isNaN(d)) {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const t1 = new Date(t0.getTime() + 86400000);
+    if (d < new Date()) state = "late"; else if (d < t1) state = "today";
   }
+  return { d: d && !isNaN(d) ? d : null, state, label: o.action || "Action prévue" };
+}
+function fmtWhen(d) {
+  if (!d) return "sans date";
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((day - t0) / 86400000);
+  const h = `${pad(d.getHours())}h${d.getMinutes() ? pad(d.getMinutes()) : ""}`;
+  if (diff === 0) return `aujourd'hui ${h}`;
+  if (diff === 1) return `demain ${h}`;
+  if (diff === -1) return `hier ${h}`;
+  return `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} ${h}`;
+}
+function actionChip(o) {
+  const a = actionInfo(o);
+  if (!a) return "";
+  const icon = a.state === "late" ? "⏰" : "📅";
+  return `<span class="act ${a.state}" title="${esc(a.label)}">${icon} ${esc(a.label)} · ${fmtWhen(a.d)}</span>`;
+}
+function availableFor(o) {
+  const b = typeof BUSINESSES !== "undefined" ? BUSINESSES.find((x) => x.name === o.business.name) : null;
+  const list = [...((b && SPECIFIC[b.spec]) || []), ...((CATEGORIES[o.business.cat] || CATEGORIES.autre).options), ...COMMON_OPTIONS];
+  o.options.forEach((x) => list.push(x)); // garder les options déjà présentes
+  const seen = new Set();
+  return list.filter((x) => (seen.has(x.id) ? false : seen.add(x.id)));
+}
+const calcTotal = (base, opts, remise) => Math.max(0, base + opts.reduce((s, x) => s + (+x.price || 0), 0) - (+remise || 0));
+const addHist = (o, note, statut = o.statut) => [...o.historique, { statut, at: Date.now(), note }];
+
+/* =========================================================
+   FICHE COMMANDE
+   ========================================================= */
+function renderDrawer(force = false) {
+  const panel = $("#drawerPanel");
+  if (ui.openId === "__new") { if (force) renderNewForm(); return; }
+  const o = orders.find((x) => x.id === ui.openId);
+  if (!o) {
+    if (ui.pendingId && ui.openId === ui.pendingId) { panel.innerHTML = `<div class="empty-state" style="margin-top:40vh">Création de la commande…</div>`; return; }
+    closeDrawer(); return;
+  }
+  if (ui.pendingId === o.id) { ui.pendingId = null; force = true; }
+  const keepScroll = force ? 0 : ($(".d-body", panel)?.scrollTop || 0);
+  // ne pas écraser ce qui est en cours de saisie
+  const typing = panel.contains(document.activeElement) && /input|textarea|select/i.test(document.activeElement.tagName);
+  if (!force && (typing || ui.editing === o.id)) { const sg = $(".seg", panel); if (sg) sg.outerHTML = segHTML(o); return; }
+
   const c = o.client;
   const telRaw = c.tel.replace(/[^\d+]/g, "");
   const waNum = telRaw.replace(/^0/, "33").replace(/^\+/, "");
@@ -465,6 +579,9 @@ function renderDrawer(force = false) {
   const idx = list.findIndex((x) => x.id === o.id);
   const prev = list[idx - 1], next = list[idx + 1];
   const site = c.siteActuel ? (/^https?:\/\//.test(c.siteActuel) ? `<a href="${esc(c.siteActuel)}" target="_blank" rel="noopener">${esc(c.siteActuel)}</a>` : esc(c.siteActuel)) : "—";
+  const a = actionInfo(o);
+  const p = progress(o);
+  const stateLabel = { late: "En retard", today: "Aujourd'hui", later: "Prévue" };
 
   panel.innerHTML = `
     <div class="d-head">
@@ -482,44 +599,70 @@ function renderDrawer(force = false) {
       </div>
       ${segHTML(o)}
       <div class="quick">
-        <a href="tel:${esc(telRaw)}"><span>📞</span>Appeler</a>
-        <a href="mailto:${esc(c.email)}?subject=${encodeURIComponent("Votre site avec LGMA")}"><span>✉️</span>E-mail</a>
-        <a href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
+        <a href="${telRaw ? `tel:${esc(telRaw)}` : "#"}" class="${telRaw ? "" : "off"}"><span>📞</span>Appeler</a>
+        <a href="${c.email ? `mailto:${esc(c.email)}?subject=${encodeURIComponent("Votre site avec LGMA")}` : "#"}" class="${c.email ? "" : "off"}"><span>✉️</span>E-mail</a>
+        <a href="${telRaw ? `https://wa.me/${esc(waNum)}` : "#"}" target="_blank" rel="noopener" class="${telRaw ? "" : "off"}"><span>💬</span>WhatsApp</a>
         <button data-copy><span>📋</span>Copier</button>
       </div>
     </div>
     <div class="d-body">
+
+      <div class="box action-box ${a ? a.state : "none"}">
+        <h4>📅 Prochaine action ${a ? `<span class="act-state ${a.state}">${stateLabel[a.state]}</span>` : `<span class="act-state none">Rien de prévu</span>`}</h4>
+        <input class="inp" id="actText" maxlength="140" placeholder="Ex : Rappeler pour valider les couleurs" value="${esc(o.action)}" />
+        <div class="act-row">
+          <input class="inp" type="datetime-local" id="actDate" value="${a && a.d ? toInput(a.d) : ""}" />
+          <button class="btn btn-primary btn-sm" data-act-save>Enregistrer</button>
+        </div>
+        <div class="presets">
+          <button data-preset="tonight">Ce soir 18h</button>
+          <button data-preset="tomorrow">Demain 10h</button>
+          <button data-preset="3days">Dans 3 jours</button>
+          <button data-preset="week">Dans 1 semaine</button>
+        </div>
+        ${a ? `<button class="btn btn-ghost btn-sm btn-block act-done" data-act-done>✓ C'est fait</button>` : ""}
+      </div>
+
+      <div class="box">
+        <h4>✅ Avancement du projet <span class="steps-count">${p.n}/${p.total}</span></h4>
+        <div class="prog big"><i style="width:${p.pct}%"></i></div>
+        <ul class="steps-list">
+          ${STEPS.map((s) => {
+            const at = o.etapes[s.id];
+            return `<li><label class="step-item ${at ? "done" : ""}"><input type="checkbox" data-step="${s.id}" ${at ? "checked" : ""} /><span class="sbox"></span><span class="stxt">${s.label}</span>${at ? `<small>${new Date(at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small>` : ""}</label></li>`;
+          }).join("")}
+        </ul>
+        ${p.n === p.total && o.statut !== "terminee" ? `<button class="btn btn-primary btn-sm btn-block" data-seg="terminee" style="margin-top:12px">🎉 Projet terminé : passer en « Terminée »</button>` : ""}
+      </div>
+
+      <div class="box" id="formulaBox">${ui.editing === o.id ? editFormulaHTML(o) : formulaHTML(o)}</div>
+
       <div class="box">
         <h4>Client</h4>
         <dl class="kv">
           <dt>Nom</dt><dd>${esc(c.nom)}</dd>
           ${c.entreprise ? `<dt>Entreprise</dt><dd>${esc(c.entreprise)}</dd>` : ""}
-          <dt>Téléphone</dt><dd><a href="tel:${esc(telRaw)}">${esc(c.tel)}</a></dd>
-          <dt>E-mail</dt><dd><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>
+          <dt>Téléphone</dt><dd>${c.tel ? `<a href="tel:${esc(telRaw)}">${esc(c.tel)}</a>` : "—"}</dd>
+          <dt>E-mail</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : "—"}</dd>
           ${c.ville ? `<dt>Ville</dt><dd>${esc(c.ville)}</dd>` : ""}
           <dt>Site / réseaux</dt><dd>${site}</dd>
           <dt>Délai souhaité</dt><dd>${esc(c.delai || "—")}</dd>
+          <dt>Provenance</dt><dd>${o.manuel ? `✍️ Ajoutée à la main · ${esc(o.source || "—")}` : "🌐 Site internet"}</dd>
           <dt>Reçue le</dt><dd>${fmtFull(o.createdAt)}</dd>
         </dl>
       </div>
       <div class="box">
-        <h4>Formule · ${esc(catLabel(o.business.cat))}</h4>
-        <div class="line"><span>Site professionnel (base)</span><b>${euro(o.base)} €</b></div>
-        ${o.options.map((x) => `<div class="line"><span>${esc(x.name)}</span><b>+${euro(x.price)} €</b></div>`).join("")}
-        <div class="line tot"><span>Total mensuel</span><b>${euro(o.total)} €/mois</b></div>
-      </div>
-      <div class="box">
-        <h4>Message du client</h4>
+        <h4>${o.manuel ? "Infos / message" : "Message du client"}</h4>
         <div class="msg">${o.message ? esc(o.message) : '<span class="muted">Aucun détail supplémentaire.</span>'}</div>
       </div>
       <div class="box">
         <h4>Notes internes <span class="saved" id="savedFlag">✓ Enregistré</span></h4>
-        <textarea class="notes" id="notes" placeholder="Visible seulement par toi : appel prévu, couleurs validées, acompte reçu…">${esc(o.notes)}</textarea>
+        <textarea class="notes" id="notes" placeholder="Visible seulement par toi : couleurs validées, acompte reçu…">${esc(o.notes)}</textarea>
       </div>
       <div class="box">
         <h4>Historique</h4>
         <ul class="timeline">
-          ${[...o.historique].reverse().map((h) => `<li style="--c:${ST[h.statut]?.c || "#999"}"><span class="dot"></span><div><b>${ST[h.statut]?.label || h.statut}</b><small>${fmtFull(new Date(h.at))}</small></div></li>`).join("") || `<li style="--c:${ST.nouvelle.c}"><span class="dot"></span><div><b>Commande reçue</b><small>${fmtFull(o.createdAt)}</small></div></li>`}
+          ${[...o.historique].reverse().map((h) => `<li style="--c:${ST[h.statut]?.c || "#999"}"><span class="dot"></span><div><b>${h.note ? esc(h.note) : ST[h.statut]?.label || esc(h.statut)}</b><small>${fmtFull(new Date(h.at))}</small></div></li>`).join("") || `<li style="--c:${ST.nouvelle.c}"><span class="dot"></span><div><b>Commande reçue</b><small>${fmtFull(o.createdAt)}</small></div></li>`}
         </ul>
       </div>
       <div class="box d-danger">
@@ -539,19 +682,121 @@ function renderDrawer(force = false) {
     }, 600);
   });
 }
+
+function formulaHTML(o) {
+  return `<h4>Formule · ${esc(catLabel(o.business.cat))} <button class="link" data-edit>✏️ Modifier</button></h4>
+    <div class="line"><span>Site professionnel (base)</span><b>${euro(o.base)} €</b></div>
+    ${o.options.map((x) => `<div class="line"><span>${esc(x.name)}</span><b>+${euro(x.price)} €</b></div>`).join("") || `<div class="line"><span class="muted">Aucune option</span><b></b></div>`}
+    ${o.remise ? `<div class="line remise"><span>Remise</span><b>−${euro(o.remise)} €</b></div>` : ""}
+    <div class="line tot"><span>Total mensuel</span><b>${euro(o.total)} €/mois</b></div>`;
+}
+function editFormulaHTML(o) {
+  const sel = new Set(o.options.map((x) => x.id));
+  return `<h4>Modifier la formule <span class="muted small" style="text-transform:none;letter-spacing:0">Coche / décoche les options</span></h4>
+    <div class="edit-list" id="editList">
+      ${availableFor(o).map((x) => `<label class="edit-opt ${sel.has(x.id) ? "on" : ""}"><input type="checkbox" value="${esc(x.id)}" data-price="${x.price}" data-name="${esc(x.name)}" ${sel.has(x.id) ? "checked" : ""}/><span class="sbox"></span><span class="eo-name">${esc(x.name)}</span><b>+${euro(x.price)} €</b></label>`).join("")}
+    </div>
+    <div class="edit-foot">
+      <label class="remise-field">Remise <input class="inp" type="number" min="0" step="1" id="editRemise" value="${o.remise || 0}" /> €/mois</label>
+      <div class="edit-total">Nouveau total : <b id="editTotal">${euro(o.total)} €/mois</b></div>
+    </div>
+    <div class="edit-actions">
+      <button class="btn btn-ghost btn-sm" data-edit-cancel>Annuler</button>
+      <button class="btn btn-primary btn-sm" data-edit-save>Enregistrer la formule</button>
+    </div>`;
+}
+function readEdit(o) {
+  const opts = $$("#editList input:checked").map((i) => ({ id: i.value, name: i.dataset.name, price: +i.dataset.price }));
+  const remise = Math.max(0, +($("#editRemise")?.value || 0));
+  return { opts, remise, total: calcTotal(o.base, opts, remise) };
+}
+
 function segHTML(o) {
   return `<div class="seg">${STATUSES.map((s) => `<button style="--c:${s.c}" class="${s.id === o.statut ? "on" : ""}" data-seg="${s.id}"><span>${s.icon}</span>${s.short}</button>`).join("")}</div>`;
 }
+
+// Saisie dans la fiche (aperçu du total pendant la modification)
+$("#drawerPanel").addEventListener("input", (e) => {
+  if (e.target.closest("#editList") || e.target.id === "editRemise") {
+    const o = orders.find((x) => x.id === ui.openId); if (!o) return;
+    e.target.closest(".edit-opt")?.classList.toggle("on", e.target.checked);
+    $("#editTotal").textContent = `${euro(readEdit(o).total)} €/mois`;
+  }
+});
+// Cocher une étape du projet
+$("#drawerPanel").addEventListener("change", async (e) => {
+  const cb = e.target.closest("[data-step]");
+  if (!cb) return;
+  const o = orders.find((x) => x.id === ui.openId); if (!o) return;
+  const step = STEPS.find((s) => s.id === cb.dataset.step);
+  const etapes = { ...o.etapes, [step.id]: cb.checked ? Date.now() : null };
+  const data = { etapes, historique: addHist(o, `${cb.checked ? "✓" : "↺"} ${step.label}`) };
+  const auto = STEP_AUTO[step.id];
+  if (cb.checked && auto && auto[0].split(",").includes(o.statut)) {
+    data.statut = auto[1];
+    data.historique.push({ statut: auto[1], at: Date.now() });
+  }
+  try {
+    cb.blur();
+    await api.update(o.id, data);
+    toast(data.statut ? `${step.label} · statut → ${ST[data.statut].label}` : cb.checked ? `✓ ${step.label}` : "Étape décochée");
+  } catch { toast("Impossible d'enregistrer l'étape"); }
+});
+
 $("#drawerPanel").addEventListener("click", async (e) => {
+  if (ui.openId === "__new") return handleNewClick(e);
   const o = orders.find((x) => x.id === ui.openId);
   if (!o) return;
   const seg = e.target.closest("[data-seg]");
   if (seg) return setStatus(o.id, seg.dataset.seg);
   const nav = e.target.closest("[data-nav]");
-  if (nav && nav.dataset.nav) { ui.openId = nav.dataset.nav; renderDrawer(true); const n = orders.find((x) => x.id === ui.openId); if (n && !n.vu) api.update(n.id, { vu: true }).catch(() => {}); return; }
+  if (nav && nav.dataset.nav) { ui.editing = null; ui.openId = nav.dataset.nav; renderDrawer(true); const n = orders.find((x) => x.id === ui.openId); if (n && !n.vu) api.update(n.id, { vu: true }).catch(() => {}); return; }
+
+  // Prochaine action
+  const preset = e.target.closest("[data-preset]");
+  if (preset) {
+    const d = new Date();
+    if (preset.dataset.preset === "tonight") d.setHours(18, 0, 0, 0);
+    if (preset.dataset.preset === "tomorrow") { d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); }
+    if (preset.dataset.preset === "3days") { d.setDate(d.getDate() + 3); d.setHours(10, 0, 0, 0); }
+    if (preset.dataset.preset === "week") { d.setDate(d.getDate() + 7); d.setHours(10, 0, 0, 0); }
+    $("#actDate").value = toInput(d);
+    if (!$("#actText").value.trim()) $("#actText").focus();
+    return;
+  }
+  if (e.target.closest("[data-act-save]")) {
+    const action = $("#actText").value.trim();
+    const actionDate = $("#actDate").value;
+    if (!action && !actionDate) { toast("Écris une action ou choisis une date"); return; }
+    try {
+      await api.update(o.id, { action: action || "Rappeler le client", actionDate, historique: addHist(o, `📅 Action prévue : ${action || "Rappeler le client"}${actionDate ? " · " + fmtWhen(new Date(actionDate)) : ""}`) });
+      document.activeElement?.blur(); renderDrawer(true); toast("📅 Action enregistrée");
+    } catch { toast("Impossible d'enregistrer l'action"); }
+    return;
+  }
+  if (e.target.closest("[data-act-done]")) {
+    try {
+      await api.update(o.id, { action: "", actionDate: "", historique: addHist(o, `✓ Fait : ${o.action || "action"}`) });
+      document.activeElement?.blur(); renderDrawer(true); toast("✓ Action terminée");
+    } catch { toast("Impossible de mettre à jour"); }
+    return;
+  }
+
+  // Modifier la formule
+  if (e.target.closest("[data-edit]")) { ui.editing = o.id; $("#formulaBox").innerHTML = editFormulaHTML(o); return; }
+  if (e.target.closest("[data-edit-cancel]")) { ui.editing = null; renderDrawer(true); return; }
+  if (e.target.closest("[data-edit-save]")) {
+    const { opts, remise, total } = readEdit(o);
+    try {
+      await api.update(o.id, { options: opts, remise, total, historique: addHist(o, `✏️ Formule modifiée : ${euro(o.total)} → ${euro(total)} €/mois`) });
+      ui.editing = null; renderDrawer(true); toast(`Formule mise à jour : ${euro(total)} €/mois`);
+    } catch { toast("Impossible d'enregistrer la formule"); }
+    return;
+  }
+
   if (e.target.closest("[data-copy]")) {
     const c = o.client;
-    const txt = [`${c.nom}${c.entreprise ? " — " + c.entreprise : ""}`, `${o.business.name}`, `Tél : ${c.tel}`, `E-mail : ${c.email}`, c.ville && `Ville : ${c.ville}`, `Formule : ${euro(o.total)} €/mois`, ...o.options.map((x) => `- ${x.name} (+${euro(x.price)} €)`), o.message && `\nMessage :\n${o.message}`].filter(Boolean).join("\n");
+    const txt = [`${c.nom}${c.entreprise ? " — " + c.entreprise : ""}`, `${o.business.name}`, c.tel && `Tél : ${c.tel}`, c.email && `E-mail : ${c.email}`, c.ville && `Ville : ${c.ville}`, `Formule : ${euro(o.total)} €/mois`, ...o.options.map((x) => `- ${x.name} (+${euro(x.price)} €)`), o.remise && `Remise : -${euro(o.remise)} €`, o.message && `\nMessage :\n${o.message}`].filter(Boolean).join("\n");
     navigator.clipboard?.writeText(txt).then(() => toast("Fiche copiée !"));
     return;
   }
@@ -562,11 +807,90 @@ $("#drawerPanel").addEventListener("click", async (e) => {
   }
 });
 
+/* =========================================================
+   AJOUTER UNE COMMANDE À LA MAIN
+   ========================================================= */
+function openNewOrder() {
+  ui.openId = "__new"; ui.editing = null;
+  $("#drawer").classList.add("open");
+  $("#drawer").setAttribute("aria-hidden", "false");
+  document.body.classList.add("lock");
+  renderNewForm();
+  setTimeout(() => $("#nNom")?.focus(), 350);
+}
+function renderNewForm() {
+  $("#drawerPanel").innerHTML = `
+    <div class="d-head">
+      <div class="d-top">
+        <span class="cav" style="--h:85">+</span>
+        <div class="d-title"><h2>Nouvelle commande</h2><p>Pour un client trouvé par téléphone, en personne, sur les réseaux…</p></div>
+        <div class="d-nav"><button class="icon-btn" data-close title="Fermer (Échap)">✕</button></div>
+      </div>
+    </div>
+    <form class="d-body new-form" id="newForm" autocomplete="off">
+      <div class="box">
+        <h4>Client</h4>
+        <div class="nf-grid">
+          <label class="nf full"><span>Nom du client <em>*</em></span><input class="inp" id="nNom" required maxlength="120" placeholder="Prénom Nom" /></label>
+          <label class="nf"><span>Téléphone</span><input class="inp" id="nTel" type="tel" maxlength="40" placeholder="06 12 34 56 78" /></label>
+          <label class="nf"><span>E-mail</span><input class="inp" id="nEmail" type="email" maxlength="200" placeholder="client@exemple.fr" /></label>
+          <label class="nf"><span>Entreprise</span><input class="inp" id="nEnt" maxlength="120" placeholder="Nom de l'entreprise" /></label>
+          <label class="nf"><span>Ville</span><input class="inp" id="nVille" maxlength="80" placeholder="Ville" /></label>
+        </div>
+      </div>
+      <div class="box">
+        <h4>Projet</h4>
+        <div class="nf-grid">
+          <label class="nf full"><span>Type d'entreprise <em>*</em></span><input class="inp" id="nBiz" list="bizList" required maxlength="120" placeholder="Tape pour chercher : coiffeur, pizzeria…" /></label>
+          <datalist id="bizList">${BUSINESSES.map((b) => `<option value="${esc(b.name)}">`).join("")}</datalist>
+          <label class="nf"><span>Provenance</span><select class="inp" id="nSource">${SOURCES.map((s) => `<option>${esc(s)}</option>`).join("")}</select></label>
+          <label class="nf"><span>Statut de départ</span><select class="inp" id="nStatut">${["nouvelle", "contacte", "en_cours"].map((s) => `<option value="${s}" ${s === "contacte" ? "selected" : ""}>${ST[s].label}</option>`).join("")}</select></label>
+          <label class="nf full"><span>Infos / besoins du client</span><textarea class="inp" id="nMsg" rows="4" maxlength="6000" placeholder="Ce que le client veut, couleurs, délais…"></textarea></label>
+        </div>
+      </div>
+      <p class="muted small">Après la création, la fiche s'ouvre pour que tu choisisses les options de sa formule.</p>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="nSubmit">Créer la commande →</button>
+      </div>
+    </form>`;
+  $("#newForm").addEventListener("submit", createManual);
+}
+function handleNewClick() {}
+async function createManual(e) {
+  e.preventDefault();
+  const v = (id) => $(id).value.trim();
+  if (!v("#nNom") || !v("#nBiz")) { toast("Il faut au moins le nom et le type d'entreprise"); return; }
+  const found = BUSINESSES.find((b) => norm(b.name) === norm(v("#nBiz")));
+  const business = found ? { name: found.name, cat: found.cat, icon: found.icon, custom: false } : { name: v("#nBiz"), cat: "autre", icon: "✨", custom: true };
+  const statut = $("#nStatut").value;
+  const source = $("#nSource").value;
+  const now = Date.now();
+  const histo = [{ statut, at: now, note: `✍️ Ajoutée à la main (${source})` }];
+  const data = {
+    statut, vu: true, manuel: true, source,
+    business, options: [], base: typeof BASE_PRICE !== "undefined" ? BASE_PRICE : 50, total: typeof BASE_PRICE !== "undefined" ? BASE_PRICE : 50, remise: 0,
+    client: { nom: v("#nNom"), entreprise: v("#nEnt"), email: v("#nEmail"), tel: v("#nTel"), ville: v("#nVille"), siteActuel: "", delai: "" },
+    message: v("#nMsg"), notes: "", etapes: statut !== "nouvelle" ? { appel: now } : {}, action: "", actionDate: "", historique: histo,
+  };
+  const btn = $("#nSubmit"); btn.disabled = true; btn.textContent = "Création…";
+  try {
+    const id = await api.create(data);
+    ui.pendingId = id; ui.openId = id; ui.editing = id;
+    toast("✓ Commande créée : choisis maintenant les options");
+    renderDrawer(true);
+  } catch (err) {
+    console.error(err);
+    toast(err.code === "permission-denied" ? "Refusé : mets à jour les règles Firestore (voir firestore.rules)" : "Création impossible");
+    btn.disabled = false; btn.textContent = "Créer la commande →";
+  }
+}
+
 /* ---------- Export CSV (ouvrable dans Excel) ---------- */
 function exportCSV() {
   const list = ui.view === "list" ? filtered() : orders;
-  const head = ["Date", "Statut", "Nom", "Entreprise", "Téléphone", "E-mail", "Ville", "Activité", "Secteur", "Options", "Total €/mois", "Délai", "Message", "Notes"];
-  const rows = list.map((o) => [fmtFull(o.createdAt), ST[o.statut].label, o.client.nom, o.client.entreprise, o.client.tel, o.client.email, o.client.ville, o.business.name, catLabel(o.business.cat), o.options.map((x) => x.name).join(" | "), String(o.total).replace(".", ","), o.client.delai, o.message, o.notes]);
+  const head = ["Date", "Statut", "Nom", "Entreprise", "Téléphone", "E-mail", "Ville", "Activité", "Secteur", "Options", "Total €/mois", "Délai", "Avancement", "Prochaine action", "Provenance", "Message", "Notes"];
+  const rows = list.map((o) => [fmtFull(o.createdAt), ST[o.statut].label, o.client.nom, o.client.entreprise, o.client.tel, o.client.email, o.client.ville, o.business.name, catLabel(o.business.cat), o.options.map((x) => x.name).join(" | "), String(o.total).replace(".", ","), o.client.delai, `${progress(o).n}/${STEPS.length}`, o.action ? `${o.action}${o.actionDate ? " (" + fmtFull(new Date(o.actionDate)) + ")" : ""}` : "", o.manuel ? `Manuelle - ${o.source}` : "Site internet", o.message, o.notes]);
   const csv = "﻿" + [head, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
