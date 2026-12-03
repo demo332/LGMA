@@ -582,3 +582,24 @@ h2 { letter-spacing: -.035em; line-height: 1.02; }
 /* Anti-spam : champ piège invisible */
 .hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .success .mail-note { margin-top: 14px; padding: 12px 16px; border-radius: 14px; background: rgba(198,255,61,.07); border: 1px solid rgba(198,255,61,.25); color: #e6ffc0; font-size: 14px; }
+
+/* Bouton "?" des options */
+.help-btn {
+  flex: none; width: 19px; height: 19px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 11.5px; font-weight: 800; line-height: 1; color: var(--muted);
+  border: 1px solid var(--line2); background: rgba(255,255,255,.04); cursor: help;
+  transition: color .2s, border-color .2s, background .2s, transform .2s;
+}
+.help-btn:hover, .help-btn:focus-visible { color: #0a0a0f; background: var(--lime); border-color: var(--lime); outline: none; transform: scale(1.1); }
+.opt.help-open .help-btn { color: #0a0a0f; background: var(--lime); border-color: var(--lime); }
+.opt .help-text {
+  display: block; max-height: 0; opacity: 0; overflow: hidden; margin-top: 0;
+  font-size: 12.5px; line-height: 1.55; color: #e2e2ee;
+  border-left: 2px solid var(--lime); padding-left: 10px;
+  transition: max-height .35s ease, opacity .25s ease, margin-top .25s ease;
+}
+.opt.help-open .help-text { max-height: 220px; opacity: 1; margin-top: 9px; }
+@media (max-width: 560px) {
+  .help-btn { width: 24px; height: 24px; font-size: 13px; }
+}
+.opt-grid, .config-list { align-items: start; }
