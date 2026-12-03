@@ -274,3 +274,111 @@ code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; 
   .kv { grid-template-columns: 95px 1fr; }
   .seg button { font-size: 10.5px; }
 }
+
+/* =========================================================
+   V2 — Suivi de projet, relances, formule, ajout manuel
+   ========================================================= */
+.nav-badge.red { background: #f87171; color: #fff; }
+
+/* Champs génériques */
+.inp { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(255,255,255,.04); font-size: 14px; outline: none; transition: .2s; color-scheme: dark; }
+.inp:focus { border-color: var(--violet); box-shadow: 0 0 0 4px rgba(139,92,246,.18); }
+select.inp { background: #11111c; }
+textarea.inp { resize: vertical; line-height: 1.5; }
+
+/* Barre d'avancement */
+.prog-wrap { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.prog-wrap span { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.prog { flex: 1; height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; min-width: 50px; }
+.prog i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #a78bfa, #22d3ee, #34d399); transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.prog.big { height: 9px; margin-bottom: 12px; }
+.prog-wrap.sm .prog { height: 4px; }
+
+/* Puce "prochaine action" */
+.act { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin-top: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: #c7d2fe; background: rgba(99,102,241,.14); border: 1px solid rgba(99,102,241,.3); }
+.act.today { color: #fde68a; background: rgba(250,204,21,.1); border-color: rgba(250,204,21,.35); }
+.act.late { color: #fecaca; background: rgba(248,113,113,.14); border-color: rgba(248,113,113,.45); animation: lateGlow 2.4s ease-in-out infinite; }
+@keyframes lateGlow { 50% { box-shadow: 0 0 12px rgba(248,113,113,.35); } }
+.card .act { display: flex; margin-top: 8px; }
+.cell-biz-wrap { min-width: 0; }
+.manual-tag { margin-right: 5px; font-size: 12px; }
+
+/* Vue d'ensemble : À faire + projets */
+.todo, .proj { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 12px; cursor: pointer; transition: .15s; }
+.todo:hover, .proj:hover { background: rgba(255,255,255,.05); }
+.todo + .todo, .proj + .proj { border-top: 1px solid var(--line); }
+.todo-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; background: rgba(99,102,241,.14); flex: none; }
+.todo.today .todo-ic { background: rgba(250,204,21,.12); }
+.todo.late .todo-ic { background: rgba(248,113,113,.16); }
+.todo.late .prio-main b { color: #fecaca; }
+.when { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; color: #c7d2fe; background: rgba(99,102,241,.12); }
+.when.today { color: #fde68a; background: rgba(250,204,21,.12); }
+.when.late { color: #fca5a5; background: rgba(248,113,113,.14); }
+.done-btn { width: 32px; height: 32px; font-weight: 900; color: var(--green); border-color: rgba(52,211,153,.35); }
+.done-btn:hover { background: var(--green); color: #052e1c; }
+.proj .prio-main .prog-wrap { margin-top: 7px; }
+
+/* Fiche : prochaine action */
+.action-box { border-color: rgba(99,102,241,.3); background: linear-gradient(180deg, rgba(99,102,241,.08), rgba(255,255,255,.015)); }
+.action-box.today { border-color: rgba(250,204,21,.35); background: linear-gradient(180deg, rgba(250,204,21,.07), rgba(255,255,255,.015)); }
+.action-box.late { border-color: rgba(248,113,113,.45); background: linear-gradient(180deg, rgba(248,113,113,.09), rgba(255,255,255,.015)); }
+.action-box.none { border-style: dashed; background: rgba(255,255,255,.015); }
+.act-state { font-size: 11px; letter-spacing: 0; text-transform: none; padding: 2px 9px; border-radius: 999px; background: rgba(99,102,241,.18); color: #c7d2fe; }
+.act-state.today { background: rgba(250,204,21,.15); color: #fde68a; }
+.act-state.late { background: rgba(248,113,113,.2); color: #fecaca; }
+.act-state.none { background: rgba(255,255,255,.06); color: var(--muted); }
+.act-row { display: flex; gap: 8px; margin-top: 8px; }
+.act-row .inp { flex: 1; min-width: 0; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.presets button { font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; border: 1px dashed var(--line2); color: #cfcfe0; transition: .2s; }
+.presets button:hover { border-style: solid; border-color: var(--lime); color: var(--text); }
+.act-done { margin-top: 12px; color: var(--green); border-color: rgba(52,211,153,.35); }
+.act-done:hover { background: rgba(52,211,153,.12); }
+
+/* Fiche : étapes du projet */
+.steps-count { font-size: 12px; letter-spacing: 0; color: var(--text); }
+.steps-list { list-style: none; display: grid; gap: 4px; }
+.step-item { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 10px; cursor: pointer; font-size: 14px; transition: background .15s; }
+.step-item:hover { background: rgba(255,255,255,.04); }
+.step-item input, .edit-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.sbox { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line2); flex: none; display: grid; place-items: center; transition: .2s; }
+.sbox::after { content: "✓"; font-size: 12px; font-weight: 900; color: #0a0a0f; opacity: 0; transform: scale(.4); transition: .2s; }
+.step-item.done .sbox, .edit-opt.on .sbox { background: var(--green); border-color: var(--green); }
+.edit-opt.on .sbox { background: var(--lime); border-color: var(--lime); }
+.step-item.done .sbox::after, .edit-opt.on .sbox::after { opacity: 1; transform: scale(1); }
+.step-item.done .stxt { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+.step-item small { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+.step-item input:focus-visible + .sbox, .edit-opt input:focus-visible + .sbox { box-shadow: 0 0 0 3px rgba(139,92,246,.4); }
+
+/* Fiche : formule modifiable */
+.box h4 .link { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.line.remise b { color: #fca5a5; }
+.edit-list { display: grid; gap: 4px; max-height: 330px; overflow-y: auto; padding-right: 4px; margin: 0 -4px; }
+.edit-opt { display: flex; align-items: center; gap: 10px; padding: 8px 8px; border-radius: 10px; cursor: pointer; font-size: 13.5px; border: 1px solid transparent; transition: .15s; }
+.edit-opt:hover { background: rgba(255,255,255,.04); }
+.edit-opt.on { border-color: rgba(198,255,61,.3); background: rgba(198,255,61,.05); }
+.eo-name { flex: 1; min-width: 0; }
+.edit-opt b { font-size: 13px; color: var(--lime); white-space: nowrap; }
+.edit-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line2); }
+.remise-field { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #cfcfe0; }
+.remise-field .inp { width: 80px; padding: 7px 10px; }
+.edit-total { font-size: 13.5px; } .edit-total b { font-family: var(--font-d); font-size: 20px; color: var(--lime); }
+.edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* Boutons rapides désactivés (pas de tel / e-mail) */
+.quick a.off { opacity: .35; pointer-events: none; }
+
+/* Nouvelle commande */
+.new-form .nf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nf { display: grid; gap: 6px; } .nf.full { grid-column: 1 / -1; }
+.nf span { font-size: 12.5px; font-weight: 700; color: #cfcfe0; } .nf em { color: var(--lime); font-style: normal; }
+#newBtn { box-shadow: 0 6px 22px -8px rgba(198,255,61,.6); }
+
+@media (max-width: 700px) {
+  .new-form .nf-grid { grid-template-columns: 1fr; }
+  .act-row { flex-direction: column; }
+  .todo .when { display: none; }
+  #newBtn { order: -1; flex: 1; }
+  .top-actions .search { order: 3; flex: 1 1 100%; }
+}
