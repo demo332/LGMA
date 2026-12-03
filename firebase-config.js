@@ -17,3 +17,22 @@ var FIREBASE_CONFIG = {
 // Ne pas toucher
 var FIREBASE_READY = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
 var FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+
+/* =========================================================
+   E-mails automatiques (EmailJS)
+   👉 Remplis ces 4 valeurs depuis ton compte emailjs.com
+      - publicKey      : Account → General → Public Key
+      - serviceId      : Email Services → ton service Gmail/Outlook → Service ID
+      - templateAdmin  : Email Templates → modèle "Nouvelle commande" → Template ID
+      - templateClient : Email Templates → modèle "Confirmation client" → Template ID
+   ========================================================= */
+var EMAILJS_CONFIG = {
+  publicKey: "gQlEOvlql2riSyWTh",
+  serviceId: "service_yisd363",
+  templateAdmin: "template_39n6lvw",
+  templateClient: "template_xuw1vmp",
+};
+var EMAILJS_READY = !!(EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId);
+
+// Lien vers ton panel admin (mis dans l'e-mail que tu reçois)
+var ADMIN_URL = "https://demo332.github.io/LGMA/admin.html";
