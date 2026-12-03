@@ -578,3 +578,7 @@ h2 { letter-spacing: -.035em; line-height: 1.02; }
   .brand-logo { height: 66px; margin: -16px 0 -16px 2px; }
   .cta-logo { width: 210px; }
 }
+
+/* Anti-spam : champ piège invisible */
+.hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.success .mail-note { margin-top: 14px; padding: 12px 16px; border-radius: 14px; background: rgba(198,255,61,.07); border: 1px solid rgba(198,255,61,.25); color: #e6ffc0; font-size: 14px; }
