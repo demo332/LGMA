@@ -193,7 +193,7 @@ const state = {
   selected: new Map(),  // id -> option
   filterCat: "all",
   query: "",
-  details: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "Dès que possible", message: "" },
+  details: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "Dès que possible", message: "", website: "" },
   sent: false,
 };
 
@@ -222,6 +222,8 @@ function refreshTotal() {
 function openOrder({ cat, fromConfig } = {}) {
   state.sent = false;
   state.sentMode = null;
+  state.clientMailed = false;
+  if (!state.openedAt) state.openedAt = Date.now();
   state.step = 1;
   if (cat) { state.filterCat = cat; state.query = ""; }
   if (fromConfig) {
@@ -412,6 +414,7 @@ function renderStep3() {
         <select id="f-delai" data-k="delai">${["Dès que possible", "Dans le mois", "Dans 1 à 3 mois", "Pas pressé"].map((o) => `<option${o === d.delai ? " selected" : ""}>${o}</option>`).join("")}</select>
       </div>
       <div class="field full"><label for="f-site">Site actuel ou réseaux sociaux (facultatif)</label><input id="f-site" data-k="siteActuel" value="${esc(d.siteActuel)}" placeholder="https://… ou @votrecompte" /></div>
+      <div class="hp" aria-hidden="true"><label for="f-website">Ne pas remplir ce champ</label><input id="f-website" data-k="website" tabindex="-1" autocomplete="off" value="" /></div>
       <p class="hint full">* champs obligatoires. Vos informations servent uniquement à vous recontacter.</p>
     </div>`;
 
@@ -511,20 +514,94 @@ function buildSummary() {
   return lines.filter((l) => l !== null).join("\n");
 }
 
+/* ---------- Anti-spam ---------- */
+const LAST_ORDER_KEY = "lgma_last_order";
+function spamCheck() {
+  // 1) Champ piège invisible : un humain ne le voit pas, un robot le remplit
+  if (state.details.website && state.details.website.trim()) return "bot";
+  // 2) Commande remplie trop vite pour être humaine (moins de 6 s)
+  if (Date.now() - (state.openedAt || 0) < 6000) return "bot";
+  // 3) Une seule commande toutes les 3 minutes depuis le même navigateur
+  try {
+    const last = +localStorage.getItem(LAST_ORDER_KEY) || 0;
+    if (Date.now() - last < 3 * 60 * 1000) return "recent";
+  } catch {}
+  return "ok";
+}
+
+/* ---------- E-mails automatiques (EmailJS) ---------- */
+function loadEmailJS() {
+  if (window.emailjs) return Promise.resolve(window.emailjs);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";
+    s.onload = () => (window.emailjs ? resolve(window.emailjs) : reject(new Error("EmailJS absent")));
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+function emailParams(orderId) {
+  const d = state.details;
+  const opts = [...state.selected.values()];
+  return {
+    order_id: orderId || "—",
+    order_date: new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" }),
+    business: state.business.name,
+    client_name: d.nom.trim(),
+    client_first: d.nom.trim().split(/\s+/)[0],
+    client_email: d.email.trim(),
+    client_phone: d.tel.trim(),
+    client_company: d.entreprise.trim() || "—",
+    client_city: d.ville.trim() || "—",
+    client_site: d.siteActuel.trim() || "—",
+    delay: d.delai,
+    base_price: `${BASE_PRICE} €/mois`,
+    options_text: opts.length ? opts.map((o) => `• ${o.name} : +${euro(o.price)} €/mois`).join("\n") : "Aucune option (formule de base)",
+    total: `${euro(total())} €/mois`,
+    message: d.message.trim().slice(0, 3000) || "(aucun détail supplémentaire)",
+    admin_url: typeof ADMIN_URL !== "undefined" ? ADMIN_URL : "",
+    contact_email: CONTACT_EMAIL,
+  };
+}
+async function sendEmails(orderId) {
+  const res = { admin: false, client: false };
+  if (typeof EMAILJS_READY === "undefined" || !EMAILJS_READY) return res;
+  try {
+    const ejs = await loadEmailJS();
+    const params = emailParams(orderId);
+    const opts = (id) => ({ publicKey: EMAILJS_CONFIG.publicKey, blockHeadless: true, limitRate: { id, throttle: 15000 } });
+    const jobs = [];
+    if (EMAILJS_CONFIG.templateAdmin) jobs.push(ejs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateAdmin, params, opts("lgma-admin")).then(() => (res.admin = true)));
+    if (EMAILJS_CONFIG.templateClient) jobs.push(ejs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateClient, params, opts("lgma-client")).then(() => (res.client = true)));
+    await Promise.allSettled(jobs);
+  } catch (err) {
+    console.error("Envoi des e-mails impossible :", err);
+  }
+  return res;
+}
+
 async function sendOrder() {
   if (state.sending) return;
+
+  const spam = spamCheck();
+  if (spam === "recent") { toast("Vous venez déjà d'envoyer une demande. Réessayez dans quelques minutes."); return; }
+  if (spam === "bot") { state.sentMode = "online"; state.sent = true; render(); return; } // on fait semblant
+
   state.sending = true;
   nextBtn.disabled = true;
   nextBtn.textContent = "Envoi en cours…";
 
-  // 1) Envoi dans la base Firebase (le panel admin la reçoit en direct)
+  let savedOnline = false;
+  let orderId = "";
+
+  // 1) Enregistrement dans Firebase (le panel admin la reçoit en direct)
   if (typeof FIREBASE_READY !== "undefined" && FIREBASE_READY) {
     try {
       const { initializeApp, getApps } = await import(FIREBASE_SDK + "firebase-app.js");
       const { getFirestore, collection, addDoc, serverTimestamp } = await import(FIREBASE_SDK + "firebase-firestore.js");
       const app = getApps()[0] || initializeApp(FIREBASE_CONFIG);
       const d = state.details;
-      await addDoc(collection(getFirestore(app), "commandes"), {
+      const ref = await addDoc(collection(getFirestore(app), "commandes"), {
         statut: "nouvelle",
         vu: false,
         createdAt: serverTimestamp(),
@@ -538,18 +615,28 @@ async function sendOrder() {
         },
         message: d.message.trim().slice(0, 6000),
       });
-      state.sentMode = "online";
-      state.sent = true;
-      state.sending = false;
-      render();
-      return;
+      orderId = ref.id;
+      savedOnline = true;
     } catch (err) {
       console.error("Envoi Firebase impossible :", err);
-      toast("Envoi en ligne impossible, on passe par e-mail");
     }
   }
 
-  // 2) Secours : ouverture de la messagerie avec le récap
+  // 2) E-mails automatiques : à nous + confirmation au client
+  const mailed = await sendEmails(orderId);
+  state.clientMailed = mailed.client;
+
+  if (savedOnline || mailed.admin) {
+    try { localStorage.setItem(LAST_ORDER_KEY, String(Date.now())); } catch {}
+    state.sentMode = "online";
+    state.sent = true;
+    state.sending = false;
+    render();
+    return;
+  }
+
+  // 3) Secours : ouverture de la messagerie avec le récap
+  toast("Envoi en ligne impossible, on passe par votre messagerie");
   const subject = `Commande site — ${state.business.name} — ${state.details.entreprise || state.details.nom}`;
   window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildSummary())}`;
   state.sentMode = "mail";
@@ -565,7 +652,8 @@ function renderSuccess() {
       <div class="ok">✓</div>
       ${state.sentMode === "online" ? `
       <h3>Commande envoyée !</h3>
-      <p>Merci ${esc(state.details.nom.split(" ")[0])}, on a bien reçu votre demande. On vous recontacte très vite au <b>${esc(state.details.tel)}</b> ou par e-mail pour en parler ensemble.</p>` : `
+      <p>Merci ${esc(state.details.nom.split(" ")[0])}, on a bien reçu votre demande. On vous recontacte très vite au <b>${esc(state.details.tel)}</b> ou par e-mail pour en parler ensemble.</p>
+      ${state.clientMailed ? `<p class="mail-note">📩 Un e-mail de confirmation vient d'être envoyé à <b>${esc(state.details.email)}</b>. Pensez à vérifier vos spams.</p>` : ""}` : `
       <h3>Demande prête à partir !</h3>
       <p>Votre messagerie s'est ouverte avec le récapitulatif : cliquez sur <b>Envoyer</b> pour nous le transmettre. Si rien ne s'est ouvert, copiez le récap et envoyez-le à <b>${esc(CONTACT_EMAIL)}</b>.</p>`}
       <div class="hero-cta center">
