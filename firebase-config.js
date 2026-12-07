@@ -36,3 +36,21 @@ var EMAILJS_READY = !!(EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId);
 
 // Lien vers ton panel admin (mis dans l'e-mail que tu reçois)
 var ADMIN_URL = "https://lgma-services.com/admin.html";
+
+/* =========================================================
+   Infos de l'entreprise (utilisées sur les devis PDF du panel admin)
+   👉 Complète le SIRET et l'adresse dès que tu les as.
+   👉 Vérifie la mention TVA : elle est valable si tu es en franchise de TVA
+      (cas de la plupart des micro-entreprises). Sinon, vide-la.
+   ========================================================= */
+var COMPANY_INFO = {
+  nom: "LGMA",
+  activite: "Création de sites internet",
+  email: "lgmaservices76@gmail.com",
+  site: "lgma-services.com",
+  telephone: "",
+  adresse: "",
+  siret: "",
+  mentionTVA: "TVA non applicable, art. 293 B du CGI",
+  validiteDevisJours: 30,
+};
