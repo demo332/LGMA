@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#07070c" />
+  <title>Suivi de votre site · LGMA</title>
+  <link rel="icon" id="favicon" type="image/png" href="data:," />
+  <script src="logo.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg: #07070c; --panel: rgba(255,255,255,.04); --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.15); --text: #f2f2f7; --muted: #9a9ab0;
+      --violet: #8b5cf6; --cyan: #22d3ee; --lime: #c6ff3d; --green: #34d399; --amber: #fbbf24;
+      --grad: linear-gradient(120deg, #c4b5fd, #818cf8 40%, #22d3ee); --font-d: "Bricolage Grotesque", system-ui, sans-serif; --font-b: "Manrope", system-ui, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-b); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; min-height: 100vh; overflow-x: hidden; }
+    a { color: inherit; text-decoration: none; } button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    .ico { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; flex: none; }
+    .glow { position: fixed; z-index: -1; border-radius: 50%; filter: blur(130px); pointer-events: none; }
+    .g1 { width: 640px; height: 640px; background: #6d28d9; opacity: .35; top: -280px; left: -160px; animation: drift 24s ease-in-out infinite alternate; }
+    .g2 { width: 520px; height: 520px; background: #0891b2; opacity: .22; top: 30vh; right: -220px; animation: drift 28s ease-in-out infinite alternate-reverse; }
+    @keyframes drift { to { transform: translate(120px, 80px) scale(1.12); } }
+    .grid-bg { position: fixed; inset: 0; z-index: -2; background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%); }
+
+    .wrap { width: min(1040px, 100% - 32px); margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom)); }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 34px; }
+    .brand img { height: 64px; margin: -12px 0 -12px -8px; filter: drop-shadow(0 6px 20px rgba(124,58,237,.5)); }
+    .live { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #cfe; border: 1px solid rgba(52,211,153,.3); background: rgba(52,211,153,.07); }
+    .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.7); } 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+
+    .hero { margin-bottom: 26px; animation: up .7s cubic-bezier(.2,.8,.2,1) both; }
+    .kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #d8ccff; background: rgba(139,92,246,.15); border: 1px solid rgba(139,92,246,.35); }
+    .kicker .ico { width: 15px; height: 15px; color: var(--lime); }
+    h1 { font-family: var(--font-d); font-weight: 800; font-size: clamp(34px, 6vw, 56px); letter-spacing: -.04em; line-height: 1.02; margin: 16px 0 10px; }
+    h1 .grad { background: linear-gradient(90deg, #c4b5fd, #818cf8, #22d3ee, #c6ff3d, #c4b5fd); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: flow 8s linear infinite; }
+    @keyframes flow { to { background-position: -300% 0; } }
+    .hero p { font-size: 17px; color: var(--muted); max-width: 600px; }
+    .hero p b { color: var(--text); }
+    @keyframes up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+    .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-bottom: 16px; }
+    .card { border-radius: 24px; border: 1px solid var(--line); background: var(--panel); padding: 24px; backdrop-filter: blur(14px); animation: up .7s cubic-bezier(.2,.8,.2,1) both; }
+    .card:nth-child(2) { animation-delay: .08s; }
+    .card h2 { font-family: var(--font-d); font-size: 19px; letter-spacing: -.02em; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    .card h2 .hic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(139,92,246,.16); color: #c4b5fd; }
+    .card h2 .hic .ico { width: 17px; height: 17px; }
+
+    /* Progression */
+    .prog-card { display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, rgba(139,92,246,.22), transparent 60%), var(--panel); border-color: rgba(139,92,246,.3); }
+    .ring { position: relative; width: 200px; height: 200px; margin: 6px 0 16px; }
+    .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring .track { stroke: rgba(255,255,255,.07); }
+    .ring .bar { stroke: url(#ringGrad); stroke-linecap: round; transition: stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 10px rgba(129,140,248,.6)); }
+    .ring .val { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
+    .ring .val b { font-family: var(--font-d); font-size: 52px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+    .ring .val small { font-size: 13px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+    .status { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; font-weight: 800; font-size: 14px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+    .status .ico { width: 16px; height: 16px; }
+    .now { margin-top: 16px; font-size: 14.5px; color: var(--muted); }
+    .now b { display: block; color: var(--text); font-size: 16px; margin-top: 2px; }
+    .meta { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); width: 100%; display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+    .meta b { color: var(--text); }
+
+    /* Étapes */
+    .steps { list-style: none; position: relative; }
+    .step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; padding-bottom: 20px; position: relative; }
+    .step:last-child { padding-bottom: 0; }
+    .step::before { content: ""; position: absolute; left: 21px; top: 44px; bottom: 0; width: 2px; background: var(--line); }
+    .step:last-child::before { display: none; }
+    .step.done::before { background: linear-gradient(var(--green), rgba(52,211,153,.3)); }
+    .sdot { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; border: 1px solid var(--line2); background: rgba(255,255,255,.03); color: var(--muted); position: relative; z-index: 1; }
+    .sdot .ico { width: 19px; height: 19px; }
+    .step.done .sdot { background: rgba(52,211,153,.15); border-color: rgba(52,211,153,.5); color: #6ee7b7; }
+    .step.current .sdot { background: var(--lime); border-color: var(--lime); color: #0a0a0f; box-shadow: 0 0 0 6px rgba(198,255,61,.15), 0 10px 30px -6px rgba(198,255,61,.6); animation: breathe 2.4s ease-in-out infinite; }
+    @keyframes breathe { 50% { box-shadow: 0 0 0 10px rgba(198,255,61,.06), 0 10px 30px -6px rgba(198,255,61,.6); } }
+    .stxt { padding-top: 4px; }
+    .stxt b { display: block; font-size: 15.5px; }
+    .stxt small { font-size: 13px; color: var(--muted); }
+    .step.current .stxt small { color: var(--lime); font-weight: 700; }
+    .step:not(.done):not(.current) .stxt b { color: #b9b9cc; }
+
+    /* Liens */
+    .links { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .link-card { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-radius: 22px; border: 1px solid var(--line); background: var(--panel); transition: .25s; animation: up .7s both; }
+    .link-card:hover { transform: translateY(-3px); border-color: var(--line2); }
+    .link-card .lic { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; flex: none; }
+    .link-card .lic .ico { width: 24px; height: 24px; }
+    .link-card b { display: block; font-family: var(--font-d); font-size: 18px; } .link-card small { color: var(--muted); font-size: 13px; }
+    .link-card .go { margin-left: auto; color: var(--muted); } .link-card .go .ico { width: 20px; height: 20px; }
+    .lc-maq .lic { background: rgba(244,114,182,.15); color: #f9a8d4; }
+    .lc-site { border-color: rgba(198,255,61,.4); background: linear-gradient(120deg, rgba(198,255,61,.12), rgba(34,211,238,.06)); }
+    .lc-site .lic { background: var(--lime); color: #0a0a0f; box-shadow: 0 10px 30px -8px rgba(198,255,61,.7); }
+    .links.single { grid-template-columns: 1fr; }
+
+    /* Action requise */
+    .alert { display: flex; gap: 16px; align-items: flex-start; padding: 20px 22px; border-radius: 22px; margin-bottom: 16px; border: 1px solid rgba(251,191,36,.45);
+      background: linear-gradient(120deg, rgba(251,191,36,.12), rgba(251,191,36,.03)); animation: up .7s both; }
+    .alert .aic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; flex: none; background: var(--amber); color: #1a1200; }
+    .alert .aic .ico { width: 22px; height: 22px; }
+    .alert small { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #fcd34d; }
+    .alert b { display: block; font-size: 17px; margin: 2px 0 4px; } .alert p { color: #f3e8c8; font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; }
+
+    /* Fil d'actualité */
+    .feed { list-style: none; display: grid; gap: 12px; }
+    .news { display: grid; grid-template-columns: 44px 1fr; gap: 14px; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,.02); transition: .2s; }
+    .news:hover { border-color: var(--line2); background: rgba(255,255,255,.035); }
+    .nic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+    .nic .ico { width: 20px; height: 20px; }
+    .news .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+    .news b { font-size: 15.5px; } .news time { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+    .news .tag { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
+    .news p { margin-top: 6px; color: #d5d5e3; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; }
+    .news.fresh { border-color: rgba(198,255,61,.35); }
+    .new-badge { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--lime); color: #111; margin-left: 6px; vertical-align: 2px; }
+    .empty { text-align: center; color: var(--muted); padding: 20px; font-size: 14.5px; }
+
+    /* Contact */
+    .contact { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px;
+      background: radial-gradient(circle at 100% 0%, rgba(34,211,238,.16), transparent 55%), var(--panel); }
+    .contact h3 { font-family: var(--font-d); font-size: 22px; letter-spacing: -.02em; } .contact p { color: var(--muted); font-size: 14.5px; margin-top: 4px; }
+    .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; border-radius: 14px; font-weight: 800; font-size: 14.5px; transition: .2s; }
+    .btn .ico { width: 17px; height: 17px; }
+    .btn-primary { background: linear-gradient(180deg, #d9ff6b, #b8f22c); color: #0a0a0f; box-shadow: 0 10px 30px -10px rgba(198,255,61,.6); }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-ghost { border: 1px solid var(--line2); background: rgba(255,255,255,.03); } .btn-ghost:hover { background: rgba(255,255,255,.08); }
+
+    footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 34px; line-height: 1.7; }
+    footer img { height: 46px; margin: 0 auto 4px; display: block; opacity: .9; }
+
+    /* Chargement & erreur */
+    .sk { position: relative; overflow: hidden; border-radius: 16px; background: rgba(255,255,255,.05); }
+    .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent); animation: shimmer 1.3s infinite; }
+    @keyframes shimmer { to { transform: translateX(100%); } }
+    .sk-h1 { height: 56px; width: 70%; margin: 18px 0 12px; } .sk-p { height: 18px; width: 45%; }
+    .sk-card { height: 380px; border-radius: 24px; }
+    .err { max-width: 480px; margin: 12vh auto 0; text-align: center; }
+    .err .eic { display: grid; place-items: center; width: 70px; height: 70px; margin: 0 auto 18px; border-radius: 22px; background: rgba(248,113,113,.14); color: #fca5a5; }
+    .err .eic .ico { width: 32px; height: 32px; }
+    .err h1 { font-size: 32px; } .err p { color: var(--muted); font-size: 15.5px; margin-bottom: 22px; }
+    .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+    .demo { text-align: center; font-size: 13px; color: #fde68a; background: rgba(250,204,21,.08); border: 1px solid rgba(250,204,21,.25); padding: 9px; border-radius: 12px; margin-bottom: 18px; }
+
+    @media (max-width: 860px) {
+      .grid, .links { grid-template-columns: 1fr; }
+      header { margin-bottom: 22px; } .brand img { height: 54px; }
+      .live span { display: none; } .live { padding: 9px; }
+      .ring { width: 170px; height: 170px; } .ring .val b { font-size: 44px; }
+      .card { padding: 20px; border-radius: 22px; }
+      .contact .btns, .contact .btn { width: 100%; justify-content: center; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div><div class="glow g1"></div><div class="glow g2"></div>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="index.html" title="LGMA"><img data-logo alt="LGMA" /></a>
+      <span class="live" id="live" hidden><i></i><span>Mis à jour en direct</span></span>
+    </header>
+    <main id="app">
+      <div class="sk sk-h1"></div><div class="sk sk-p"></div>
+      <div class="grid" style="margin-top:26px"><div class="sk sk-card"></div><div class="sk sk-card"></div></div>
+    </main>
+    <footer>
+      <img data-logo alt="LGMA" />
+      Page privée créée pour vous par LGMA · merci de ne pas partager ce lien.
+    </footer>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script src="icons.js"></script>
+  <script>
+  (function () {
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const I = (n) => (typeof ico === "function" ? ico(n) : "");
+    const CRISP_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
+    const STATUS = {
+      nouvelle: { label: "Demande reçue", icon: "inbox", c: "#c6ff3d" },
+      contacte: { label: "Projet lancé", icon: "phone", c: "#22d3ee" },
+      en_cours: { label: "En création", icon: "hammer", c: "#a78bfa" },
+      terminee: { label: "Site en ligne", icon: "party-popper", c: "#34d399" },
+      annulee: { label: "Projet en pause", icon: "clock", c: "#9a9ab0" },
+    };
+    const STEP_ICONS = { appel: "phone", contenus: "inbox", maquette: "palette", validee: "badge-check", enligne: "globe" };
+    const TYPES = {
+      progress: { label: "Avancement", icon: "hammer", c: "#a78bfa" }, design: { label: "Design", icon: "palette", c: "#f472b6" },
+      info: { label: "Information", icon: "message-circle", c: "#22d3ee" }, action: { label: "Action requise", icon: "circle-alert", c: "#fbbf24" },
+      launch: { label: "Mise en ligne", icon: "globe", c: "#34d399" },
+    };
+    const day = (ms) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+    function ago(ms) {
+      const s = (Date.now() - ms) / 1000;
+      if (s < 60) return "à l'instant"; if (s < 3600) return `il y a ${Math.floor(s / 60)} min`; if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
+      if (s < 86400 * 2) return "hier"; if (s < 86400 * 7) return `il y a ${Math.floor(s / 86400)} jours`;
+      return "le " + day(ms);
+    }
+    const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
+
+    function render(d, demo) {
+      const steps = d.etapes || [];
+      const doneN = steps.filter((s) => s.at).length;
+      const pct = d.statut === "terminee" ? 100 : Math.round((doneN / (steps.length || 5)) * 100);
+      const curIdx = steps.findIndex((s) => !s.at);
+      const st = STATUS[d.statut] || STATUS.nouvelle;
+      const nom = d.entreprise || d.metier || "votre entreprise";
+      const updates = (d.updates || []).slice().sort((a, b) => b.at - a.at);
+      const pinned = updates.find((u) => u.type === "action" && Date.now() - u.at < 21 * 86400000);
+      const maq = safeUrl(d.maquetteUrl), site = safeUrl(d.siteUrl);
+      const R = 88, C = 2 * Math.PI * R;
+      const lastSeen = +localStorage.getItem("lgma_suivi_seen_" + token) || 0;
+
+      $("#app").innerHTML = `
+        ${demo ? `<div class="demo">Aperçu de démonstration : voici à quoi ressemble la page de suivi pour un client.</div>` : ""}
+        <section class="hero">
+          <span class="kicker">${I(d.icone || "sparkles")} ${esc(d.metier || "Votre site")}</span>
+          <h1>Bonjour ${esc(d.prenom || "")} 👋<br/><span class="grad">${d.statut === "terminee" ? "Votre site est en ligne !" : "Votre site prend forme."}</span></h1>
+          <p>Suivez ici, en direct, chaque étape de la création du site de <b>${esc(nom)}</b>.</p>
+        </section>
+
+        ${pinned ? `<div class="alert"><span class="aic">${I("circle-alert")}</span><div><small>On a besoin de vous</small><b>${esc(pinned.titre)}</b>${pinned.texte ? `<p>${esc(pinned.texte)}</p>` : ""}</div></div>` : ""}
+
+        <div class="grid">
+          <section class="card prog-card">
+            <div class="ring">
+              <svg viewBox="0 0 200 200"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#c6ff3d"/></linearGradient></defs>
+                <circle class="track" cx="100" cy="100" r="${R}" fill="none" stroke-width="14"/>
+                <circle class="bar" id="ringBar" cx="100" cy="100" r="${R}" fill="none" stroke-width="14" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+              <div class="val"><b id="pct">0%</b><small>avancement</small></div>
+            </div>
+            <span class="status" style="--c:${st.c}">${I(st.icon)} ${st.label}</span>
+            <div class="now">${d.statut === "terminee" ? `Tout est terminé<b>Merci pour votre confiance 💚</b>` : curIdx >= 0 ? `Étape en cours<b>${esc(steps[curIdx].label)}</b>` : `Dernière ligne droite<b>Mise en ligne imminente</b>`}</div>
+            <div class="meta"><span>Démarré le <b>${day(d.debut)}</b></span><span>Mis à jour <b>${ago(d.majLe)}</b></span></div>
+          </section>
+
+          <section class="card">
+            <h2><span class="hic">${I("list")}</span>Les étapes de votre projet</h2>
+            <ol class="steps">${steps.map((s, i) => {
+              const cls = s.at ? "done" : i === curIdx && d.statut !== "terminee" ? "current" : "";
+              return `<li class="step ${cls}"><span class="sdot">${I(s.at ? "check" : STEP_ICONS[s.id] || "clock")}</span><div class="stxt"><b>${esc(s.label)}</b><small>${s.at ? "Terminé le " + day(s.at) : cls === "current" ? "En cours…" : "À venir"}</small></div></li>`;
+            }).join("")}</ol>
+          </section>
+        </div>
+
+        ${maq || site ? `<div class="links ${maq && site ? "" : "single"}">
+          ${site ? `<a class="link-card lc-site" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><b>Voir votre site en ligne</b><small>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
+          ${maq ? `<a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener"><span class="lic">${I("palette")}</span><div><b>Découvrir la maquette</b><small>Dites-nous ce que vous en pensez</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
+        </div>` : ""}
+
+        <section class="card">
+          <h2><span class="hic">${I("message-square-text")}</span>Les nouvelles de votre projet</h2>
+          ${updates.length ? `<ul class="feed">${updates.map((u) => { const t = TYPES[u.type] || TYPES.info; const fresh = u.at > lastSeen && lastSeen; return `<li class="news ${fresh ? "fresh" : ""}" style="--c:${t.c}"><span class="nic">${I(t.icon)}</span><div><div class="top"><b>${esc(u.titre)}${fresh ? `<span class="new-badge">Nouveau</span>` : ""}</b><time>${ago(u.at)}</time></div><span class="tag">${t.label}</span>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}</div></li>`; }).join("")}</ul>` : `<div class="empty">Les premières nouvelles arrivent bientôt ✨</div>`}
+        </section>
+
+        <section class="card contact">
+          <div><h3>Une question sur votre site ?</h3><p>On vous répond rapidement, par e-mail ou directement dans le chat.</p></div>
+          <div class="btns">
+            <button class="btn btn-primary" id="chatBtn">${I("message-circle")} Discuter avec nous</button>
+            ${d.contact?.email ? `<a class="btn btn-ghost" href="mailto:${esc(d.contact.email)}?subject=${encodeURIComponent("Mon site — " + nom)}">${I("mail")} Envoyer un e-mail</a>` : ""}
+          </div>
+        </section>`;
+
+      document.title = `Suivi de votre site · ${nom} · LGMA`;
+      requestAnimationFrame(() => setTimeout(() => {
+        $("#ringBar").style.strokeDashoffset = C * (1 - pct / 100);
+        const el = $("#pct"); const t0 = performance.now();
+        (function tick(t) { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(pct * (1 - Math.pow(1 - p, 3))) + "%"; if (p < 1) requestAnimationFrame(tick); })(t0);
+      }, 120));
+      $("#chatBtn").addEventListener("click", openChat);
+      setTimeout(() => localStorage.setItem("lgma_suivi_seen_" + token, String(Date.now())), 4000);
+      const celebrated = localStorage.getItem("lgma_suivi_party_" + token);
+      if ((d.statut === "terminee" || (steps.find((s) => s.id === "enligne") || {}).at) && !celebrated) { setTimeout(confetti, 900); localStorage.setItem("lgma_suivi_party_" + token, "1"); }
+    }
+
+    function showError() {
+      $("#live").hidden = true;
+      $("#app").innerHTML = `<div class="err"><div class="eic">${I("lock")}</div><h1>Lien introuvable</h1><p>Ce lien de suivi n'existe pas ou n'est plus actif. Vérifiez le lien reçu ou contactez-nous.</p><a class="btn btn-primary" href="index.html">${I("globe")} Aller sur le site LGMA</a></div>`;
+    }
+
+    // Chat Crisp (même support que sur le site)
+    let crispLoaded = false;
+    function openChat() {
+      if (!crispLoaded) {
+        window.$crisp = []; window.CRISP_WEBSITE_ID = CRISP_ID; crispLoaded = true;
+        const s = document.createElement("script"); s.src = "https://client.crisp.chat/l.js"; s.async = true; document.head.appendChild(s);
+      }
+      window.$crisp.push(["do", "chat:show"]); window.$crisp.push(["do", "chat:open"]);
+    }
+
+    function confetti() {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const cv = document.createElement("canvas"); cv.className = "confetti"; document.body.appendChild(cv);
+      const ctx = cv.getContext("2d"), dpr = devicePixelRatio || 1, W = (cv.width = innerWidth * dpr), H = (cv.height = innerHeight * dpr);
+      const colors = ["#c6ff3d", "#a78bfa", "#22d3ee", "#f472b6", "#34d399", "#fde68a"];
+      const ps = [...Array(180)].map(() => ({ x: W / 2 + (Math.random() - .5) * W * .4, y: H * .4, vx: (Math.random() - .5) * 26 * dpr, vy: (-Math.random() * 22 - 8) * dpr, s: (5 + Math.random() * 7) * dpr, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: colors[(Math.random() * colors.length) | 0], l: 0 }));
+      let t0 = performance.now();
+      (function f(t) { const dt = Math.min(2, (t - t0) / 16); t0 = t; ctx.clearRect(0, 0, W, H);
+        ps.forEach((p) => { p.vy += .55 * dpr * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.l += dt; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, 1 - p.l / 170); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); });
+        if (ps[0].l < 180) requestAnimationFrame(f); else cv.remove(); })(t0);
+    }
+
+    // Démarrage
+    const params = new URLSearchParams(location.search);
+    const token = (params.get("c") || "").replace(/[^A-Za-z0-9-]/g, "");
+    const DEMO = {
+      prenom: "Sarah", entreprise: "Studio Léa", metier: "Salon de coiffure", icone: "scissors", statut: "en_cours",
+      etapes: [
+        { id: "appel", label: "Premier échange", at: Date.now() - 9 * 864e5 }, { id: "contenus", label: "Réception de vos contenus", at: Date.now() - 6 * 864e5 },
+        { id: "maquette", label: "Création de la maquette", at: null }, { id: "validee", label: "Validation de la maquette", at: null }, { id: "enligne", label: "Mise en ligne de votre site", at: null },
+      ],
+      updates: [
+        { id: "1", type: "action", titre: "On a besoin de vos horaires", texte: "Pouvez-vous nous envoyer vos horaires d'ouverture et les tarifs de vos prestations ?", at: Date.now() - 3 * 3600e3 },
+        { id: "2", type: "design", titre: "Page d'accueil terminée ✅", texte: "La page d'accueil est prête avec vos couleurs noir et or. On attaque la page des prestations.", at: Date.now() - 864e5 },
+        { id: "3", type: "progress", titre: "Frontend en cours", texte: "Les premières pages prennent forme, la version mobile aussi.", at: Date.now() - 3 * 864e5 },
+        { id: "4", type: "info", titre: "Votre projet démarre !", texte: "Bienvenue sur votre page de suivi. Vous verrez ici chaque étape de la création de votre site.", at: Date.now() - 9 * 864e5 },
+      ],
+      maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", debut: Date.now() - 10 * 864e5, majLe: Date.now() - 3 * 3600e3, contact: { email: "lgmaservices76@gmail.com", site: "lgma-services.com" },
+    };
+
+    if (params.has("demo") || !window.FIREBASE_READY) { render(DEMO, true); return; }
+    if (!token) { showError(); return; }
+    Promise.all([import(FIREBASE_SDK + "firebase-app.js"), import(FIREBASE_SDK + "firebase-firestore.js")]).then(([appMod, fs]) => {
+      const app = appMod.initializeApp(FIREBASE_CONFIG);
+      const db = fs.getFirestore(app);
+      fs.onSnapshot(fs.doc(db, "suivi", token), (snap) => {
+        if (!snap.exists()) return showError();
+        $("#live").hidden = false;
+        render(snap.data(), false);
+      }, showError);
+    }).catch(showError);
+  })();
+  </script>
+</body>
+</html>
