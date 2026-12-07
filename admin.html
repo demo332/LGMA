@@ -65,7 +65,8 @@
         <button data-m="Suivi" data-view="kanban"><span class="ni" data-ico="square-kanban"></span><span>Suivi</span></button>
         <button data-m="Clients" data-view="clients"><span class="ni" data-ico="users"></span><span>Clients actifs</span><em class="nav-badge red" id="badgeClients" title="Paiements en retard"></em></button>
         <button data-m="Stats" data-view="stats"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
-        <button data-m="Corbeille" data-view="trash"><span class="ni" data-ico="trash-2"></span><span>Corbeille</span><em class="nav-badge grey" id="badgeTrash"></em></button>
+        <button data-m="Corbeille" data-view="trash" class="nav-desktop-only"><span class="ni" data-ico="trash-2"></span><span>Corbeille</span><em class="nav-badge grey" id="badgeTrash"></em></button>
+        <button data-m="Réglages" data-view="settings" class="nav-mobile-only"><span class="ni" data-ico="settings"></span><span>Réglages</span><em class="nav-badge red" id="badgeSettings"></em></button>
       </nav>
       <div class="side-legend">
         <p class="side-title">Statuts</p>
@@ -86,7 +87,6 @@
 
     <main class="main">
       <header class="topbar">
-        <div class="mob-account"><button class="icon-btn sec-btn js-sec" title="Sécurité" data-ico="lock"></button><button class="icon-btn js-logout" title="Se déconnecter" data-ico="log-out"></button></div>
         <div>
           <h1 id="viewTitle">Vue d'ensemble</h1>
           <p class="muted" id="viewSub"></p>
@@ -99,7 +99,6 @@
           </div>
           <span class="live-pill" id="livePill"><i></i>En direct</span>
           <button class="btn btn-ghost btn-sm" id="exportBtn" title="Exporter en CSV (Excel)"><span data-ico="download"></span> Export</button>
-          <button class="btn btn-ghost btn-sm install-trigger install-top" hidden><span data-ico="smartphone"></span> Installer l'appli</button>
           <button class="btn btn-primary btn-sm" id="newBtn" title="Ajouter une commande à la main"><span data-ico="plus"></span> Nouvelle commande</button>
         </div>
       </header>
@@ -200,6 +199,26 @@
           <div class="panel"><div class="panel-head"><h3><span data-ico="puzzle"></span> Options les plus demandées</h3></div><div id="statsOptions"></div></div>
         </div>
         <div class="panel"><div class="panel-head"><h3><span data-ico="tag"></span> Résultats par secteur</h3></div><div id="statsSectors"></div></div>
+      </section>
+
+      <!-- RÉGLAGES (mobile) -->
+      <section class="view" id="view-settings" hidden>
+        <div class="set-card set-account">
+          <span class="avatar big" id="setAvatar">A</span>
+          <div class="me-txt"><b id="setName">Admin</b><small id="setMail"></small></div>
+        </div>
+        <p class="set-title">Sécurité</p>
+        <div class="set-group">
+          <button class="set-row js-sec" id="setSec"><span class="set-ic" data-ico="shield-check"></span><span class="set-main"><b>Double authentification (A2F)</b><small id="setSecState">—</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+        </div>
+        <p class="set-title">Appli & données</p>
+        <div class="set-group">
+          <button class="set-row install-trigger" hidden><span class="set-ic" data-ico="smartphone"></span><span class="set-main"><b>Installer l'appli</b><small>Ajouter « LGMA Admin » à l'écran d'accueil</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="trash"><span class="set-ic" data-ico="trash-2"></span><span class="set-main"><b>Corbeille</b><small id="setTrashState">Vide</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" id="setExport"><span class="set-ic" data-ico="download"></span><span class="set-main"><b>Exporter les commandes</b><small>Fichier Excel (CSV)</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <a class="set-row" href="index.html"><span class="set-ic" data-ico="globe"></span><span class="set-main"><b>Voir le site</b><small>lgma-services.com</small></span><span class="set-go" data-ico="chevron-right"></span></a>
+        </div>
+        <button class="btn btn-danger btn-block set-logout js-logout"><span data-ico="log-out"></span> Se déconnecter</button>
       </section>
 
       <!-- CORBEILLE -->
