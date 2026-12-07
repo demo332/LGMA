@@ -64,7 +64,8 @@
         <button data-m="Commandes" data-view="list"><span class="ni" data-ico="list"></span><span>Commandes</span><em class="nav-badge" id="badgeNew" title="Non lues"></em></button>
         <button data-m="Suivi" data-view="kanban"><span class="ni" data-ico="square-kanban"></span><span>Suivi</span></button>
         <button data-m="Clients" data-view="clients"><span class="ni" data-ico="users"></span><span>Clients actifs</span><em class="nav-badge red" id="badgeClients" title="Paiements en retard"></em></button>
-        <button data-m="Stats" data-view="stats"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
+        <button data-m="Demandes" data-view="requests"><span class="ni" data-ico="messages-square"></span><span>Demandes</span><em class="nav-badge" id="badgeReq" title="Retours clients non lus"></em></button>
+        <button data-m="Stats" data-view="stats" class="nav-desktop-only"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
         <button data-m="Corbeille" data-view="trash" class="nav-desktop-only"><span class="ni" data-ico="trash-2"></span><span>Corbeille</span><em class="nav-badge grey" id="badgeTrash"></em></button>
         <button data-m="Réglages" data-view="settings" class="nav-mobile-only"><span class="ni" data-ico="settings"></span><span>Réglages</span><em class="nav-badge red" id="badgeSettings"></em></button>
       </nav>
@@ -109,6 +110,7 @@
       <!-- VUE D'ENSEMBLE -->
       <section class="view" id="view-overview">
         <div class="kpis" id="kpis"></div>
+        <div class="panel late-panel" id="latePanel" hidden></div>
         <div class="grid-2">
           <div class="panel">
             <div class="panel-head"><h3><span data-ico="calendar-check"></span> À faire</h3><span class="muted small" id="todoCount"></span></div>
@@ -183,6 +185,25 @@
         <div class="panel" id="invoicesPanel" style="margin-top:16px"></div>
       </section>
 
+      <!-- DEMANDES CLIENTS -->
+      <section class="view" id="view-requests" hidden>
+        <div class="kpis kpis-4" id="reqKpis"></div>
+        <div class="panel" style="margin-bottom:16px">
+          <div class="panel-head"><h3><span data-ico="wrench"></span> Demandes de modification</h3><div class="tabs mini" id="ticketTabs"></div></div>
+          <div id="ticketList"></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h3><span data-ico="bell-ring"></span> Retours des clients</h3><button class="link" id="markAllRead" hidden>Tout marquer comme lu</button></div>
+            <div id="feedList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3><span data-ico="star"></span> Avis clients</h3><span class="muted small" id="avisCount"></span></div>
+            <div id="avisList"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- STATISTIQUES -->
       <section class="view" id="view-stats" hidden>
         <div class="period" id="statsPeriod">
@@ -216,6 +237,7 @@
         <p class="set-title">Appli & données</p>
         <div class="set-group">
           <button class="set-row install-trigger" hidden><span class="set-ic" data-ico="smartphone"></span><span class="set-main"><b>Installer l'appli</b><small>Ajouter « LGMA Admin » à l'écran d'accueil</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="stats"><span class="set-ic" data-ico="chart-column"></span><span class="set-main"><b>Statistiques</b><small>Comment tourne ton activité</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="trash"><span class="set-ic" data-ico="trash-2"></span><span class="set-main"><b>Corbeille</b><small id="setTrashState">Vide</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" id="setExport"><span class="set-ic" data-ico="download"></span><span class="set-main"><b>Exporter les commandes</b><small>Fichier Excel (CSV)</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <a class="set-row" href="index.html"><span class="set-ic" data-ico="globe"></span><span class="set-main"><b>Voir le site</b><small>lgma-services.com</small></span><span class="set-go" data-ico="chevron-right"></span></a>
