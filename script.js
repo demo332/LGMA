@@ -7,6 +7,9 @@ const CONTACT_EMAIL = "lgmaservices76@gmail.com";
 
 // 👉 Mets ici ton "Website ID" Crisp (crisp.chat → Settings → Workspace Settings → Setup & Integrations)
 const CRISP_WEBSITE_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
+// 👉 Chat du site : false = notre propre chat LGMA (réponses depuis le panel admin)
+//    Mets true pour revenir à Crisp.
+const USE_CRISP = false;
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -42,7 +45,7 @@ function toast(msg) {
 }
 
 /* ---------- Chat support Crisp ---------- */
-const crispReady = CRISP_WEBSITE_ID && !CRISP_WEBSITE_ID.startsWith("COLLE");
+const crispReady = USE_CRISP && CRISP_WEBSITE_ID && !CRISP_WEBSITE_ID.startsWith("COLLE");
 if (crispReady) {
   window.$crisp = [];
   window.CRISP_WEBSITE_ID = CRISP_WEBSITE_ID;
@@ -67,6 +70,8 @@ $("#supportBtn").addEventListener("click", () => {
     $crisp.push(["do", "chat:show"]);
     $crisp.push(["do", "chat:open"]);
     $("#supportBtn").classList.add("hidden");
+  } else if (typeof openSiteChat === "function" && (window.FIREBASE_READY || /[?&]chatdemo/.test(location.search))) {
+    openSiteChat();
   } else {
     window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Support LGMA")}`;
   }
@@ -730,4 +735,236 @@ function renderSuccess() {
       </figure>`).join("");
     sec.hidden = false;
   }).catch(() => {});
+})();
+
+/* =========================================================
+   CHAT DU SITE (remplace Crisp) — conversations enregistrées dans Firebase
+   Le visiteur garde sa conversation grâce à un code secret (ex : K7P4-QXM2)
+   ========================================================= */
+let openSiteChat;
+(function siteChat() {
+  if (USE_CRISP) return;
+  const LS_KEY = "lgma_chat_code";
+  const SEEN_KEY = "lgma_chat_seen";
+  const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const DEMO = !window.FIREBASE_READY || /[?&]chatdemo/.test(location.search);
+  let fb = null, code = null, chat = null, msgs = [], unsub = null, busy = false, view = "start", opened = false;
+  try { code = localStorage.getItem(LS_KEY); } catch {}
+  const fmtCode = (c) => (c ? c.slice(0, 4) + "-" + c.slice(4) : "");
+  const cleanCode = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[O]/g, "0").replace(/[I]/g, "1");
+  const newCode = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map((n) => ALPHA[n % ALPHA.length]).join(""); };
+  const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const ic = (n) => (typeof ico === "function" ? ico(n) : "");
+
+  // ----- Interface -----
+  const box = document.createElement("div");
+  box.className = "lchat"; box.id = "lchat"; box.hidden = true;
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Discuter avec LGMA");
+  box.innerHTML = `
+    <div class="lc-head">
+      <img data-logo alt="LGMA" class="lc-logo" />
+      <div class="lc-ht"><b>Une question ?</b><small><i></i>On répond en général dans la journée</small></div>
+      <button class="lc-x" data-lc="close" aria-label="Fermer">${ic("x") || "×"}</button>
+    </div>
+    <div class="lc-body" id="lcBody"></div>`;
+  document.body.appendChild(box);
+  if (typeof LGMA_LOGO !== "undefined") box.querySelector(".lc-logo").src = LGMA_LOGO;
+
+  function render() {
+    const b = document.getElementById("lcBody");
+    if (view === "start") {
+      b.innerHTML = `
+        <div class="lc-intro">
+          <div class="lc-bub them"><p>Bonjour 👋 Une question sur votre futur site, les options ou les prix ? Écrivez-nous ici !</p></div>
+        </div>
+        <form class="lc-form" id="lcStart" autocomplete="on">
+          <div class="lc-two">
+            <label><span>Prénom *</span><input name="nom" required maxlength="60" autocomplete="given-name" placeholder="Votre prénom" /></label>
+            <label><span>Téléphone</span><input name="tel" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="Facultatif" /></label>
+          </div>
+          <label><span>E-mail *</span><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="Pour vous répondre si vous quittez le site" /></label>
+          <label><span>Votre message *</span><textarea name="texte" required maxlength="1900" rows="3" placeholder="Ex : Je suis coiffeuse, est-ce que la prise de rendez-vous est incluse ?"></textarea></label>
+          <input name="website" class="lc-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <p class="lc-err" id="lcErr"></p>
+          <button class="lc-btn" ${busy ? "disabled" : ""}>${busy ? "Envoi…" : "Démarrer la conversation"}</button>
+          <button type="button" class="lc-link" data-lc="resume">J'ai déjà une conversation (code)</button>
+        </form>`;
+      setTimeout(() => b.querySelector("input[name=nom]")?.focus({ preventScroll: true }), 60);
+    } else if (view === "resume") {
+      b.innerHTML = `
+        <form class="lc-form" id="lcResume">
+          <p class="lc-lead">Entrez le code de votre conversation, affiché en haut de votre chat (ex : <b>K7P4-QXM2</b>).</p>
+          <label><span>Code de conversation</span><input name="code" required maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" class="lc-code-in" /></label>
+          <p class="lc-err" id="lcErr"></p>
+          <button class="lc-btn" ${busy ? "disabled" : ""}>${busy ? "Recherche…" : "Reprendre ma conversation"}</button>
+          <button type="button" class="lc-link" data-lc="start">← Nouvelle conversation</button>
+        </form>`;
+      setTimeout(() => b.querySelector("input")?.focus(), 60);
+    } else {
+      let lastDay = "";
+      b.innerHTML = `
+        <div class="lc-code"><span>${ic("lock")} Votre code : <b>${fmtCode(code)}</b></span><button data-lc="copy">Copier</button></div>
+        <p class="lc-codehint">Gardez ce code pour reprendre la discussion sur un autre appareil.</p>
+        <div class="lc-msgs" id="lcMsgs">${msgs.map((m) => {
+          const d = m.at ? new Date(m.at) : new Date(); const k = d.toDateString();
+          const sep = k !== lastDay ? `<div class="lc-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
+          lastDay = k;
+          return `${sep}<div class="lc-bub ${m.from === "lgma" ? "them" : "me"}"><p>${esc(m.texte)}</p><small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>`;
+        }).join("")}
+        ${msgs.length && msgs[msgs.length - 1].from !== "lgma" ? `<div class="lc-note">${ic("clock")} Message bien reçu ! On vous répond ici dès que possible, et par e-mail${chat?.email ? ` (${esc(chat.email)})` : ""} si vous avez quitté le site.</div>` : ""}</div>
+        <form class="lc-send" id="lcSend"><textarea name="texte" rows="1" maxlength="1900" placeholder="Votre message…" required></textarea><button ${busy ? "disabled" : ""} aria-label="Envoyer">${ic("send") || "➤"}</button></form>
+        <p class="lc-err" id="lcErr"></p>
+        <button class="lc-link lc-new" data-lc="forget">Ce n'est pas vous ? Nouvelle conversation</button>`;
+      const m = document.getElementById("lcMsgs"); m.scrollTop = m.scrollHeight;
+    }
+  }
+  const err = (t) => { const e = document.getElementById("lcErr"); if (e) e.textContent = t; };
+
+  // ----- Firebase -----
+  async function initFb() {
+    if (fb || DEMO) return fb;
+    const appMod = await import(FIREBASE_SDK + "firebase-app.js");
+    const fs = await import(FIREBASE_SDK + "firebase-firestore.js");
+    const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(FIREBASE_CONFIG);
+    fb = { fs, db: fs.getFirestore(app) };
+    return fb;
+  }
+  const demoStore = (window.__lgmaChat ||= {});
+  async function loadChat(c) {
+    if (DEMO) return demoStore[c] ? demoStore[c].chat : null;
+    const { fs, db } = await initFb();
+    const snap = await fs.getDoc(fs.doc(db, "chats", c));
+    return snap.exists() ? snap.data() : null;
+  }
+  function listen() {
+    unsub?.();
+    if (DEMO) { msgs = demoStore[code]?.msgs || []; afterMsgs(); return; }
+    const { fs, db } = fb;
+    unsub = fs.onSnapshot(fs.query(fs.collection(db, "chats", code, "messages"), fs.orderBy("at")), (snap) => {
+      msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { from: x.from, texte: x.texte, at: x.at?.toMillis ? x.at.toMillis() : Date.now() }; });
+      afterMsgs();
+    }, (e) => console.warn("chat :", e.code));
+  }
+  function afterMsgs() {
+    if (opened && view === "chat") { render(); markSeen(); }
+    updateBadge();
+  }
+  function markSeen() { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch {} updateBadge(); }
+  function updateBadge() {
+    const seen = +(localStorage.getItem(SEEN_KEY) || 0);
+    const n = opened ? 0 : msgs.filter((m) => m.from === "lgma" && m.at > seen).length;
+    const bdg = document.getElementById("sbBadge");
+    if (bdg) { bdg.hidden = !n; bdg.textContent = n; }
+  }
+  async function sendMsg(texte) {
+    const preview = texte.slice(0, 180);
+    if (DEMO) {
+      demoStore[code].msgs.push({ from: "visiteur", texte, at: Date.now() }); msgs = demoStore[code].msgs; afterMsgs();
+      setTimeout(() => { demoStore[code].msgs.push({ from: "lgma", texte: "Merci pour votre message 🙂 (démo : dans la vraie version, c'est toi qui réponds depuis le panel admin)", at: Date.now() }); afterMsgs(); }, 2200);
+      return;
+    }
+    const { fs, db } = fb;
+    await fs.addDoc(fs.collection(db, "chats", code, "messages"), { from: "visiteur", texte, at: fs.serverTimestamp() });
+    await fs.updateDoc(fs.doc(db, "chats", code), { preview, majLe: fs.serverTimestamp(), lastFrom: "visiteur", nonLuAdmin: true });
+  }
+  // Limite anti-spam côté navigateur : 15 messages par heure
+  function rateOk() {
+    let log = []; try { log = JSON.parse(localStorage.getItem("lgma_chat_rate") || "[]"); } catch {}
+    log = log.filter((t) => Date.now() - t < 3600000);
+    if (log.length >= 15) return false;
+    log.push(Date.now()); try { localStorage.setItem("lgma_chat_rate", JSON.stringify(log)); } catch {}
+    return true;
+  }
+
+  // ----- Ouverture / fermeture -----
+  openSiteChat = async function () {
+    opened = true;
+    box.hidden = false; requestAnimationFrame(() => box.classList.add("open"));
+    document.body.classList.add("lchat-open");
+    $("#supportBtn")?.classList.add("hidden");
+    if (code) {
+      view = "chat"; render();
+      try {
+        await initFb();
+        if (!chat) { chat = await loadChat(code); if (!chat) { forget(); return; } }
+        listen(); markSeen();
+      } catch (e) { console.error(e); err("Connexion impossible pour le moment. Réessayez dans un instant."); }
+    } else { view = "start"; render(); initFb().catch(() => {}); }
+  };
+  function close() {
+    opened = false; box.classList.remove("open");
+    document.body.classList.remove("lchat-open");
+    setTimeout(() => { if (!opened) box.hidden = true; }, 250);
+    $("#supportBtn")?.classList.remove("hidden");
+    updateBadge();
+  }
+  function forget() { unsub?.(); unsub = null; code = null; chat = null; msgs = []; try { localStorage.removeItem(LS_KEY); } catch {} view = "start"; render(); updateBadge(); }
+
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lc]"); if (!b) return;
+    const a = b.dataset.lc;
+    if (a === "close") close();
+    else if (a === "resume") { view = "resume"; render(); }
+    else if (a === "start") { view = "start"; render(); }
+    else if (a === "copy") { navigator.clipboard?.writeText(fmtCode(code)).then(() => { b.textContent = "Copié ✓"; setTimeout(() => (b.textContent = "Copier"), 1600); }); }
+    else if (a === "forget") { if (b.dataset.sure) forget(); else { b.dataset.sure = "1"; b.textContent = "Confirmer : oublier cette conversation sur cet appareil"; } }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && opened) close();
+    if (e.key === "Enter" && !e.shiftKey && e.target.closest?.("#lcSend") && innerWidth > 760) { e.preventDefault(); e.target.form.requestSubmit(); }
+  });
+  box.addEventListener("input", (e) => { if (e.target.matches("#lcSend textarea")) { e.target.style.height = "auto"; e.target.style.height = Math.min(120, e.target.scrollHeight) + "px"; } });
+
+  box.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const f = e.target, data = Object.fromEntries(new FormData(f));
+    if (f.id === "lcStart") {
+      if (data.website) return; // robot
+      const nom = data.nom.trim(), email = data.email.trim(), tel = (data.tel || "").trim(), texte = data.texte.trim();
+      if (!nom || !/^\S+@\S+\.\S+$/.test(email) || !texte) return err("Merci de remplir votre prénom, un e-mail valide et votre message.");
+      if (!rateOk()) return err("Trop de messages envoyés, réessayez un peu plus tard.");
+      busy = true; render();
+      try {
+        const c = newCode();
+        chat = { nom, email, tel, preview: texte.slice(0, 180), lastFrom: "visiteur", nonLuAdmin: true };
+        if (DEMO) { demoStore[c] = { chat, msgs: [] }; }
+        else {
+          const { fs, db } = await initFb();
+          await fs.setDoc(fs.doc(db, "chats", c), { ...chat, createdAt: fs.serverTimestamp(), majLe: fs.serverTimestamp() });
+        }
+        code = c; try { localStorage.setItem(LS_KEY, c); } catch {}
+        view = "chat"; busy = false; render();
+        await sendMsg(texte);
+        listen(); markSeen();
+      } catch (e2) {
+        console.error(e2); busy = false; render();
+        const fr = document.getElementById("lcStart"); if (fr) { fr.nom.value = nom; fr.email.value = email; fr.tel.value = tel; fr.texte.value = texte; }
+        err("L'envoi n'a pas marché. Vérifiez votre connexion ou écrivez-nous à " + CONTACT_EMAIL);
+      }
+    } else if (f.id === "lcResume") {
+      const c = cleanCode(data.code);
+      if (c.length !== 8) return err("Le code fait 8 caractères (ex : K7P4-QXM2).");
+      busy = true; render();
+      try {
+        const found = await loadChat(c);
+        busy = false;
+        if (!found) { render(); document.querySelector("#lcResume input").value = data.code; return err("Aucune conversation trouvée avec ce code."); }
+        chat = found; code = c; try { localStorage.setItem(LS_KEY, c); } catch {}
+        view = "chat"; render(); listen(); markSeen();
+      } catch (e2) { console.error(e2); busy = false; render(); err("Connexion impossible, réessayez."); }
+    } else if (f.id === "lcSend") {
+      const texte = (data.texte || "").trim(); if (!texte) return;
+      if (!rateOk()) return err("Vous avez envoyé beaucoup de messages : on vous répond très vite !");
+      busy = true; f.querySelector("button").disabled = true;
+      try { await sendMsg(texte); busy = false; f.reset(); render(); }
+      catch (e2) { console.error(e2); busy = false; f.querySelector("button").disabled = false; err("Message non envoyé, réessayez."); }
+    }
+  });
+
+  // Conversation existante : on écoute les réponses en arrière-plan pour afficher la pastille
+  if (code && !DEMO) {
+    const start = () => initFb().then(() => loadChat(code)).then((c) => { if (c) { chat = c; listen(); } else forget(); }).catch(() => {});
+    ("requestIdleCallback" in window) ? requestIdleCallback(start, { timeout: 4000 }) : setTimeout(start, 2500);
+  }
 })();
