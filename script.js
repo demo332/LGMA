@@ -703,3 +703,31 @@ function renderSuccess() {
   addEventListener("scroll", update, { passive: true });
   update();
 })();
+
+/* =========================================================
+   AVIS CLIENTS : chargés depuis Firestore (publiés depuis le panel admin)
+   ========================================================= */
+(function loadReviews() {
+  const sec = document.getElementById("avis");
+  if (!sec || !window.FIREBASE_READY || !window.FIREBASE_CONFIG) return;
+  const cfg = window.FIREBASE_CONFIG;
+  const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/avis?pageSize=60&key=${cfg.apiKey}`;
+  const val = (f) => (f ? f.stringValue ?? (f.integerValue != null ? +f.integerValue : f.doubleValue ?? f.booleanValue ?? null) : null);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  fetch(url).then((r) => (r.ok ? r.json() : { documents: [] })).then((j) => {
+    const list = (j.documents || []).map((d) => {
+      const f = d.fields || {};
+      return { nom: val(f.nom) || "Client", metier: val(f.metier) || "", ville: val(f.ville) || "", note: Math.max(1, Math.min(5, +val(f.note) || 5)), texte: val(f.texte) || "", at: +val(f.at) || 0 };
+    }).filter((a) => a.texte).sort((a, b) => b.note - a.note || b.at - a.at);
+    if (!list.length) return;
+    const moy = list.reduce((s, a) => s + a.note, 0) / list.length;
+    document.getElementById("avisSummary").innerHTML = `<span class="rv-stars">${"★".repeat(Math.round(moy))}</span> <b>${moy.toFixed(1).replace(".", ",")}/5</b> · ${list.length} avis vérifié${list.length > 1 ? "s" : ""} de nos clients`;
+    document.getElementById("reviews").innerHTML = list.slice(0, 9).map((a) => `
+      <figure class="review">
+        <div class="rv-stars">${"★".repeat(a.note)}<span>${"★".repeat(5 - a.note)}</span></div>
+        <blockquote>« ${esc(a.texte)} »</blockquote>
+        <figcaption><span class="rv-av">${esc(a.nom.trim()[0] || "?").toUpperCase()}</span><span><b>${esc(a.nom)}</b><small>${esc([a.metier, a.ville].filter(Boolean).join(" · "))}</small></span></figcaption>
+      </figure>`).join("");
+    sec.hidden = false;
+  }).catch(() => {});
+})();
