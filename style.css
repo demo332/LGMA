@@ -654,3 +654,16 @@ h2 { letter-spacing: -.035em; line-height: 1.02; }
   .support-btn { transition: transform .25s, opacity .25s, box-shadow .25s, bottom .35s cubic-bezier(.2,.8,.2,1); }
   .footer { padding-bottom: 110px; }
 }
+
+/* ===== Avis clients ===== */
+#avis .section-head p b { color: var(--text, #fff); }
+.rv-stars { color: #fbbf24; letter-spacing: 2px; text-shadow: 0 0 14px rgba(251,191,36,.35); }
+.rv-stars span { color: rgba(255,255,255,.18); text-shadow: none; }
+.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+.review { margin: 0; padding: 26px; border-radius: 24px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.035); display: flex; flex-direction: column; gap: 14px; transition: transform .25s, border-color .25s; }
+.review:hover { transform: translateY(-4px); border-color: rgba(255,255,255,.18); }
+.review .rv-stars { font-size: 18px; }
+.review blockquote { margin: 0; font-size: 16px; line-height: 1.6; color: #e8e8f0; flex: 1; }
+.review figcaption { display: flex; align-items: center; gap: 12px; }
+.rv-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-weight: 800; color: #0a0a0f; background: linear-gradient(135deg, #c4b5fd, #22d3ee); flex: none; }
+.review figcaption b { display: block; font-size: 14.5px; } .review figcaption small { color: #9a9ab0; font-size: 13px; }
