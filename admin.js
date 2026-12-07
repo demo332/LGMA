@@ -85,7 +85,7 @@ function normalize(id, d) {
     business: d.business || { name: "—", cat: "autre", icon: "✨" },
     options: Array.isArray(d.options) ? d.options : [],
     base: d.base ?? 50, total: d.total ?? 0,
-    client: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "", ...(d.client || {}) },
+    client: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "", adresse: "", ...(d.client || {}) },
     message: d.message || "", notes: d.notes || "",
     historique: Array.isArray(d.historique) ? d.historique : [],
     etapes: d.etapes && typeof d.etapes === "object" ? d.etapes : {},
@@ -94,6 +94,9 @@ function normalize(id, d) {
     abo: d.abo && typeof d.abo === "object" ? d.abo : null,
     supprime: !!d.supprime, supprimeLe: d.supprimeLe || 0,
     devisNum: d.devisNum || "",
+    tags: Array.isArray(d.tags) ? d.tags : [],
+    factures: Array.isArray(d.factures) ? d.factures : [],
+    suivi: d.suivi && typeof d.suivi === "object" ? { updates: [], maquetteUrl: "", siteUrl: "", ...d.suivi } : null,
   };
 }
 
@@ -155,6 +158,8 @@ async function firebaseApi() {
     update: (id, data) => fs.updateDoc(fs.doc(db, "commandes", id), data),
     remove: (id) => fs.deleteDoc(fs.doc(db, "commandes", id)),
     create: async (data) => (await fs.addDoc(fs.collection(db, "commandes"), { ...data, createdAt: fs.serverTimestamp() })).id,
+    setSuivi: (token, data) => fs.setDoc(fs.doc(db, "suivi", token), data),
+    delSuivi: (token) => fs.deleteDoc(fs.doc(db, "suivi", token)),
   };
 }
 
@@ -202,6 +207,12 @@ function demoApi() {
       actionDate: ({ 3: -20, 4: 2, 7: 26, 8: 70, 13: -2 })[i] !== undefined ? new Date(Date.now() + ({ 3: -20, 4: 2, 7: 26, 8: 70, 13: -2 })[i] * 3600000).toISOString() : "",
       manuel: !!manual[i], source: manual[i] || "", abo,
       supprime: i === 16, supprimeLe: i === 16 ? Date.now() - 3 * D : 0,
+      tags: [["VIP"], [], ["Urgent"], ["À relancer"], ["Recommandé"], ["VIP", "Partenaire"], [], ["Prospect chaud"]][i % 8],
+      factures: abo ? Object.keys(abo.paiements).sort().map((k, j) => ({ num: `FAC-${k.slice(0, 4)}-${String(i * 10 + j + 1).padStart(3, "0")}`, mois: k, montant: total, base: 50, options: opts.map((o) => ({ name: o.name, price: o.price })), remise: 0, emiseLe: abo.paiements[k], payeeLe: abo.paiements[k], client: { nom, entreprise: "", adresse: "", ville: "Lyon", email: "" } })) : [],
+      suivi: i === 13 ? { token: "demo-suivi-rayan", maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", updates: [
+        { id: "u1", type: "design", titre: "Maquette d'accueil terminée", texte: "On a finalisé la page d'accueil avec vos couleurs. Vous recevrez le lien de la maquette cette semaine.", at: Date.now() - 2 * D },
+        { id: "u2", type: "action", titre: "On a besoin de vos photos", texte: "Pouvez-vous nous envoyer 5 à 10 photos de votre salon ?", at: Date.now() - 5 * 3600000 },
+      ] } : null,
     });
   });
   let cb = null;
@@ -216,6 +227,8 @@ function demoApi() {
     async update(id, data) { const o = list.find((x) => x.id === id); Object.assign(o, data); emit(); },
     async remove(id) { list.splice(list.findIndex((x) => x.id === id), 1); emit(); },
     async create(data) { const id = "demo" + Date.now(); list.push(normalize(id, { ...data, createdAt: new Date() })); setTimeout(emit, 150); return id; },
+    async setSuivi(token, data) { (window.__suivi ||= {})[token] = data; },
+    async delSuivi(token) { delete (window.__suivi || {})[token]; },
   };
 }
 
@@ -306,6 +319,8 @@ function startApp(user) {
   $("#meAvatar").textContent = (user.email || "A")[0].toUpperCase();
   fillSectorFilter();
   renderLegend();
+  ui.loading = true;
+  renderAll();
   api.listen(
     (list) => {
       if (!firstLoad) {
@@ -316,6 +331,7 @@ function startApp(user) {
       firstLoad = false;
       knownIds = new Set(list.map((o) => o.id));
       $("#accessBox").hidden = true;
+      ui.loading = false;
       allOrders = list;
       orders = list.filter((o) => !o.supprime);
       trash = list.filter((o) => o.supprime).sort((a, b) => b.supprimeLe - a.supprimeLe);
@@ -325,6 +341,7 @@ function startApp(user) {
     (err) => {
       console.error(err);
       $("#livePill").classList.add("off");
+      ui.loading = false;
       if (err.code === "permission-denied") {
         // On vide les anciennes données et on explique quoi faire, sans casser l'accueil
         allOrders = []; orders = []; trash = [];
@@ -342,7 +359,7 @@ function startApp(user) {
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
   const limit = Date.now() - TRASH_DAYS * 86400000;
-  list.filter((o) => o.supprime && o.supprimeLe && o.supprimeLe < limit).forEach((o) => api.remove(o.id).catch(() => {}));
+  list.filter((o) => o.supprime && o.supprimeLe && o.supprimeLe < limit).forEach((o) => { if (o.suivi?.token) api.delSuivi(o.suivi.token).catch(() => {}); api.remove(o.id).catch(() => {}); });
 }
 
 function ding() {
@@ -396,6 +413,7 @@ $("#search").addEventListener("input", (e) => {
 $("#fSector").addEventListener("change", (e) => { ui.sector = e.target.value; renderAll(); });
 $("#fSort").addEventListener("change", (e) => { ui.sort = e.target.value; renderAll(); });
 $("#fUnseen").addEventListener("change", (e) => { ui.unseen = e.target.checked; renderAll(); });
+$("#fTag").addEventListener("change", (e) => { ui.tag = e.target.value; renderAll(); });
 $("#exportBtn").addEventListener("click", exportCSV);
 $("#newBtn").addEventListener("click", openNewOrder);
 addEventListener("keydown", (e) => {
@@ -418,7 +436,7 @@ function renderLegend() {
 function matchQuery(o) {
   const words = norm(ui.q).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = norm([o.client.nom, o.client.entreprise, o.client.email, o.client.tel, o.client.ville, o.business.name, catLabel(o.business.cat), o.message, o.notes, o.action, o.source, ...o.options.map((x) => x.name)].join(" "));
+  const hay = norm([o.client.nom, o.client.entreprise, o.client.email, o.client.tel, o.client.ville, o.business.name, catLabel(o.business.cat), o.message, o.notes, o.action, o.source, ...o.tags, ...o.options.map((x) => x.name)].join(" "));
   const digits = hay.replace(/\s/g, "");
   return words.every((w) => hay.includes(w) || digits.includes(w));
 }
@@ -427,6 +445,7 @@ function filtered({ ignoreTab = false } = {}) {
     if (!ignoreTab && ui.tab !== "all" && o.statut !== ui.tab) return false;
     if (ui.sector && o.business.cat !== ui.sector) return false;
     if (ui.unseen && o.vu) return false;
+    if (ui.tag && !o.tags.includes(ui.tag)) return false;
     return matchQuery(o);
   });
   const sorters = {
@@ -439,7 +458,20 @@ function filtered({ ignoreTab = false } = {}) {
 /* =========================================================
    RENDU GÉNÉRAL
    ========================================================= */
+function renderSkeleton() {
+  const sk = (n, cls = "") => [...Array(n)].map(() => `<div class="sk ${cls}"></div>`).join("");
+  const rowSk = (n) => [...Array(n)].map(() => `<div class="sk-row"><div class="sk sk-ic"></div><div class="sk-lines"><div class="sk sk-l1"></div><div class="sk sk-l2"></div></div></div>`).join("");
+  if ($("#kpis")) $("#kpis").innerHTML = sk(5, "sk-kpi");
+  ["#todoList", "#priorityList", "#projects", "#topSectors", "#topOptions"].forEach((id) => $(id) && ($(id).innerHTML = rowSk(3)));
+  if ($("#chart")) $("#chart").innerHTML = `<div class="sk sk-chart"></div>`;
+  if ($("#rows")) $("#rows").innerHTML = rowSk(6);
+  if ($("#board")) $("#board").innerHTML = STATUSES.map(() => `<div class="col"><div class="col-body">${sk(3, "sk-card")}</div></div>`).join("");
+  if ($("#clientKpis")) $("#clientKpis").innerHTML = sk(4, "sk-kpi");
+  if ($("#clientRows")) $("#clientRows").innerHTML = rowSk(4);
+  if ($("#statsKpis")) $("#statsKpis").innerHTML = sk(5, "sk-kpi");
+}
 function renderAll() {
+  if (ui.loading) { renderSkeleton(); return; }
   const counts = Object.fromEntries(STATUSES.map((s) => [s.id, orders.filter((o) => o.statut === s.id).length]));
   $$("[data-count]").forEach((el) => (el.textContent = counts[el.dataset.count]));
   const unseen = orders.filter((o) => !o.vu).length;
@@ -542,7 +574,14 @@ function optionChips(o, max = 2) {
   const rest = o.options.length - shown.length;
   return `<div class="chips">${shown.map((x) => `<span class="chip" title="${esc(x.name)}">${esc(x.name)}</span>`).join("")}${rest > 0 ? `<span class="chip more">+${rest}</span>` : ""}${!o.options.length ? '<span class="chip more">Base seule</span>' : ""}</div>`;
 }
+function refreshTagFilter() {
+  const sel = $("#fTag"); if (!sel) return;
+  const all = [...new Set([...TAG_PRESETS, ...orders.flatMap((o) => o.tags)])].filter((t) => orders.some((o) => o.tags.includes(t)));
+  const cur = ui.tag || "";
+  sel.innerHTML = `<option value="">Toutes les étiquettes</option>` + all.map((t) => `<option value="${esc(t)}" ${t === cur ? "selected" : ""}>${esc(t)} (${orders.filter((o) => o.tags.includes(t)).length})</option>`).join("");
+}
 function renderList(counts) {
+  refreshTagFilter();
   const all = orders.length;
   $("#tabs").innerHTML = [{ id: "all", label: "Toutes", c: "#fff" }, ...STATUSES].map((s) =>
     `<button class="tab ${ui.tab === s.id ? "on" : ""}" data-tab-btn="${s.id}">${s.id !== "all" ? `<span class="dot" style="--c:${s.c}"></span>` : ""}${s.label}<em>${s.id === "all" ? all : counts[s.id]}</em></button>`).join("");
@@ -550,7 +589,7 @@ function renderList(counts) {
   $("#listCount").textContent = `${list.length} commande${list.length > 1 ? "s" : ""}`;
   $("#rows").innerHTML = list.length ? list.map((o) => `
     <div class="tr row ${o.vu ? "" : "unseen"}" data-open="${o.id}">
-      <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${actionChip(o)}</div></div>
+      <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}</div></div>
       <div class="cell-biz-wrap"><div class="cell-biz"><span class="biz-ic">${BI(o.business)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
       <div class="total">${euro(o.total)}€<small>/mois</small></div>
@@ -573,7 +612,7 @@ function renderKanban() {
         <div class="card ${o.vu ? "" : "unseen"}" draggable="true" data-card="${o.id}" data-open="${o.id}">
           <div class="card-top">${avatar(o)}<b>${esc(o.client.nom)}</b>${o.vu ? "" : '<span class="new-dot"></span>'}</div>
           <div class="card-biz"><span class="biz-ic">${BI(o.business)}</span>${esc(o.business.name)}</div>
-          ${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}
+          ${tagsInline(o)}${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}
           <div class="card-foot"><span class="total">${euro(o.total)}€<small>/mois</small></span><span>${ago(o.createdAt)}</span></div>
         </div>`).join("") || `<div class="col-empty">Glisse une carte ici</div>`}
       </div></div>`;
@@ -677,6 +716,7 @@ function renderClients() {
       <div class="date">${r.next ? `<b>${r.next.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</b>Prochain paiement` : "—"}</div>
       <div class="pay-cell">${payPill(r.state, r.lateMonths)}${r.active && !r.abo.paiements[cur] && monthState(r.abo, cur) !== "na" ? `<button class="btn btn-ghost btn-sm" data-paynow="${r.o.id}" title="Marquer le mois en cours comme payé">${I("check")} Payé</button>` : ""}</div>
     </div>`).join("") : empty("users", f === "retard" ? "Aucun client en retard." : "Aucun client ici pour l'instant.", "Un client apparaît ici quand sa commande passe en « Terminée ».");
+  renderInvoicesPanel();
 }
 $("#clientTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-cfilter]"); if (b) { ui.clientsFilter = b.dataset.cfilter; renderAll(); } });
 
@@ -685,9 +725,17 @@ async function togglePayment(o, key, force) {
   const paiements = { ...abo.paiements };
   const paid = force !== undefined ? force : !paiements[key];
   paiements[key] = paid ? Date.now() : null;
+  const data = { abo: { debut: abo.debut, fin: abo.fin, paiements } };
+  let fac = null;
+  if (paid && !o.factures.some((f) => f.mois === key)) {
+    fac = makeInvoice(o, key);
+    data.factures = [...o.factures, fac];
+  }
+  data.historique = addHist(o, `${paid ? "€ Paiement reçu" : "↺ Paiement annulé"} : ${monthLabel(key, true)} (${euro(o.total)} €)${fac ? ` · facture ${fac.num}` : ""}`);
   try {
-    await api.update(o.id, { abo: { debut: abo.debut, fin: abo.fin, paiements }, historique: addHist(o, `${paid ? "€ Paiement reçu" : "↺ Paiement annulé"} : ${monthLabel(key, true)} (${euro(o.total)} €)`) });
-    toast(paid ? `Paiement de ${monthLabel(key, true)} enregistré` : `Paiement de ${monthLabel(key, true)} retiré`);
+    await api.update(o.id, data);
+    if (paid) toast(fac ? `Paiement enregistré · facture ${fac.num} créée` : `Paiement de ${monthLabel(key, true)} enregistré`);
+    else toast(o.factures.some((f) => f.mois === key) ? `Paiement retiré (la facture déjà émise reste dans l'historique)` : `Paiement de ${monthLabel(key, true)} retiré`);
   } catch { toast("Impossible d'enregistrer le paiement"); }
 }
 
@@ -816,6 +864,8 @@ document.addEventListener("click", async (e) => {
     if (o) { try { await api.update(o.id, { action: "", actionDate: "", historique: addHist(o, `✓ Fait : ${o.action || "action"}`) }); toast("Action terminée"); } catch { toast("Impossible de mettre à jour"); } }
     return;
   }
+  const inv = e.target.closest("[data-invoice]");
+  if (inv) { const f = allInvoices().find((x) => x.num === inv.dataset.invoice); if (f) printInvoice(f); return; }
   const pay = e.target.closest("[data-paynow]");
   if (pay) { const o = orders.find((x) => x.id === pay.dataset.paynow); if (o) togglePayment(o, monthKey(new Date()), true); return; }
   const rest = e.target.closest("[data-restore]");
@@ -827,6 +877,8 @@ document.addEventListener("click", async (e) => {
   const purge = e.target.closest("[data-purge]");
   if (purge) {
     if (!purge.dataset.confirm) { purge.dataset.confirm = "1"; purge.textContent = "Confirmer ?"; setTimeout(() => { if (purge.isConnected) { delete purge.dataset.confirm; purge.innerHTML = `${I("trash-2")} Supprimer`; } }, 3500); return; }
+    const po = trash.find((x) => x.id === purge.dataset.purge);
+    if (po?.suivi?.token) api.delSuivi(po.suivi.token).catch(() => {});
     try { await api.remove(purge.dataset.purge); toast("Supprimée définitivement"); } catch { toast("Suppression impossible"); }
     return;
   }
@@ -835,6 +887,7 @@ document.addEventListener("click", async (e) => {
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = `Confirmer : supprimer ${trash.length} commande(s) ?`; setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.innerHTML = `${I("trash-2")} Vider la corbeille`; } }, 4000); return; }
     delete b.dataset.confirm; b.innerHTML = `${I("trash-2")} Vider la corbeille`;
     const n = trash.length;
+    trash.forEach((o) => o.suivi?.token && api.delSuivi(o.suivi.token).catch(() => {}));
     await Promise.allSettled(trash.map((o) => api.remove(o.id)));
     toast(`${n} commande(s) supprimée(s) définitivement`);
     return;
@@ -852,6 +905,8 @@ async function setStatus(id, statut) {
   if (statut === "terminee" && !o.abo) data.abo = { debut: toDateInput(new Date()), fin: "", paiements: {} };
   try {
     await api.update(id, data);
+    syncSuivi(o, data);
+    if (statut === "terminee") confetti();
     toast(`${o.client.nom} → ${ST[statut].label}${statut === "terminee" ? " · ajouté(e) aux clients actifs" : ""}`);
   } catch (err) { console.error(err); toast("Impossible de changer le statut"); }
 }
@@ -933,13 +988,15 @@ const TEMPLATES = [
     body: "Bonjour {prenom},\n\nVotre site est officiellement en ligne :\n[ADRESSE DU SITE]\n\nN'hésitez pas à le partager sur vos réseaux et avec vos clients. Pour toute modification (horaires, tarifs, photos…), il suffit de nous écrire.\n\nMerci pour votre confiance,\n{signature}" },
   { id: "paiement", label: "Rappel de paiement", icon: "wallet", subject: "Votre abonnement LGMA",
     body: "Bonjour {prenom},\n\nPetit rappel : le paiement de votre abonnement mensuel de {total} € n'a pas encore été reçu ce mois-ci.\n\nPourriez-vous vérifier de votre côté ? Si c'est déjà fait, merci d'ignorer ce message.\n\nBonne journée,\n{signature}" },
+  { id: "suivi", label: "Lien de suivi", icon: "eye", subject: "Suivez la création de votre site en direct",
+    body: "Bonjour {prenom},\n\nBonne nouvelle : vous pouvez maintenant suivre l'avancement de votre site en temps réel sur cette page :\n{lien_suivi}\n\nOn y publie chaque étape et chaque nouveauté. Gardez ce lien précieusement, il est personnel.\n\nÀ très vite,\n{signature}" },
   { id: "avis", label: "Demande d'avis", icon: "star", subject: "Votre avis compte pour nous",
     body: "Bonjour {prenom},\n\nJ'espère que votre nouveau site vous plaît !\n\nSi vous êtes satisfait de notre travail, un petit avis Google nous aiderait énormément : [LIEN VERS VOTRE FICHE GOOGLE]\n\nMerci beaucoup,\n{signature}" },
 ];
 function fillTemplate(t, o) {
   const vars = {
     prenom: o.client.nom.split(/\s+/)[0] || "", nom: o.client.nom, entreprise: o.client.entreprise || o.client.nom,
-    activite: o.client.entreprise || o.business.name.toLowerCase(), total: euro(o.total), signature: "L'équipe LGMA" + (COMPANY.site ? `\n${COMPANY.site}` : ""),
+    activite: o.client.entreprise || o.business.name.toLowerCase(), total: euro(o.total), lien_suivi: o.suivi?.token ? suiviUrl(o.suivi.token) : "[crée d'abord la page de suivi dans la fiche]", signature: "L'équipe LGMA" + (COMPANY.site ? `\n${COMPANY.site}` : ""),
   };
   const r = (s) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   return { subject: r(t.subject), body: r(t.body) };
@@ -964,17 +1021,7 @@ function messagesHTML(o) {
 /* =========================================================
    DEVIS PDF
    ========================================================= */
-function quoteNumber(o) { return o.devisNum || `DEV-${o.createdAt.getFullYear()}${pad(o.createdAt.getMonth() + 1)}-${o.id.slice(-4).toUpperCase()}`; }
-function printQuote(o) {
-  const num = quoteNumber(o);
-  const today = new Date();
-  const until = new Date(today.getTime() + (COMPANY.validiteDevisJours || 30) * 86400000);
-  const c = o.client;
-  const logo = typeof LGMA_LOGO !== "undefined" ? `<img src="${LGMA_LOGO}" alt="LGMA" class="logo">` : `<div class="logo-txt">LGMA</div>`;
-  const lines = [{ name: "Site internet professionnel", desc: "Design sur mesure, adapté mobile, jusqu'à 5 pages, formulaire de contact, carte & horaires, liens réseaux sociaux", price: o.base }]
-    .concat(o.options.map((x) => ({ name: x.name, desc: (availableFor(o).find((a) => a.id === x.id) || {}).desc || "", price: +x.price || 0 })));
-  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Devis ${num} — ${esc(c.nom)}</title>
-<style>
+const DOC_CSS = `<style>
   @page { size: A4; margin: 16mm 15mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1d1b2e; font-size: 12.5px; line-height: 1.5; background: #f1f0f7; }
@@ -1011,7 +1058,24 @@ function printQuote(o) {
   .bar button.sec { background: #fff; }
   .bar span { color: #c9c6e0; font-size: 12.5px; display: block; margin-top: 6px; }
   @media print { body { background: #fff; } .page { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; } .bar { display: none; } }
-</style></head><body>
+</style>`;
+function openDoc(html) {
+  const w = window.open("", "_blank");
+  if (!w) { toast("Autorise les pop-ups pour ouvrir le document"); return false; }
+  w.document.open(); w.document.write(html); w.document.close();
+  return true;
+}
+function quoteNumber(o) { return o.devisNum || `DEV-${o.createdAt.getFullYear()}${pad(o.createdAt.getMonth() + 1)}-${o.id.slice(-4).toUpperCase()}`; }
+function printQuote(o) {
+  const num = quoteNumber(o);
+  const today = new Date();
+  const until = new Date(today.getTime() + (COMPANY.validiteDevisJours || 30) * 86400000);
+  const c = o.client;
+  const logo = typeof LGMA_LOGO !== "undefined" ? `<img src="${LGMA_LOGO}" alt="LGMA" class="logo">` : `<div class="logo-txt">LGMA</div>`;
+  const lines = [{ name: "Site internet professionnel", desc: "Design sur mesure, adapté mobile, jusqu'à 5 pages, formulaire de contact, carte & horaires, liens réseaux sociaux", price: o.base }]
+    .concat(o.options.map((x) => ({ name: x.name, desc: (availableFor(o).find((a) => a.id === x.id) || {}).desc || "", price: +x.price || 0 })));
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Devis ${num} — ${esc(c.nom)}</title>
+${DOC_CSS}</head><body>
 <div class="bar"><button onclick="print()">Enregistrer en PDF / Imprimer</button><button class="sec" onclick="close()">Fermer</button><span>Dans la fenêtre d'impression, choisis « Enregistrer au format PDF ».</span></div>
 <div class="page">
   <div class="top">
@@ -1047,6 +1111,188 @@ function printQuote(o) {
   if (!w) { toast("Autorise les pop-ups pour ouvrir le devis"); return; }
   w.document.open(); w.document.write(html); w.document.close();
   if (!o.devisNum) api.update(o.id, { devisNum: num, historique: addHist(o, `Devis généré (${num})`) }).catch(() => {});
+}
+
+/* =========================================================
+   ÉTIQUETTES
+   ========================================================= */
+const TAG_PRESETS = ["VIP", "Urgent", "À relancer", "Prospect chaud", "Recommandé", "Partenaire"];
+const tagColor = (t) => ({ "VIP": 45, "Urgent": 0, "À relancer": 25, "Prospect chaud": 330, "Recommandé": 150, "Partenaire": 200 }[t] ?? hue(t));
+const tagChip = (t, extra = "") => `<span class="tag-chip" style="--th:${tagColor(t)}">${esc(t)}${extra}</span>`;
+function tagsInline(o) { return o.tags.length ? `<div class="tag-line">${o.tags.slice(0, 3).map((t) => tagChip(t)).join("")}${o.tags.length > 3 ? `<span class="tag-chip more">+${o.tags.length - 3}</span>` : ""}</div>` : ""; }
+function tagsHTML(o) {
+  const others = [...new Set([...TAG_PRESETS, ...orders.flatMap((x) => x.tags)])].filter((t) => !o.tags.includes(t));
+  return `<h4>${I("tag")} Étiquettes</h4>
+    <div class="tag-edit">${o.tags.length ? o.tags.map((t) => tagChip(t, `<button class="tag-x" data-tag-del="${esc(t)}" title="Retirer">×</button>`)).join("") : `<span class="muted small">Aucune étiquette</span>`}</div>
+    <div class="tag-add">${others.map((t) => `<button class="tag-sug" data-tag-add="${esc(t)}" style="--th:${tagColor(t)}">+ ${esc(t)}</button>`).join("")}</div>
+    <div class="tag-new"><input class="inp" id="tagNew" maxlength="24" placeholder="Nouvelle étiquette…" /><button class="btn btn-ghost btn-sm" data-tag-create>${I("plus")} Ajouter</button></div>`;
+}
+
+/* =========================================================
+   FACTURES (créées automatiquement quand un mois est payé)
+   ========================================================= */
+function allInvoices() { return allOrders.flatMap((o) => o.factures.map((f) => ({ ...f, o }))).sort((a, b) => b.emiseLe - a.emiseLe); }
+function nextInvoiceNum() {
+  const y = new Date().getFullYear();
+  const prefix = `FAC-${y}-`;
+  const max = Math.max(0, ...allOrders.flatMap((o) => o.factures).filter((f) => f.num?.startsWith(prefix)).map((f) => parseInt(f.num.slice(prefix.length), 10) || 0));
+  return prefix + String(max + 1).padStart(3, "0");
+}
+function makeInvoice(o, key) {
+  return {
+    num: nextInvoiceNum(), mois: key, montant: o.total, base: o.base,
+    options: o.options.map((x) => ({ name: x.name, price: +x.price || 0 })), remise: o.remise || 0,
+    emiseLe: Date.now(), payeeLe: Date.now(),
+    client: { nom: o.client.nom, entreprise: o.client.entreprise, adresse: o.client.adresse || "", ville: o.client.ville, email: o.client.email },
+    activite: o.business.name,
+  };
+}
+function printInvoice(f) {
+  const c = f.client || {};
+  const logo = typeof LGMA_LOGO !== "undefined" ? `<img src="${LGMA_LOGO}" alt="LGMA" class="logo">` : `<div class="logo-txt">LGMA</div>`;
+  const lines = [{ name: "Site internet professionnel", price: f.base }, ...(f.options || [])];
+  const sub = lines.reduce((s, l) => s + (+l.price || 0), 0);
+  const missing = !COMPANY.siret || !COMPANY.adresse;
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Facture ${esc(f.num)} — ${esc(c.nom)}</title>${DOC_CSS}
+<style>.paid-stamp{display:inline-block;margin-top:10px;padding:6px 14px;border:2px solid #15803d;color:#15803d;border-radius:8px;font-weight:800;letter-spacing:1px;transform:rotate(-3deg)}.warn{background:#fef3c7;color:#92400e;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:12.5px}@media print{.warn{display:none}}</style></head><body>
+<div class="bar"><button onclick="print()">Enregistrer en PDF / Imprimer</button><button class="sec" onclick="close()">Fermer</button><span>Dans la fenêtre d'impression, choisis « Enregistrer au format PDF ».</span></div>
+<div class="page">
+  ${missing ? `<div class="warn">⚠️ Ton SIRET et/ou ton adresse ne sont pas renseignés : ils sont obligatoires sur une facture. Ajoute-les dans firebase-config.js (bloc COMPANY_INFO).</div>` : ""}
+  <div class="top">
+    <div>${logo}<div class="me"><b>${esc(COMPANY.nom)}</b> — ${esc(COMPANY.activite)}<br>${[COMPANY.adresse, COMPANY.telephone, COMPANY.email, COMPANY.site].filter(Boolean).map(esc).join("<br>")}${COMPANY.siret ? `<br>SIRET : ${esc(COMPANY.siret)}` : ""}</div></div>
+    <div class="q-title"><h1>FACTURE</h1><p>N° <b>${esc(f.num)}</b></p><p>Date d'émission : <b>${fmtDay(new Date(f.emiseLe))}</b></p><p>Période : <b>${monthLabel(f.mois, true)}</b></p><div class="paid-stamp">PAYÉE LE ${fmtDay(new Date(f.payeeLe)).toUpperCase()}</div></div>
+  </div>
+  <div class="boxes">
+    <div class="box"><h3>Facturé à</h3><p><b>${esc(c.nom)}</b>${c.entreprise ? `<br>${esc(c.entreprise)}` : ""}${c.adresse ? `<br>${esc(c.adresse)}` : ""}${c.ville ? `<br>${esc(c.ville)}` : ""}${c.email ? `<br>${esc(c.email)}` : ""}</p></div>
+    <div class="box"><h3>Objet</h3><p><b>Abonnement site internet${f.activite ? ` — ${esc(f.activite)}` : ""}</b><br>Création, hébergement et suivi du site · ${monthLabel(f.mois, true)}</p></div>
+  </div>
+  <table><thead><tr><th>Désignation</th><th>Quantité</th><th>Montant</th></tr></thead>
+    <tbody>${lines.map((l) => `<tr><td><b>${esc(l.name)}</b><small>${monthLabel(f.mois, true)}</small></td><td>1 mois</td><td>${euro(l.price)} €</td></tr>`).join("")}</tbody></table>
+  <div class="totals">
+    <div><span>Sous-total</span><span>${euro(sub)} €</span></div>
+    ${f.remise ? `<div class="remise"><span>Remise</span><span>− ${euro(f.remise)} €</span></div>` : ""}
+    <div class="grand"><span>Total payé</span><span>${euro(f.montant)} €</span></div>
+    ${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}
+  </div>
+  <div class="cond"><h3>Informations</h3><ul>
+    <li>Facture acquittée : paiement reçu le ${fmtDay(new Date(f.payeeLe))}.</li>
+    <li>En cas de retard de paiement : pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire pour frais de recouvrement de 40 € (clients professionnels).</li>
+    <li>Pas d'escompte pour paiement anticipé.</li>
+  </ul></div>
+  <div class="foot">${esc(COMPANY.nom)} · ${esc(COMPANY.activite)}${COMPANY.siret ? ` · SIRET ${esc(COMPANY.siret)}` : ""}${COMPANY.mentionTVA ? ` · ${esc(COMPANY.mentionTVA)}` : ""}</div>
+</div></body></html>`;
+  openDoc(html);
+}
+function invoicesListHTML(list, withClient = true) {
+  return list.length ? `<div class="inv-list">${list.map((f) => `<div class="inv-row">
+      <span class="inv-ic">${I("receipt")}</span>
+      <div class="inv-main"><b>${esc(f.num)}</b><small>${withClient ? `${esc(f.client?.nom || "")} · ` : ""}${monthLabel(f.mois, true)} · payée le ${new Date(f.payeeLe).toLocaleDateString("fr-FR")}</small></div>
+      <b class="inv-amt">${euro(f.montant)} €</b>
+      <button class="icon-btn" data-invoice="${esc(f.num)}" title="Ouvrir la facture">${I("printer")}</button>
+    </div>`).join("")}</div>` : empty("receipt", "Aucune facture pour l'instant.", "Une facture est créée automatiquement quand tu marques un mois comme payé.");
+}
+function renderInvoicesPanel() {
+  const box = $("#invoicesPanel"); if (!box) return;
+  const y = String(new Date().getFullYear());
+  const list = allInvoices();
+  const yearTotal = list.filter((f) => f.mois.startsWith(y) || new Date(f.payeeLe).getFullYear() === +y).reduce((s, f) => s + (+f.montant || 0), 0);
+  const curM = monthKey(new Date());
+  const monthTotal = list.filter((f) => monthKey(new Date(f.payeeLe)) === curM).reduce((s, f) => s + (+f.montant || 0), 0);
+  box.innerHTML = `<div class="panel-head"><h3><span>${I("receipt")}</span> Factures & livre des recettes</h3><button class="btn btn-ghost btn-sm" id="exportRecettes">${I("download")} Livre des recettes</button></div>
+    <div class="inv-stats"><div><small>Encaissé en ${monthLabel(curM, true)}</small><b>${euro(monthTotal)} €</b></div><div><small>Encaissé en ${y}</small><b>${euro(yearTotal)} €</b></div><div><small>Factures émises</small><b>${list.length}</b></div></div>
+    ${invoicesListHTML(list.slice(0, 12))}
+    ${list.length > 12 ? `<p class="muted small" style="margin-top:10px">… et ${list.length - 12} autres : télécharge le livre des recettes pour tout voir.</p>` : ""}`;
+  $("#exportRecettes").addEventListener("click", () => {
+    downloadCSV("livre-des-recettes-lgma", ["Date d'encaissement", "N° facture", "Client", "Entreprise", "Nature", "Période", "Montant (€)", "Mode de règlement"],
+      [...list].reverse().map((f) => [new Date(f.payeeLe).toLocaleDateString("fr-FR"), f.num, f.client?.nom, f.client?.entreprise, `Abonnement site internet${f.activite ? " — " + f.activite : ""}`, monthLabel(f.mois, true), String(f.montant).replace(".", ","), ""]));
+    toast("Livre des recettes exporté");
+  });
+}
+
+/* =========================================================
+   PAGE DE SUIVI CLIENT
+   ========================================================= */
+const CLIENT_STEPS = { appel: "Premier échange", contenus: "Réception de vos contenus", maquette: "Création de la maquette", validee: "Validation de la maquette", enligne: "Mise en ligne de votre site" };
+const UPDATE_TYPES = [
+  { id: "progress", label: "Avancement", icon: "hammer", c: "#a78bfa" },
+  { id: "design", label: "Design", icon: "palette", c: "#f472b6" },
+  { id: "info", label: "Information", icon: "message-circle", c: "#22d3ee" },
+  { id: "action", label: "Action requise", icon: "circle-alert", c: "#fbbf24" },
+  { id: "launch", label: "Mise en ligne", icon: "globe", c: "#34d399" },
+];
+function newToken() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const a = new Uint8Array(22); crypto.getRandomValues(a);
+  return [...a].map((n) => chars[n % chars.length]).join("");
+}
+function suiviUrl(token) { return new URL(`suivi.html?c=${token}`, location.href).href; }
+function buildSuivi(o) {
+  const sv = o.suivi || {};
+  return {
+    prenom: (o.client.nom || "").split(/\s+/)[0] || "",
+    entreprise: o.client.entreprise || "",
+    metier: o.business.name || "",
+    icone: (typeof BIZ_ICON !== "undefined" && BIZ_ICON[o.business.name]) || (typeof CAT_ICON !== "undefined" && CAT_ICON[o.business.cat]) || "sparkles",
+    statut: o.statut,
+    etapes: STEPS.map((s) => ({ id: s.id, label: CLIENT_STEPS[s.id] || s.label, at: o.etapes[s.id] || null })),
+    updates: [...(sv.updates || [])].sort((a, b) => b.at - a.at).slice(0, 50),
+    maquetteUrl: sv.maquetteUrl || "", siteUrl: sv.siteUrl || "",
+    debut: o.createdAt.getTime(), majLe: Date.now(),
+    contact: { email: COMPANY.email || "", site: COMPANY.site || "" },
+  };
+}
+function syncSuivi(o, patch = {}) {
+  const merged = { ...o, ...patch, suivi: patch.suivi !== undefined ? patch.suivi : o.suivi };
+  if (!merged.suivi?.token || !api.setSuivi) return;
+  api.setSuivi(merged.suivi.token, buildSuivi(merged)).catch((e) => { console.error(e); toast("Page de suivi non mise à jour (vérifie les règles Firestore)"); });
+}
+function suiviHTML(o) {
+  const sv = o.suivi;
+  if (!sv?.token) return `<h4>${I("eye")} Page de suivi client</h4>
+    <p class="muted small" style="margin-bottom:12px">Crée une page privée où ton client suit l'avancement de son site en direct : étapes, nouvelles, lien de la maquette… Tu publies les mises à jour d'ici.</p>
+    <button class="btn btn-primary btn-sm btn-block" data-suivi="create">${I("plus")} Créer la page de suivi</button>`;
+  const url = suiviUrl(sv.token);
+  const t = ui.updType || "progress";
+  return `<h4>${I("eye")} Page de suivi client <span class="act-state paid">En ligne</span></h4>
+    <div class="sv-link"><input class="inp" readonly value="${esc(url)}" /><button class="icon-btn" data-suivi="copy" title="Copier le lien">${I("clipboard")}</button><a class="icon-btn" href="${esc(url)}" target="_blank" rel="noopener" title="Ouvrir">${I("share")}</a></div>
+    <button class="link sv-send" data-tpl="suivi">${I("send")} Envoyer le lien au client (e-mail / WhatsApp)</button>
+
+    <div class="sv-sub">Publier une mise à jour</div>
+    <div class="sv-types">${UPDATE_TYPES.map((u) => `<button class="sv-type ${u.id === t ? "on" : ""}" data-updtype="${u.id}" style="--c:${u.c}">${I(u.icon)} ${u.label}</button>`).join("")}</div>
+    <input class="inp" id="updTitre" maxlength="90" placeholder="Titre, ex : Frontend terminé ✅" />
+    <textarea class="inp" id="updTexte" rows="3" maxlength="1500" placeholder="Détails pour ton client (facultatif)"></textarea>
+    <button class="btn btn-primary btn-sm btn-block" data-suivi="post">${I("send")} Publier sur la page du client</button>
+
+    <div class="sv-sub">Liens affichés au client</div>
+    <label class="sv-field"><span>Lien de la maquette</span><input class="inp" id="svMaquette" placeholder="https://…" value="${esc(sv.maquetteUrl || "")}" /></label>
+    <label class="sv-field"><span>Adresse du site en ligne</span><input class="inp" id="svSite" placeholder="https://…" value="${esc(sv.siteUrl || "")}" /></label>
+    <button class="btn btn-ghost btn-sm" data-suivi="links">${I("check")} Enregistrer les liens</button>
+
+    <div class="sv-sub">Mises à jour publiées (${sv.updates.length})</div>
+    ${sv.updates.length ? `<ul class="sv-list">${[...sv.updates].sort((a, b) => b.at - a.at).map((u) => { const ty = UPDATE_TYPES.find((x) => x.id === u.type) || UPDATE_TYPES[0]; return `<li style="--c:${ty.c}"><span class="sv-dot">${I(ty.icon)}</span><div><b>${esc(u.titre)}</b>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}<small>${fmtFull(new Date(u.at))}</small></div><button class="icon-btn" data-upd-del="${esc(u.id)}" title="Supprimer">${I("trash-2")}</button></li>`; }).join("")}</ul>` : `<p class="muted small">Rien de publié pour l'instant. Les étapes cochées dans « Avancement du projet » s'affichent automatiquement.</p>`}
+    <div class="sv-danger"><button class="link danger" data-suivi="off">${I("ban")} Désactiver la page de suivi</button></div>`;
+}
+
+/* =========================================================
+   CÉLÉBRATION 🎉
+   ========================================================= */
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas");
+  cv.className = "confetti"; document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"); const dpr = devicePixelRatio || 1;
+  const W = (cv.width = innerWidth * dpr), H = (cv.height = innerHeight * dpr);
+  const colors = ["#c6ff3d", "#a78bfa", "#22d3ee", "#f472b6", "#34d399", "#fde68a"];
+  const parts = [...Array(160)].map(() => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .45, vx: (Math.random() - .5) * 26 * dpr, vy: (-Math.random() * 22 - 8) * dpr, s: (5 + Math.random() * 7) * dpr, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: colors[(Math.random() * colors.length) | 0], life: 0 }));
+  let t0 = performance.now();
+  (function frame(t) {
+    const dt = Math.min(2, (t - t0) / 16); t0 = t;
+    ctx.clearRect(0, 0, W, H);
+    let alive = 0;
+    parts.forEach((p) => { p.vy += .55 * dpr * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.life += dt; if (p.y < H + 40) alive++;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, 1 - p.life / 160); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); });
+    if (alive && parts[0].life < 170) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
 }
 
 /* =========================================================
@@ -1091,6 +1337,7 @@ function aboHTML(o) {
     </div>
     <p class="muted small" style="margin:10px 0 8px">Clique sur un mois pour le marquer payé ou non payé :</p>
     <div class="months">${months.map((m) => { const s = monthState(abo, m); return `<button class="mchip ${s}" data-month="${m}" ${s === "na" ? "disabled" : ""} title="${monthLabel(m, true)}">${I(s === "paye" ? "check" : s === "retard" ? "circle-alert" : "clock")}<span>${monthLabel(m)} ${m.slice(2, 4)}</span></button>`; }).join("")}</div>
+    ${o.factures.length ? `<div class="sv-sub">Factures (${o.factures.length})</div>${invoicesListHTML([...o.factures].sort((a, b) => b.emiseLe - a.emiseLe), false)}` : `<p class="muted small" style="margin-top:10px">Une facture est créée automatiquement à chaque mois marqué payé.</p>`}
     <div class="abo-actions">${stopped || abo.fin ? `<button class="btn btn-ghost btn-sm" data-abo="resume">${I("rotate-ccw")} Réactiver l'abonnement</button>` : `<button class="btn btn-ghost btn-sm" data-abo="stop">${I("ban")} Arrêter l'abonnement</button>`}</div>`;
 }
 
@@ -1174,6 +1421,10 @@ function renderDrawer(force = false) {
         ${p.n === p.total && o.statut !== "terminee" ? `<button class="btn btn-primary btn-sm btn-block" data-seg="terminee" style="margin-top:12px">${I("party-popper")} Projet terminé : passer en « Terminée »</button>` : ""}
       </div>
 
+      <div class="box suivi-box" id="suiviBox">${suiviHTML(o)}</div>
+
+      <div class="box" id="tagsBox">${tagsHTML(o)}</div>
+
       <div class="box" id="msgBox">${messagesHTML(o)}</div>
 
       <div class="box" id="formulaBox">${ui.editing === o.id ? editFormulaHTML(o) : formulaHTML(o)}</div>
@@ -1186,6 +1437,7 @@ function renderDrawer(force = false) {
           <dt>Téléphone</dt><dd>${c.tel ? `<a href="tel:${esc(telRaw)}">${esc(c.tel)}</a>` : "—"}</dd>
           <dt>E-mail</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : "—"}</dd>
           ${c.ville ? `<dt>Ville</dt><dd>${esc(c.ville)}</dd>` : ""}
+          <dt>Adresse (factures)</dt><dd><input class="inp inp-inline" id="clientAdresse" placeholder="N°, rue, code postal" value="${esc(c.adresse || "")}" /></dd>
           <dt>Site / réseaux</dt><dd>${site}</dd>
           <dt>Délai souhaité</dt><dd>${esc(c.delai || "—")}</dd>
           <dt>Provenance</dt><dd>${o.manuel ? `Ajoutée à la main · ${esc(o.source || "—")}` : "Site internet"}</dd>
@@ -1253,6 +1505,9 @@ function readEdit(o) {
   return { opts, remise, total: calcTotal(o.base, opts, remise) };
 }
 
+$("#drawerPanel").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id === "tagNew") { e.preventDefault(); $("[data-tag-create]")?.click(); }
+});
 $("#drawerPanel").addEventListener("input", (e) => {
   if (e.target.closest("#editList") || e.target.id === "editRemise") {
     const o = orders.find((x) => x.id === ui.openId); if (!o) return;
@@ -1262,6 +1517,10 @@ $("#drawerPanel").addEventListener("input", (e) => {
 });
 $("#drawerPanel").addEventListener("change", async (e) => {
   const o = orders.find((x) => x.id === ui.openId); if (!o) return;
+  if (e.target.id === "clientAdresse") {
+    try { await api.update(o.id, { client: { ...o.client, adresse: e.target.value.trim() } }); toast("Adresse enregistrée"); } catch { toast("Impossible d'enregistrer l'adresse"); }
+    return;
+  }
   if (e.target.id === "aboDebut" && e.target.value) {
     const abo = aboOf(o);
     try { await api.update(o.id, { abo: { ...abo, debut: e.target.value } }); e.target.blur(); renderDrawer(true); toast("Date de début enregistrée"); } catch { toast("Impossible d'enregistrer"); }
@@ -1280,6 +1539,8 @@ $("#drawerPanel").addEventListener("change", async (e) => {
   try {
     cb.blur();
     await api.update(o.id, data);
+    syncSuivi(o, data);
+    if (cb.checked && step.id === "enligne") confetti();
     toast(data.statut ? `${step.label} · statut → ${ST[data.statut].label}` : cb.checked ? `✓ ${step.label}` : "Étape décochée");
   } catch { toast("Impossible d'enregistrer l'étape"); }
 });
@@ -1294,6 +1555,59 @@ $("#drawerPanel").addEventListener("click", async (e) => {
   if (nav && nav.dataset.nav) { ui.editing = null; ui.msgTpl = null; ui.openId = nav.dataset.nav; renderDrawer(true); const n = orders.find((x) => x.id === ui.openId); if (n && !n.vu) api.update(n.id, { vu: true }).catch(() => {}); return; }
 
   if (e.target.closest("[data-quote]")) { printQuote(o); return; }
+
+  // Étiquettes
+  const tAdd = e.target.closest("[data-tag-add]"), tDel = e.target.closest("[data-tag-del]");
+  if (tAdd || tDel || e.target.closest("[data-tag-create]")) {
+    let tags = [...o.tags];
+    if (tAdd) tags.push(tAdd.dataset.tagAdd);
+    else if (tDel) tags = tags.filter((t) => t !== tDel.dataset.tagDel);
+    else { const v = $("#tagNew").value.trim(); if (!v) return; if (!tags.includes(v)) tags.push(v); }
+    try { await api.update(o.id, { tags }); $("#tagsBox").innerHTML = tagsHTML({ ...o, tags }); } catch { toast("Impossible d'enregistrer l'étiquette"); }
+    return;
+  }
+
+  // Page de suivi
+  const ut = e.target.closest("[data-updtype]");
+  if (ut) { ui.updType = ut.dataset.updtype; $$("#suiviBox .sv-type").forEach((b) => b.classList.toggle("on", b === ut)); return; }
+  const sv = e.target.closest("[data-suivi]");
+  if (sv) {
+    const act = sv.dataset.suivi;
+    try {
+      if (act === "create") {
+        const suivi = { token: newToken(), updates: [{ id: "u" + Date.now(), type: "info", titre: "Votre projet démarre !", texte: "Bienvenue sur votre page de suivi. Vous verrez ici chaque étape de la création de votre site.", at: Date.now() }], maquetteUrl: "", siteUrl: "" };
+        await api.setSuivi(suivi.token, buildSuivi({ ...o, suivi }));
+        await api.update(o.id, { suivi, historique: addHist(o, "Page de suivi client créée") });
+        toast("Page de suivi créée ! Envoie le lien à ton client");
+      } else if (act === "copy") { navigator.clipboard?.writeText(suiviUrl(o.suivi.token)).then(() => toast("Lien copié !")); return; }
+      else if (act === "post") {
+        const titre = $("#updTitre").value.trim(), texte = $("#updTexte").value.trim();
+        if (!titre) { toast("Écris au moins un titre"); $("#updTitre").focus(); return; }
+        const suivi = { ...o.suivi, updates: [...o.suivi.updates, { id: "u" + Date.now(), type: ui.updType || "progress", titre, texte, at: Date.now() }] };
+        await api.update(o.id, { suivi, historique: addHist(o, `Mise à jour publiée : ${titre}`) });
+        syncSuivi(o, { suivi });
+        if ((ui.updType || "") === "launch") confetti();
+        toast("Publié sur la page du client");
+      } else if (act === "links") {
+        const suivi = { ...o.suivi, maquetteUrl: $("#svMaquette").value.trim(), siteUrl: $("#svSite").value.trim() };
+        await api.update(o.id, { suivi }); syncSuivi(o, { suivi }); toast("Liens enregistrés");
+      } else if (act === "off") {
+        if (!sv.dataset.confirm) { sv.dataset.confirm = "1"; sv.textContent = "Confirmer : le lien ne marchera plus"; return; }
+        await api.delSuivi(o.suivi.token).catch(() => {});
+        await api.update(o.id, { suivi: null, historique: addHist(o, "Page de suivi désactivée") });
+        toast("Page de suivi désactivée");
+      }
+      document.activeElement?.blur?.(); renderDrawer();
+    } catch (err) { console.error(err); toast("Erreur : vérifie que les nouvelles règles Firestore sont publiées"); }
+    return;
+  }
+  const ud = e.target.closest("[data-upd-del]");
+  if (ud) {
+    const suivi = { ...o.suivi, updates: o.suivi.updates.filter((u) => u.id !== ud.dataset.updDel) };
+    try { await api.update(o.id, { suivi }); syncSuivi(o, { suivi }); toast("Mise à jour supprimée"); } catch { toast("Suppression impossible"); }
+    return;
+  }
+
 
   // Abonnement
   const mchip = e.target.closest("[data-month]");
