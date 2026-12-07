@@ -120,7 +120,8 @@ async function firebaseApi() {
   const app = initializeApp(window.FIREBASE_CONFIG);
   const a = auth.getAuth(app);
   const db = fs.getFirestore(app);
-  let unsub = null, unsubR = null;
+  let unsub = null, unsubR = null, unsubC = null;
+  const ms = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : Date.now());
   return {
     demo: false,
     onUser: (cb) => auth.onAuthStateChanged(a, cb),
@@ -159,7 +160,7 @@ async function firebaseApi() {
       sendVerify: () => auth.sendEmailVerification(a.currentUser),
       reload: () => a.currentUser.reload(),
     },
-    logout: () => { unsub?.(); unsubR?.(); return auth.signOut(a); },
+    logout: () => { unsub?.(); unsubR?.(); unsubC?.(); return auth.signOut(a); },
     listen(onData, onError) {
       const q = fs.query(fs.collection(db, "commandes"), fs.orderBy("createdAt", "desc"));
       unsub = fs.onSnapshot(q, (snap) => onData(snap.docs.map((d) => normalize(d.id, d.data()))), onError);
@@ -181,6 +182,28 @@ async function firebaseApi() {
     async delFichiers(token) {
       const snap = await fs.getDocs(fs.query(fs.collection(db, "fichiers"), fs.where("token", "==", token)));
       await Promise.allSettled(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+    },
+    // Chat du site
+    listenChats(cb) {
+      unsubC = fs.onSnapshot(fs.query(fs.collection(db, "chats"), fs.orderBy("majLe", "desc"), fs.limit(300)),
+        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, majLe: ms(x.majLe), createdAt: ms(x.createdAt) }; })),
+        (err) => console.warn("chats :", err.code));
+    },
+    listenChatMsgs(id, cb) {
+      return fs.onSnapshot(fs.query(fs.collection(db, "chats", id, "messages"), fs.orderBy("at")),
+        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, from: x.from, texte: x.texte, at: ms(x.at) }; })),
+        (err) => console.warn("chat :", err.code));
+    },
+    async sendChat(id, texte) {
+      await fs.addDoc(fs.collection(db, "chats", id, "messages"), { from: "lgma", texte, at: fs.serverTimestamp() });
+      await fs.updateDoc(fs.doc(db, "chats", id), { preview: texte.slice(0, 180), majLe: fs.serverTimestamp(), lastFrom: "lgma", nonLuAdmin: false });
+    },
+    markChatRead: (id) => fs.updateDoc(fs.doc(db, "chats", id), { nonLuAdmin: false }),
+    setChat: (id, data) => fs.updateDoc(fs.doc(db, "chats", id), data),
+    async delChat(id) {
+      const snap = await fs.getDocs(fs.collection(db, "chats", id, "messages"));
+      await Promise.allSettled(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+      await fs.deleteDoc(fs.doc(db, "chats", id));
     },
     setAvis: (id, data) => fs.setDoc(fs.doc(db, "avis", id), data),
     delAvis: (id) => fs.deleteDoc(fs.doc(db, "avis", id)),
@@ -286,6 +309,31 @@ function demoApi() {
     },
     async delFichiers() {},
     async setAvis(id, data) { (window.__avis ||= {})[id] = data; },
+    // Chat du site (démo)
+    listenChats(f) {
+      const N = Date.now(), M = 60000;
+      const chats = [
+        { id: "K7P4QXM2", nom: "Sophie", email: "sophie.b@exemple.fr", tel: "06 12 34 56 78", createdAt: N - 50 * M, majLe: N - 12 * M, lastFrom: "visiteur", nonLuAdmin: true, preview: "Et est-ce que je peux modifier mes horaires moi-même ?" },
+        { id: "M3TR8ZQA", nom: "Karim", email: "karim.foodtruck@exemple.fr", tel: "", createdAt: N - 26 * 60 * M, majLe: N - 20 * 60 * M, lastFrom: "lgma", nonLuAdmin: false, preview: "Avec plaisir ! Je vous envoie un devis ce soir 🙂" },
+        { id: "H9WX2B7C", nom: "Léa", email: "lea.p@exemple.fr", tel: "", createdAt: N - 5 * 1440 * M, majLe: N - 5 * 1440 * M, lastFrom: "visiteur", nonLuAdmin: false, preview: "Merci pour les infos !", archive: true },
+      ];
+      const msgs = {
+        K7P4QXM2: [{ id: "1", from: "visiteur", texte: "Bonjour ! Je suis fleuriste, est-ce que la boutique en ligne est possible ?", at: N - 50 * M }, { id: "2", from: "lgma", texte: "Bonjour Sophie ! Oui bien sûr, avec l'option boutique vous pouvez vendre vos bouquets en ligne 💐", at: N - 40 * M }, { id: "3", from: "visiteur", texte: "Et est-ce que je peux modifier mes horaires moi-même ?", at: N - 12 * M }],
+        M3TR8ZQA: [{ id: "1", from: "visiteur", texte: "Salut, combien pour un site food truck avec le menu et mes emplacements de la semaine ?", at: N - 26 * 60 * M }, { id: "2", from: "lgma", texte: "Avec plaisir ! Je vous envoie un devis ce soir 🙂", at: N - 20 * 60 * M }],
+        H9WX2B7C: [{ id: "1", from: "visiteur", texte: "Merci pour les infos !", at: N - 5 * 1440 * M }],
+      };
+      const subs = {};
+      const emitC = () => f(chats.map((c) => ({ ...c })).sort((a, b) => b.majLe - a.majLe));
+      const emitM = (id) => (subs[id] || []).forEach((cb) => cb((msgs[id] || []).slice()));
+      window.__demoChat = { chats, msgs, subs, emitC, emitM };
+      emitC();
+      setTimeout(() => { const t = "Super, et le nom de domaine est inclus dans le prix ?"; msgs.K7P4QXM2.push({ id: "4", from: "visiteur", texte: t, at: Date.now() }); Object.assign(chats[0], { majLe: Date.now(), preview: t, nonLuAdmin: true, lastFrom: "visiteur" }); emitC(); emitM("K7P4QXM2"); }, 7000);
+    },
+    listenChatMsgs(id, cb) { const d = window.__demoChat; (d.subs[id] ||= []).push(cb); setTimeout(() => cb((d.msgs[id] || []).slice()), 150); return () => { d.subs[id] = d.subs[id].filter((x) => x !== cb); }; },
+    async sendChat(id, texte) { const d = window.__demoChat; (d.msgs[id] ||= []).push({ id: "x" + Date.now(), from: "lgma", texte, at: Date.now() }); Object.assign(d.chats.find((c) => c.id === id), { majLe: Date.now(), preview: texte, lastFrom: "lgma", nonLuAdmin: false }); d.emitC(); d.emitM(id); },
+    async markChatRead(id) { const d = window.__demoChat; const c = d.chats.find((x) => x.id === id); if (c && c.nonLuAdmin) { c.nonLuAdmin = false; d.emitC(); } },
+    async setChat(id, data) { const d = window.__demoChat; Object.assign(d.chats.find((c) => c.id === id), data); d.emitC(); },
+    async delChat(id) { const d = window.__demoChat; d.chats.splice(d.chats.findIndex((c) => c.id === id), 1); d.emitC(); },
     async delAvis(id) { delete (window.__avis || {})[id]; },
   };
 }
@@ -416,6 +464,7 @@ function startApp(user) {
     }
   );
   api.listenRetours?.(onRetours);
+  api.listenChats?.(onChats);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
@@ -445,12 +494,13 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
+  chat: ["Chat du site", "Les questions des visiteurs de ton site, en direct"],
   agenda: ["Agenda", "Actions, mises en ligne et paiements au même endroit"],
   requests: ["Demandes clients", "Retours, modifications et avis envoyés depuis l'espace client"],
   stats: ["Statistiques", "Comment tourne ton activité"],
@@ -560,6 +610,7 @@ function renderAll() {
   if (ui.view === "list") renderList(counts);
   if (ui.view === "kanban") renderKanban();
   if (ui.view === "agenda") renderAgenda();
+  if (ui.view === "chat") renderSiteChat();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
   if (ui.view === "stats") renderStats();
@@ -962,7 +1013,7 @@ const STEPS = [
   { id: "enligne", label: "Site mis en ligne" },
 ];
 const STEP_AUTO = { appel: ["nouvelle", "contacte"], contenus: ["nouvelle,contacte", "en_cours"], maquette: ["nouvelle,contacte", "en_cours"], validee: ["nouvelle,contacte", "en_cours"] };
-const SOURCES = ["Téléphone", "Bouche-à-oreille", "En boutique / en personne", "Réseaux sociaux", "Salon / événement", "Autre"];
+const SOURCES = ["Chat du site", "Téléphone", "Bouche-à-oreille", "En boutique / en personne", "Réseaux sociaux", "Salon / événement", "Autre"];
 
 function progress(o) {
   const n = STEPS.filter((s) => o.etapes[s.id]).length;
@@ -1752,7 +1803,7 @@ function chatBubbles(o) {
     const d = new Date(m.at), dayK = toDateInput(d);
     const sep = dayK !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
     lastDay = dayK;
-    return `${sep}<div class="bubble ${m.from === "client" ? "them" : "me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}${m.from === "client" ? ` · ${esc(firstName(o))}` : ""}</small></div>`;
+    return `${sep}<div class="bubble ${m.from === "client" ? "b-them" : "b-me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}${m.from === "client" ? ` · ${esc(firstName(o))}` : ""}</small></div>`;
   }).join("");
 }
 function chatHTML(o) {
@@ -1855,15 +1906,16 @@ function inboxItems(all = false) {
     else if (l && l.days <= 3) out.push({ key: `liv:${o.id}:${o.livraison}`, p: 2, ic: "rocket", c: "#fbbf24", t: `${l.days === 0 ? "Mise en ligne aujourd'hui" : `Mise en ligne dans ${l.days} j`} : ${name}`, s: `Prévue le ${fmtDay(l.d)}`, o, tab: "projet" });
     if (o.statut === "terminee") { const ri = relanceInfo(o); if (ri && ri.due) out.push({ key: `pay:${o.id}:${ri.count}:${ri.late.length}`, p: 1, ic: "wallet", c: "#f87171", t: `Paiement en retard : ${name}`, s: `${euro(ri.montant)} € dus · ${RELANCE_LABEL[ri.niveau]} à envoyer`, o, tab: "argent", relance: true }); }
   });
+  if (typeof chatInboxItems === "function") out.push(...chatInboxItems());
   return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
 }
 function inboxRowHTML(x) {
-  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" data-open="${x.o.id}" data-dtab="${x.tab}">
+  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
     <span class="ibx-ic" style="--c:${x.c}">${I(x.ic)}</span>
     <div class="prio-main"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
     <div class="ibx-btns">
-      ${x.done ? `<button class="icon-btn" data-done="${x.o.id}" title="C'est fait">${I("check")}</button>` : ""}
-      ${x.relance && x.o.client.email ? `<button class="icon-btn" data-relance="${x.o.id}|mail" title="Relancer par e-mail">${I("mail")}</button>` : ""}
+      ${x.done && x.o ? `<button class="icon-btn" data-done="${x.o.id}" title="C'est fait">${I("check")}</button>` : ""}
+      ${x.relance && x.o && x.o.client.email ? `<button class="icon-btn" data-relance="${x.o.id}|mail" title="Relancer par e-mail">${I("mail")}</button>` : ""}
       <button class="icon-btn ibx-x" data-dismiss="${esc(x.key)}" title="Masquer">${I("x")}</button>
     </div>
   </div>`;
@@ -2046,6 +2098,144 @@ document.addEventListener("drop", async (e) => {
       toast(`Mise en ligne déplacée au ${new Date(day + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`);
     }
   } catch { toast("Impossible de déplacer"); }
+});
+
+/* =========================================================
+   CHAT DU SITE — conversations des visiteurs (remplace Crisp)
+   ========================================================= */
+let siteChats = [], chatsLoaded = false, chatMsgs = [];
+const chatSeenMaj = {};
+const fmtChatCode = (c) => (c ? `${c.slice(0, 4)}-${c.slice(4)}` : "");
+function onChats(list) {
+  if (chatsLoaded) {
+    list.forEach((c) => {
+      const before = chatSeenMaj[c.id];
+      if (c.lastFrom === "visiteur" && c.nonLuAdmin && (!before || c.majLe > before) && ui.chatId !== c.id) { toast(`💬 Chat site · ${c.nom} : ${(c.preview || "").slice(0, 60)}`); ding(); }
+    });
+  }
+  list.forEach((c) => (chatSeenMaj[c.id] = c.majLe));
+  siteChats = list; chatsLoaded = true;
+  const unread = list.filter((c) => c.nonLuAdmin && !c.archive).length;
+  const bdg = $("#badgeChat"); if (bdg) bdg.textContent = unread || "";
+  renderInbox();
+  if (ui.view === "overview") renderToday();
+  if (ui.view === "chat") renderSiteChat();
+}
+function chatInboxItems() {
+  return siteChats.filter((c) => c.nonLuAdmin && !c.archive).map((c) => ({ key: `chat:${c.id}:${c.majLe}`, p: 1, ic: "messages-square", c: "#22d3ee", t: `Chat du site : ${c.nom}`, s: `« ${(c.preview || "").slice(0, 100)} »`, chat: c.id }));
+}
+function selectChat(id) {
+  if (ui.chatUnsub) { ui.chatUnsub(); ui.chatUnsub = null; }
+  ui.chatId = id; chatMsgs = []; ui.cvRendered = null;
+  if (id) {
+    ui.chatUnsub = api.listenChatMsgs(id, (msgs) => { chatMsgs = msgs; if (ui.view === "chat" && ui.chatId === id) { renderChatMsgs(); markChatRead(id); } });
+    markChatRead(id);
+  }
+  renderSiteChat();
+}
+function markChatRead(id) {
+  const c = siteChats.find((x) => x.id === id);
+  if (c && c.nonLuAdmin) api.markChatRead(id).catch(() => {});
+}
+function chatRowHTML(c) {
+  const ini = (c.nom || "?").trim()[0]?.toUpperCase() || "?";
+  return `<button class="cv-row ${ui.chatId === c.id ? "on" : ""} ${c.nonLuAdmin ? "unread" : ""}" data-chatsel="${c.id}">
+    <span class="cv-av">${esc(ini)}</span>
+    <span class="cv-main"><b>${esc(c.nom)}${c.commande ? ` <em class="cv-tag">Commande</em>` : ""}</b><small>${c.lastFrom === "lgma" ? "Vous : " : ""}${esc(c.preview || "")}</small></span>
+    <span class="cv-side"><small>${c.majLe ? ago(new Date(c.majLe)) : ""}</small>${c.nonLuAdmin ? `<i class="cv-dot"></i>` : ""}</span>
+  </button>`;
+}
+function renderSiteChat() {
+  if (!$("#cvList")) return;
+  const f = ui.cvFilter || "actives";
+  const list = siteChats.filter((c) => (f === "archives" ? c.archive : !c.archive));
+  const nAct = siteChats.filter((c) => !c.archive).length, nArc = siteChats.length - nAct;
+  $("#cvTabs").innerHTML = [["actives", "Conversations", nAct], ["archives", "Archivées", nArc]].map(([id, l, n]) => `<button class="tab ${f === id ? "on" : ""}" data-cvfilter="${id}">${l}<em>${n}</em></button>`).join("");
+  $("#cvList").innerHTML = !chatsLoaded ? `<div class="sk-row"><div class="sk sk-ic"></div><div class="sk-lines"><div class="sk sk-l1"></div><div class="sk sk-l2"></div></div></div>`.repeat(4)
+    : list.length ? list.map(chatRowHTML).join("") : empty("messages-square", f === "archives" ? "Aucune conversation archivée." : "Aucune conversation pour l'instant.", "Quand un visiteur clique sur « Support » sur ton site et t'écrit, sa conversation arrive ici.");
+  $("#chatWrap").classList.toggle("has-sel", !!ui.chatId);
+  const c = siteChats.find((x) => x.id === ui.chatId);
+  const th = $("#cvThread");
+  if (!c) { th.innerHTML = `<div class="cv-empty">${I("messages-square")}<b>Choisis une conversation</b><span>Les visiteurs de ton site t'écrivent depuis le bouton « Support ».</span></div>`; ui.cvRendered = null; return; }
+  if (ui.cvRendered !== c.id) {
+    th.innerHTML = `<div class="cv-head" id="cvHead"></div><div class="cv-msgs" id="cvMsgs"></div>
+      <div class="cv-in"><textarea class="inp" id="cvInput" rows="1" maxlength="1900" placeholder="Répondre à ${esc(c.nom)}… (Entrée pour envoyer)"></textarea><button class="btn btn-primary btn-sm" data-cvsend title="Envoyer">${I("send")}</button></div>
+      <p class="muted small cv-hint">${I("info")} Ta réponse s'affiche en direct dans le chat du visiteur. S'il a quitté le site, utilise « Répondre par e-mail ».</p>`;
+    ui.cvRendered = c.id;
+    renderChatMsgs();
+  }
+  const lastQ = [...chatMsgs].reverse().find((m) => m.from === "visiteur");
+  const mail = `mailto:${encodeURIComponent(c.email || "")}?subject=${encodeURIComponent("Votre question à LGMA")}&body=${encodeURIComponent(`Bonjour ${c.nom},\n\n\n\n${lastQ ? `Votre message :\n« ${lastQ.texte} »\n\n` : ""}Vous pouvez aussi reprendre notre conversation sur ${COMPANY.site || "notre site"} (bouton Support) avec votre code : ${fmtChatCode(c.id)}\n\n${COMPANY.nom || "LGMA"}`)}`;
+  $("#cvHead").innerHTML = `
+    <button class="icon-btn cv-back" data-cvback title="Retour">${I("chevron-left")}</button>
+    <span class="cv-av big">${esc((c.nom || "?").trim()[0]?.toUpperCase() || "?")}</span>
+    <div class="cv-who"><b>${esc(c.nom)}</b>
+      <small>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ""}${c.tel ? ` · <a href="tel:${esc(c.tel.replace(/[^\d+]/g, ""))}">${esc(c.tel)}</a>` : ""}</small>
+      <small class="muted">Code ${fmtChatCode(c.id)} · depuis ${c.createdAt ? fmtDay(new Date(c.createdAt)) : "—"}</small></div>
+    <div class="cv-acts">
+      ${c.email ? `<a class="btn btn-ghost btn-sm" href="${esc(mail)}">${I("mail")}<span class="hide-sm"> Répondre par e-mail</span></a>` : ""}
+      <button class="btn btn-ghost btn-sm" data-cvorder title="Créer une commande pour ce visiteur">${I("plus")}<span class="hide-sm"> Commande</span></button>
+      <button class="icon-btn" data-cvarchive title="${c.archive ? "Désarchiver" : "Archiver"}">${I(c.archive ? "inbox" : "archive")}</button>
+      <button class="icon-btn" data-cvdel title="Supprimer">${I("trash-2")}</button>
+    </div>`;
+}
+function renderChatMsgs() {
+  const box = $("#cvMsgs"); if (!box) return;
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  let lastDay = "";
+  box.innerHTML = chatMsgs.length ? chatMsgs.map((m) => {
+    const d = new Date(m.at), k = toDateInput(d);
+    const sep = k !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
+    lastDay = k;
+    return `${sep}<div class="bubble ${m.from === "visiteur" ? "b-them" : "b-me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>`;
+  }).join("") : `<div class="chat-empty">${I("loader-circle", "ico spin")}<span>Chargement…</span></div>`;
+  if (atEnd || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+async function sendSiteChat() {
+  const inp = $("#cvInput"); const texte = inp.value.trim(); const id = ui.chatId;
+  if (!texte || !id) return;
+  inp.value = ""; inp.style.height = "";
+  try { await api.sendChat(id, texte); } catch (e) { console.error(e); inp.value = texte; toast("Message non envoyé (règles Firestore ?)"); }
+}
+document.addEventListener("click", async (e) => {
+  const sel = e.target.closest("[data-chatsel]");
+  if (sel) { selectChat(sel.dataset.chatsel); return; }
+  const go = e.target.closest("[data-chat]");
+  if (go && !e.target.closest("button:not([data-chat])")) { if ($("#inboxPop") && !$("#inboxPop").hidden) toggleInbox(false); setView("chat"); selectChat(go.dataset.chat); return; }
+  const fl = e.target.closest("[data-cvfilter]");
+  if (fl) { ui.cvFilter = fl.dataset.cvfilter; renderSiteChat(); return; }
+  if (e.target.closest("[data-cvback]")) { selectChat(null); return; }
+  if (e.target.closest("[data-cvsend]")) { sendSiteChat(); return; }
+  const c = siteChats.find((x) => x.id === ui.chatId);
+  if (!c) return;
+  if (e.target.closest("[data-cvarchive]")) {
+    try { await api.setChat(c.id, { archive: !c.archive }); toast(c.archive ? "Conversation désarchivée" : "Conversation archivée"); if (!c.archive) selectChat(null); } catch { toast("Action impossible"); }
+    return;
+  }
+  const del = e.target.closest("[data-cvdel]");
+  if (del) {
+    if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); del.title = "Cliquer encore pour supprimer définitivement"; toast("Clique encore sur la corbeille pour supprimer définitivement"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
+    const id = c.id; selectChat(null);
+    try { await api.delChat(id); toast("Conversation supprimée"); } catch { toast("Suppression impossible"); }
+    return;
+  }
+  if (e.target.closest("[data-cvorder]")) {
+    const transcript = chatMsgs.filter((m) => m.from === "visiteur").map((m) => `• ${m.texte}`).join("\n");
+    openNewOrder();
+    setTimeout(() => {
+      const set = (id, v) => { const el = $(id); if (el && v) el.value = v; };
+      set("#nNom", c.nom); set("#nEmail", c.email); set("#nTel", c.tel);
+      set("#nMsg", `Venu par le chat du site (code ${fmtChatCode(c.id)}).\n${transcript}`);
+      const src = $("#nSource"); if (src) src.value = "Chat du site";
+    }, 60);
+    api.setChat(c.id, { commande: true }).catch(() => {});
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.id === "cvInput" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendSiteChat(); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "cvInput") { e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }
 });
 
 /* =========================================================
