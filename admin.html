@@ -29,14 +29,28 @@
       <img data-logo class="login-logo" alt="LGMA" />
       <h1>Espace admin</h1>
       <p class="muted">Connecte-toi pour gérer les commandes.</p>
-      <label class="field"><span>E-mail</span><input type="email" id="loginEmail" autocomplete="username" required /></label>
-      <label class="field"><span>Mot de passe</span><input type="password" id="loginPass" autocomplete="current-password" required /></label>
+      <div id="loginStep1" class="login-step" style="display:contents">
+        <label class="field"><span>E-mail</span><input type="email" id="loginEmail" autocomplete="username" required /></label>
+        <label class="field"><span>Mot de passe</span><input type="password" id="loginPass" autocomplete="current-password" required /></label>
+        <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Se connecter</button>
+      </div>
       <p class="login-error" id="loginError"></p>
-      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Se connecter</button>
       <div class="demo-box" id="demoBox" hidden>
         <b>Firebase n'est pas encore configuré.</b>
         <span>Remplis <code>firebase-config.js</code> pour activer la vraie connexion. En attendant, tu peux voir le panel avec des fausses commandes.</span>
         <button class="btn btn-ghost btn-block" type="button" id="demoBtn">Voir la démo →</button>
+      </div>
+    </form>
+    <!-- Étape 2 : code de l'appli d'authentification -->
+    <form class="login-card code-card" id="codeForm" autocomplete="off" hidden>
+      <div id="loginStep2">
+        <span class="code-ic" data-ico="lock"></span>
+        <h1>Code de vérification</h1>
+        <p class="muted">Ouvre <b>Google Authenticator</b> sur ton téléphone et entre le code à 6 chiffres de <b>LGMA Admin</b>.</p>
+        <input class="code-input" id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" />
+        <p class="login-error" id="codeError"></p>
+        <button class="btn btn-primary btn-block" id="codeBtn" type="submit">Vérifier</button>
+        <button class="btn btn-ghost btn-block" id="codeBack" type="button">← Retour</button>
       </div>
     </form>
   </section>
@@ -60,12 +74,14 @@
       <button class="install-btn install-trigger" id="installBtn" hidden><span data-ico="smartphone"></span><span>Installer l'appli<small>sur ton téléphone</small></span></button>
       <div class="side-foot">
         <div class="me"><span class="avatar" id="meAvatar">A</span><div><b id="meName">Admin</b><small id="meMail"></small></div></div>
-        <button class="icon-btn" id="logoutBtn" title="Se déconnecter" data-ico="log-out"></button>
+        <button class="icon-btn sec-btn js-sec" id="secBtn" title="Sécurité" data-ico="lock"></button>
+        <button class="icon-btn js-logout" id="logoutBtn" title="Se déconnecter" data-ico="log-out"></button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
+        <div class="mob-account"><button class="icon-btn sec-btn js-sec" title="Sécurité" data-ico="lock"></button><button class="icon-btn js-logout" title="Se déconnecter" data-ico="log-out"></button></div>
         <div>
           <h1 id="viewTitle">Vue d'ensemble</h1>
           <p class="muted" id="viewSub"></p>
@@ -82,6 +98,7 @@
           <button class="btn btn-primary btn-sm" id="newBtn" title="Ajouter une commande à la main"><span data-ico="plus"></span> Nouvelle commande</button>
         </div>
       </header>
+      <div class="sec-banner" id="secBanner" hidden><span data-ico="lock"></span><span><b>Sécurise ton panel :</b> active la double authentification (code par appli).</span><button class="btn btn-primary btn-sm" data-open-sec>Activer</button></div>
       <div class="demo-banner" id="demoBanner" hidden>Mode démo : ce sont de fausses commandes. Configure Firebase pour voir les vraies.</div>
 
       <!-- VUE D'ENSEMBLE -->
