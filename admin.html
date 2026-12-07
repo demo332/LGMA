@@ -64,6 +64,7 @@
         <button data-m="Commandes" data-view="list"><span class="ni" data-ico="list"></span><span>Commandes</span><em class="nav-badge" id="badgeNew" title="Non lues"></em></button>
         <button data-m="Suivi" data-view="kanban"><span class="ni" data-ico="square-kanban"></span><span>Suivi</span></button>
         <button data-m="Clients" data-view="clients"><span class="ni" data-ico="users"></span><span>Clients actifs</span><em class="nav-badge red" id="badgeClients" title="Paiements en retard"></em></button>
+        <button data-m="Agenda" data-view="agenda" class="nav-desktop-only"><span class="ni" data-ico="calendar-days"></span><span>Agenda</span></button>
         <button data-m="Demandes" data-view="requests"><span class="ni" data-ico="messages-square"></span><span>Demandes</span><em class="nav-badge" id="badgeReq" title="Retours clients non lus"></em></button>
         <button data-m="Stats" data-view="stats" class="nav-desktop-only"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
         <button data-m="Corbeille" data-view="trash" class="nav-desktop-only"><span class="ni" data-ico="trash-2"></span><span>Corbeille</span><em class="nav-badge grey" id="badgeTrash"></em></button>
@@ -99,6 +100,7 @@
             <kbd>/</kbd>
           </div>
           <span class="live-pill" id="livePill"><i></i>En direct</span>
+          <button class="icon-btn bell" id="bellBtn" title="Boîte de réception"><span data-ico="bell"></span><em id="bellBadge"></em></button>
           <button class="btn btn-ghost btn-sm" id="exportBtn" title="Exporter en CSV (Excel)"><span data-ico="download"></span> Export</button>
           <button class="btn btn-primary btn-sm" id="newBtn" title="Ajouter une commande à la main"><span data-ico="plus"></span> Nouvelle commande</button>
         </div>
@@ -109,33 +111,39 @@
 
       <!-- VUE D'ENSEMBLE -->
       <section class="view" id="view-overview">
-        <div class="kpis" id="kpis"></div>
-        <div class="panel late-panel" id="latePanel" hidden></div>
-        <div class="grid-2">
+        <div class="today-hero" id="todayHero"></div>
+        <div class="kpis kpis-4 kpis-mini" id="kpis"></div>
+        <div class="grid-2 day-grid">
           <div class="panel">
-            <div class="panel-head"><h3><span data-ico="calendar-check"></span> À faire</h3><span class="muted small" id="todoCount"></span></div>
-            <div id="todoList"></div>
+            <div class="panel-head"><h3><span data-ico="list-checks"></span> Ma journée</h3><span class="muted small" id="dayCount"></span></div>
+            <div id="dayList"></div>
           </div>
-          <div class="panel">
-            <div class="panel-head"><h3><span data-ico="inbox"></span> Nouvelles demandes à traiter</h3><button class="link" data-goto="list" data-tab="nouvelle">Tout voir →</button></div>
-            <div id="priorityList"></div>
-          </div>
-        </div>
-        <div class="grid-2">
           <div class="panel">
             <div class="panel-head"><h3><span data-ico="hammer"></span> Projets en cours</h3><button class="link" data-goto="kanban">Suivi →</button></div>
             <div id="projects"></div>
           </div>
-          <div class="panel">
-            <div class="panel-head"><h3><span data-ico="trending-up"></span> Commandes sur 14 jours</h3><span class="muted small" id="chartTotal"></span></div>
-            <div class="chart" id="chart"></div>
-            <div class="pipe" id="pipe"></div>
+        </div>
+        <div class="panel late-panel" id="latePanel" hidden></div>
+        <div class="panel">
+          <div class="panel-head"><h3><span data-ico="calendar-range"></span> Les 7 prochains jours</h3><button class="link" data-goto="agenda">Agenda →</button></div>
+          <div class="week-strip" id="weekStrip"></div>
+        </div>
+      </section>
+
+      <!-- AGENDA -->
+      <section class="view" id="view-agenda" hidden>
+        <div class="ag-bar">
+          <div class="ag-nav">
+            <button class="icon-btn" data-agnav="-1" title="Mois précédent"><span data-ico="chevron-left"></span></button>
+            <h3 id="agTitle"></h3>
+            <button class="icon-btn" data-agnav="1" title="Mois suivant"><span data-ico="chevron-right"></span></button>
+            <button class="btn btn-ghost btn-sm" data-agnav="0">Aujourd'hui</button>
           </div>
+          <div class="tabs mini" id="agModes"></div>
         </div>
-        <div class="grid-2">
-          <div class="panel"><div class="panel-head"><h3><span data-ico="tag"></span> Secteurs qui commandent</h3></div><div id="topSectors"></div></div>
-          <div class="panel"><div class="panel-head"><h3><span data-ico="puzzle"></span> Options les plus choisies</h3></div><div id="topOptions"></div></div>
-        </div>
+        <div class="ag-legend"><span class="t-action"><i></i>Actions</span><span class="t-livraison"><i></i>Mises en ligne prévues</span><span class="t-paiement paye"><i></i>Paiement reçu</span><span class="t-paiement avenir"><i></i>Paiement à venir</span><span class="t-paiement retard"><i></i>Paiement en retard</span><span class="t-enligne"><i></i>Site mis en ligne</span></div>
+        <div class="panel ag-panel" id="agBody"></div>
+        <div class="panel" id="agDay" hidden style="margin-top:16px"></div>
       </section>
 
       <!-- LISTE -->
@@ -237,6 +245,7 @@
         <p class="set-title">Appli & données</p>
         <div class="set-group">
           <button class="set-row install-trigger" hidden><span class="set-ic" data-ico="smartphone"></span><span class="set-main"><b>Installer l'appli</b><small>Ajouter « LGMA Admin » à l'écran d'accueil</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="agenda"><span class="set-ic" data-ico="calendar-days"></span><span class="set-main"><b>Agenda</b><small>Actions, mises en ligne et paiements</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="stats"><span class="set-ic" data-ico="chart-column"></span><span class="set-main"><b>Statistiques</b><small>Comment tourne ton activité</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="trash"><span class="set-ic" data-ico="trash-2"></span><span class="set-main"><b>Corbeille</b><small id="setTrashState">Vide</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" id="setExport"><span class="set-ic" data-ico="download"></span><span class="set-main"><b>Exporter les commandes</b><small>Fichier Excel (CSV)</small></span><span class="set-go" data-ico="chevron-right"></span></button>
@@ -278,6 +287,10 @@
 
   <div class="toast" id="toast"></div>
 
+  <div class="inbox-pop" id="inboxPop" hidden>
+    <div class="ibx-head"><b><span data-ico="bell"></span> Boîte de réception</b><button class="link" id="inboxClear">Tout masquer</button></div>
+    <div class="ibx-list" id="inboxList"></div>
+  </div>
   <script src="firebase-config.js"></script>
   <script src="icons.js"></script>
   <script src="data.js"></script>
