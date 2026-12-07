@@ -14,6 +14,9 @@ const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().tri
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const euro = (n) => (Number.isInteger(n) ? n : n.toFixed(2).replace(".", ","));
 
+/* ---------- Icônes dessinées ---------- */
+$$("[data-ico]").forEach((el) => (el.innerHTML = ico(el.dataset.ico)));
+
 /* ---------- Divers ---------- */
 $("#year").textContent = new Date().getFullYear();
 $("#mailLink").href = `mailto:${CONTACT_EMAIL}`;
@@ -70,7 +73,7 @@ $("#supportBtn").addEventListener("click", () => {
 });
 
 /* ---------- Marquee ---------- */
-const marqueeItems = BUSINESSES.filter((_, i) => i % 3 === 0).map((b) => `<span>${b.icon} ${esc(b.name)}</span>`).join("");
+const marqueeItems = BUSINESSES.filter((_, i) => i % 3 === 0).map((b) => `<span>${bizIco(b)} ${esc(b.name)}</span>`).join("");
 $("#marquee").innerHTML = marqueeItems + marqueeItems;
 
 /* ---------- Carte d'option ---------- */
@@ -142,7 +145,7 @@ function animateNumber(el, to) {
 $("#sectors").innerHTML = Object.entries(CATEGORIES)
   .filter(([k]) => k !== "autre")
   .map(([k, c]) => `<button class="sector reveal" data-cat="${k}">
-      <span class="si">${c.icon}</span>
+      <span class="si">${catIco(k)}</span>
       <h3>${esc(c.label)}</h3>
       <ul>${c.options.slice(0, 3).map((o) => `<li>${esc(o.name)}</li>`).join("")}</ul>
       <span class="go">Commander pour ce secteur →</span>
@@ -299,7 +302,7 @@ function renderStep1() {
     </div>
     <div class="chips" id="chips">
       <button class="chip${state.filterCat === "all" ? " on" : ""}" data-cat="all">Tous</button>
-      ${Object.entries(CATEGORIES).map(([k, c]) => `<button class="chip${state.filterCat === k ? " on" : ""}" data-cat="${k}">${c.icon} ${esc(c.label)}</button>`).join("")}
+      ${Object.entries(CATEGORIES).map(([k, c]) => `<button class="chip${state.filterCat === k ? " on" : ""}" data-cat="${k}">${catIco(k)} ${esc(c.label)}</button>`).join("")}
     </div>
     <div class="biz-grid" id="bizGrid"></div>`;
 
@@ -335,11 +338,11 @@ function renderBizGrid() {
   });
   const cur = state.business;
   let html = list.map((b) => `<button class="biz${cur && !cur.custom && cur.name === b.name ? " on" : ""}" data-i="${b.i}">
-      <span class="be">${b.icon}</span><span>${esc(b.name)}<small>${esc(CATEGORIES[b.cat].label)}</small></span>
+      <span class="be">${bizIco(b)}</span><span>${esc(b.name)}<small>${esc(CATEGORIES[b.cat].label)}</small></span>
     </button>`).join("");
   if (q) {
     html += `<button class="biz custom${cur && cur.custom ? " on" : ""}" data-custom="1">
-      <span class="be">✨</span><span>Mon activité : « ${esc(state.query.trim())} »<small>Je ne trouve pas mon métier</small></span>
+      <span class="be">${ico("sparkles")}</span><span>Mon activité : « ${esc(state.query.trim())} »<small>Je ne trouve pas mon métier</small></span>
     </button>`;
   }
   if (!list.length && !q) html = `<p class="empty">Aucun résultat.</p>`;
@@ -370,23 +373,23 @@ function renderStep2() {
   const common = COMMON_OPTIONS.filter((o) => !catIds.has(o.id));
 
   body.innerHTML = `
-    <div class="sel-biz">${b.icon} ${esc(b.name)} <button id="changeBiz">changer</button></div>
+    <div class="sel-biz">${bizIco(b)} ${esc(b.name)} <button id="changeBiz">changer</button></div>
     <h3 class="step-title">Choisissez vos options</h3>
     <p class="step-sub">Cochez ce qui vous intéresse — vous pourrez toujours en ajouter ou en retirer plus tard.</p>
 
     <div class="group">
-      <h4>✅ Inclus dans la base · ${BASE_PRICE}€/mois</h4>
+      <h4>${ico("circle-check")} Inclus dans la base · ${BASE_PRICE}€/mois</h4>
       <div class="included">${INCLUDED.map((i) => `<span>${esc(i)}</span>`).join("")}</div>
     </div>
 
     <div class="group">
-      <h4>${cat.icon} Recommandé pour ${esc(b.custom ? "votre activité" : b.name.toLowerCase())}</h4>
+      <h4>${catIco(b.cat)} Recommandé pour ${esc(b.custom ? "votre activité" : b.name.toLowerCase())}</h4>
       <p>Les fonctionnalités les plus utiles dans votre secteur.</p>
       <div class="opt-grid" data-group>${catOpts.map((o) => optHTML(o, state.selected.has(o.id))).join("")}</div>
     </div>
 
     <div class="group">
-      <h4>🌐 Hébergement, visibilité & extras</h4>
+      <h4>${ico("globe")} Hébergement, visibilité & extras</h4>
       <p>L'hébergement et le nom de domaine sont recommandés pour mettre votre site en ligne à votre nom.</p>
       <div class="opt-grid" data-group>${common.map((o) => optHTML(o, state.selected.has(o.id))).join("")}</div>
     </div>`;
@@ -474,7 +477,7 @@ function renderStep4() {
     <p class="step-sub">Vérifiez tout, puis envoyez : on vous recontacte rapidement pour valider ensemble.</p>
     <div class="recap">
       <div class="rc">
-        <h4>${b.icon} Site pour : ${esc(b.name)}</h4>
+        <h4>${bizIco(b)} Site pour : ${esc(b.name)}</h4>
         <div class="rline"><span>Site professionnel (base)</span><b>${BASE_PRICE}€</b></div>
         ${opts.map((o) => `<div class="rline"><span>${esc(o.name)}</span><b>+${euro(o.price)}€</b></div>`).join("")}
         <div class="rline tot"><span>Total mensuel</span><b>${euro(total())}€/mois</b></div>
@@ -492,8 +495,8 @@ function renderStep4() {
       </div>
     </div>
     <div class="send-row">
-      <button class="btn btn-ghost" id="copyBtn">📋 Copier le récap</button>
-      <button class="btn btn-ghost" id="editBtn">✏️ Modifier les options</button>
+      <button class="btn btn-ghost" id="copyBtn">${ico("clipboard")} Copier le récap</button>
+      <button class="btn btn-ghost" id="editBtn">${ico("pencil")} Modifier les options</button>
     </div>`;
   $("#copyBtn").addEventListener("click", () => {
     navigator.clipboard?.writeText(buildSummary()).then(() => toast("Récap copié !"), () => toast("Copie impossible"));
@@ -667,14 +670,36 @@ function renderSuccess() {
       ${state.sentMode === "online" ? `
       <h3>Commande envoyée !</h3>
       <p>Merci ${esc(state.details.nom.split(" ")[0])}, on a bien reçu votre demande. On vous recontacte très vite au <b>${esc(state.details.tel)}</b> ou par e-mail pour en parler ensemble.</p>
-      ${state.clientMailed ? `<p class="mail-note">📩 Un e-mail de confirmation vient d'être envoyé à <b>${esc(state.details.email)}</b>. Pensez à vérifier vos spams.</p>` : ""}` : `
+      ${state.clientMailed ? `<p class="mail-note">${ico("mail-check")} Un e-mail de confirmation vient d'être envoyé à <b>${esc(state.details.email)}</b>. Pensez à vérifier vos spams.</p>` : ""}` : `
       <h3>Demande prête à partir !</h3>
       <p>Votre messagerie s'est ouverte avec le récapitulatif : cliquez sur <b>Envoyer</b> pour nous le transmettre. Si rien ne s'est ouvert, copiez le récap et envoyez-le à <b>${esc(CONTACT_EMAIL)}</b>.</p>`}
       <div class="hero-cta center">
-        <button class="btn btn-ghost" id="copyBtn2">📋 Copier le récap</button>
+        <button class="btn btn-ghost" id="copyBtn2">${ico("clipboard")} Copier le récap</button>
         <button class="btn btn-primary" data-close-success>Terminer</button>
       </div>
     </div>`;
   $("#copyBtn2").addEventListener("click", () => navigator.clipboard?.writeText(buildSummary()).then(() => toast("Récap copié !")));
   $("[data-close-success]").addEventListener("click", closeOrder);
 }
+
+/* ---------- Bouton "Commander" fixé en bas (mobile) ---------- */
+(() => {
+  const bar = $("#stickyCta");
+  if (!bar) return;
+  const watch = [$(".hero-cta"), $("#contact .cta-box")].filter(Boolean);
+  const visible = new Set();
+  const update = () => {
+    const show = scrollY > 300 && visible.size === 0;
+    bar.classList.toggle("show", show);
+    bar.setAttribute("aria-hidden", String(!show));
+    bar.querySelector("button").tabIndex = show ? 0 : -1;
+    document.body.classList.toggle("sticky-on", show);
+  };
+  const io2 = new IntersectionObserver((entries) => {
+    entries.forEach((en) => (en.isIntersecting ? visible.add(en.target) : visible.delete(en.target)));
+    update();
+  }, { threshold: 0.15 });
+  watch.forEach((el) => io2.observe(el));
+  addEventListener("scroll", update, { passive: true });
+  update();
+})();
