@@ -246,7 +246,82 @@
     .reply img { width: 26px; height: 26px; object-fit: contain; flex: none; } .reply b { font-size: 12px; color: #c4b5fd; display: block; }
     .btn[disabled] .ico { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
     .sec-t { font-family: var(--font-d); font-size: 15px; color: var(--muted); margin: 22px 0 0; letter-spacing: -.01em; }
+
+    /* ---------- V7 : onglets, livraison, messagerie, versions ---------- */
+    .tabs { position: sticky; top: 10px; z-index: 20; display: flex; gap: 4px; padding: 5px; margin: 0 0 18px; border-radius: 18px; border: 1px solid var(--line2); background: rgba(14,14,22,.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 14px 40px -18px rgba(0,0,0,.8); }
+    .tabb { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 10px; border-radius: 13px; font-weight: 700; font-size: 14.5px; color: var(--muted); transition: .2s; }
+    .tabb .ico { width: 18px; height: 18px; }
+    .tabb:hover { color: var(--text); }
+    .tabb.on { color: #0a0a0f; background: linear-gradient(180deg, #d9ff6b, #b8f22c); box-shadow: 0 8px 22px -10px rgba(198,255,61,.7); }
+    .tabb em { position: absolute; top: 5px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 800; display: grid; place-items: center; background: #f87171; color: #fff; }
+    .pane { animation: up .45s cubic-bezier(.2,.8,.2,1) both; }
+    .pane > * + * { margin-top: 16px; }
+    .pane > .grid { margin-bottom: 0; }
+    .nudge { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px 18px; border-radius: 20px; border: 1px solid rgba(198,255,61,.45); background: linear-gradient(120deg, rgba(198,255,61,.12), rgba(139,92,246,.08)); transition: .2s; }
+    .nudge:hover { transform: translateY(-2px); }
+    .nudge .nic2 { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; flex: none; background: var(--lime); color: #0a0a0f; }
+    .nudge .nic2 .ico { width: 22px; height: 22px; }
+    .nudge > span:nth-child(2) { flex: 1; min-width: 0; } .nudge b { display: block; font-size: 16px; } .nudge small { color: #d9f99d; font-size: 13.5px; }
+    .nudge > .ico { width: 20px; height: 20px; color: var(--lime); }
+    .liv-card { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-radius: 22px; border: 1px solid rgba(34,211,238,.35); background: radial-gradient(circle at 0% 50%, rgba(34,211,238,.16), transparent 60%), var(--panel); }
+    .liv-card .lic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; flex: none; background: rgba(34,211,238,.16); color: #67e8f9; }
+    .liv-card .lic .ico { width: 26px; height: 26px; }
+    .liv-card > div { flex: 1; min-width: 0; }
+    .liv-card small { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #67e8f9; }
+    .liv-card b { display: block; font-family: var(--font-d); font-size: 24px; letter-spacing: -.02em; text-transform: capitalize; margin: 2px 0; }
+    .liv-card em { font-style: normal; font-size: 13px; color: var(--muted); }
+    .liv-count { display: grid; place-items: center; min-width: 78px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--line2); text-align: center; }
+    .liv-count b { font-size: 30px; line-height: 1; text-transform: none; margin: 0; } .liv-count small { letter-spacing: 0; text-transform: none; font-size: 12px; color: var(--muted); font-weight: 700; }
+    .todo { list-style: none; display: grid; gap: 8px; }
+    .todo button { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(255,255,255,.03); transition: .2s; }
+    .todo button:hover { border-color: rgba(198,255,61,.5); }
+    .todo button > span:nth-child(2) { flex: 1; } .todo b { display: block; font-size: 15.5px; } .todo small { font-size: 13px; color: var(--muted); }
+    .todo button > .ico { width: 18px; height: 18px; color: var(--lime); }
+    .tck { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; flex: none; border: 2px solid rgba(198,255,61,.6); }
+    .tck .ico { width: 16px; height: 16px; }
+    .todo li.done .tck { background: var(--green); border-color: var(--green); color: #052e1c; }
+    .todo li.done b { color: #a7f3d0; } .todo li.done button { opacity: .75; }
+    .todo li.wait .tck { border-color: var(--line2); color: var(--muted); } .todo li.wait button { opacity: .6; }
+    .qh { display: grid; gap: 8px; }
+    .qh button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.03); transition: .2s; }
+    .qh button:hover { border-color: var(--line2); background: rgba(255,255,255,.06); }
+    .qh button > .ico { width: 20px; height: 20px; color: #67e8f9; flex: none; }
+    .qh b { display: block; font-size: 14.5px; } .qh small { font-size: 12.5px; color: var(--muted); }
+    .chat-card .chat { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; min-height: 180px; overflow-y: auto; padding: 6px 2px 10px; overscroll-behavior: contain; }
+    .chat-day { align-self: center; font-size: 12px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.05); margin: 8px 0 2px; text-transform: capitalize; }
+    .bub { display: flex; gap: 8px; align-items: flex-end; max-width: 85%; }
+    .bub > div { padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.45; }
+    .bub p { white-space: pre-wrap; word-break: break-word; } .bub small { display: block; font-size: 11px; margin-top: 3px; opacity: .7; }
+    .bub img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+    .bub.them { align-self: flex-start; } .bub.them > div { background: rgba(255,255,255,.07); border-bottom-left-radius: 6px; }
+    .bub.me { align-self: flex-end; } .bub.me > div { background: linear-gradient(135deg, #d9ff6b, #b8f22c); color: #111; border-bottom-right-radius: 6px; } .bub.me small { text-align: right; }
+    .bub.pending { opacity: .6; }
+    .chat-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: auto; padding: 24px; color: var(--muted); text-align: center; font-size: 14.5px; }
+    .chat-empty .ico { width: 30px; height: 30px; color: #67e8f9; }
+    .chat-in { display: flex; gap: 10px; align-items: flex-end; margin-top: 10px; }
+    .chat-in .in { flex: 1; resize: none; min-height: 50px; }
+    .chat-in .btn { height: 50px; width: 54px; justify-content: center; padding: 0; flex: none; }
+    .mq-list { display: grid; gap: 10px; }
+    .mq { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.025); transition: .2s; opacity: .8; }
+    .mq:hover { transform: translateY(-2px); border-color: var(--line2); opacity: 1; }
+    .mq.cur { opacity: 1; border-color: rgba(244,114,182,.45); background: rgba(244,114,182,.06); }
+    .mq-v { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; flex: none; font-family: var(--font-d); font-weight: 800; color: #f9a8d4; background: rgba(244,114,182,.15); }
+    .mq-v .ico { width: 20px; height: 20px; }
+    .mq > div { flex: 1; min-width: 0; } .mq b { display: block; font-size: 15.5px; } .mq small { font-size: 13px; color: var(--muted); }
+    .mq p { font-size: 13.5px; color: #e5e5ef; margin-top: 4px; }
+    .mq-st { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+    .mq-st.ok { color: #6ee7b7; background: rgba(52,211,153,.14); } .mq-st.modifs { color: #f9a8d4; background: rgba(244,114,182,.14); } .mq-st.wait { color: #fde68a; background: rgba(250,204,21,.1); }
+    .mq .go { color: var(--muted); } .mq .go .ico { width: 18px; height: 18px; }
     @media (max-width: 860px) {
+      body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+      .tabs { position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line2); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: rgba(10,10,16,.94); }
+      .tabb { flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 11px; border-radius: 12px; }
+      .tabb .ico { width: 21px; height: 21px; }
+      .tabb.on { background: rgba(198,255,61,.14); color: var(--lime); box-shadow: none; }
+      .tabb em { top: 2px; right: calc(50% - 22px); }
+      .liv-card { flex-wrap: wrap; padding: 18px; } .liv-card b { font-size: 20px; } .liv-count { min-width: 0; padding: 8px 12px; }
+      .bub { max-width: 92%; }
+      .chat-card .chat { max-height: 55vh; }
       .grid, .links, .choice, .two, .drop, .facts { grid-template-columns: 1fr; }
       .star-pick button { font-size: 36px; }
       .site-hero { padding: 18px; } .site-hero b { font-size: 18px; }
@@ -319,7 +394,7 @@
     const token = (params.get("c") || "").replace(/[^A-Za-z0-9-]/g, "");
     const isDemo = params.has("demo") || !window.FIREBASE_READY;
     let D = null, fb = null, firstRender = true, lastPct = null;
-    const ui = { validChoice: "", contenusOpen: false, files: [], star: 0, urg: "normal", allNews: false, allInv: false, busy: "" };
+    const ui = { tab: (location.hash || "").slice(1) || "accueil", validChoice: "", contenusOpen: false, files: [], star: 0, urg: "normal", allNews: false, allInv: false, busy: "" };
     const LS = "lgma_sv_local_" + (token || "demo");
     let local = {}; try { local = JSON.parse(localStorage.getItem(LS) || "{}"); } catch {}
     const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
@@ -385,45 +460,15 @@
     }
     function contactHTML(d, nom) {
       return `<section class="card contact">
-        <div><h3>Une question ?</h3><p>On vous répond rapidement, par e-mail ou directement dans le chat.</p></div>
+        <div><h3>Vous préférez l'e-mail ?</h3><p>Écrivez-nous à ${esc(d.contact?.email || "notre adresse")}, on vous répond rapidement.</p></div>
         <div class="btns">
-          <button class="btn btn-primary" data-act="chat">${I("message-circle")} Discuter avec nous</button>
-          ${d.contact?.email ? `<a class="btn btn-ghost" href="mailto:${esc(d.contact.email)}?subject=${encodeURIComponent("Mon site — " + nom)}">${I("mail")} Envoyer un e-mail</a>` : ""}
+          ${d.contact?.email ? `<a class="btn btn-primary" href="mailto:${esc(d.contact.email)}?subject=${encodeURIComponent("Mon site — " + nom)}">${I("mail")} Envoyer un e-mail</a>` : ""}
         </div>
       </section>`;
     }
     function doneHTML(title, sub, wait) { return `<div class="okbox ${wait ? "wait" : ""}"><span class="dic">${I(wait ? "clock" : "check")}</span><div><b>${title}</b><small>${sub}</small></div></div>`; }
 
     // 13 — Validation de la maquette
-    function validationHTML(d) {
-      const maq = safeUrl(d.maquetteUrl);
-      const v = d.validation, lv = local.validation;
-      const steps = d.etapes || [];
-      const validee = (steps.find((s) => s.id === "validee") || {}).at;
-      if (!maq || validee || d.statut === "terminee") return "";
-      // Déjà répondu (et pas de nouvelle version depuis) ?
-      const answered = (v && (!lv || v.at >= lv.at)) ? v : lv;
-      if (answered && !ui.reopenValid) {
-        return `<section class="card act-card pink"><h2><span class="hic pink">${I("palette")}</span>Votre maquette</h2>
-          ${answered.decision === "ok" ? doneHTML("Merci, vous avez validé la maquette !", "On finalise votre site.") : doneHTML("Vos retours ont bien été envoyés", `Le ${day(answered.at)}. On applique vos modifications et on vous prévient ici.`, true)}
-          <a class="linkish" href="${esc(maq)}" target="_blank" rel="noopener">${I("eye")} Revoir la maquette</a>
-          ${answered.decision !== "ok" ? `<button class="linkish" style="margin-left:16px" data-act="reopen-valid">${I("refresh-cw")} Donner un nouvel avis</button>` : ""}
-        </section>`;
-      }
-      const c = ui.validChoice;
-      return `<section class="card act-card hl" id="valid">
-        <h2><span class="hic lime">${I("palette")}</span>Votre maquette est prête 🎨</h2>
-        <p class="lead">Découvrez-la, puis dites-nous si elle vous plaît. Vous pouvez demander autant de modifications que nécessaire avant la mise en ligne.</p>
-        <a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener" style="margin-bottom:14px"><span class="lic">${I("eye")}</span><div><b>Ouvrir la maquette</b><small>S'ouvre dans un nouvel onglet</small></div><span class="go">${I("arrow-right")}</span></a>
-        <div class="choice">
-          <button class="${c === "ok" ? "on" : ""}" style="--c:#34d399" data-act="vchoice" data-v="ok"><span class="cic">${I("thumbs-up")}</span><span><b>Je valide</b><small>Elle me plaît, on peut continuer</small></span></button>
-          <button class="${c === "modifs" ? "on" : ""}" style="--c:#f472b6" data-act="vchoice" data-v="modifs"><span class="cic">${I("pen-line")}</span><span><b>Je veux des modifications</b><small>Je vous explique quoi changer</small></span></button>
-        </div>
-        ${c ? `<label class="fld"><span>${c === "ok" ? "Un petit mot ? <em>(facultatif)</em>" : "Qu'aimeriez-vous changer ?"}</span><textarea class="in" id="vText" data-keep rows="${c === "ok" ? 2 : 5}" maxlength="3500" placeholder="${c === "ok" ? "Ex : Parfait, j'adore les couleurs !" : "Ex : Mettre le logo plus grand, changer la photo d'accueil, ajouter mes horaires du dimanche…"}"></textarea></label>
-          <div class="form-foot"><span class="err-msg" id="vErr"></span><button class="btn btn-primary" data-act="vsend" ${ui.busy === "valid" ? "disabled" : ""}>${I(ui.busy === "valid" ? "loader-circle" : "send")} ${c === "ok" ? "Valider la maquette" : "Envoyer mes demandes"}</button></div>` : ""}
-      </section>`;
-    }
-
     // 14 — Envoi des contenus
     function contenusHTML(d) {
       const steps = d.etapes || [];
@@ -477,7 +522,16 @@
 
     // 16 — Abonnement & factures
     function aboHTML(d) {
-      const e = d.espace; if (!e) return "";
+      const e = d.espace;
+      if (!e) {
+        const f = d.formule; if (!f) return "";
+        return `<section class="card">
+          <h2><span class="hic green">${I("wallet")}</span>Votre formule</h2>
+          <div class="abo-total"><b>${euro(f.total)} €</b><span>/ mois</span></div>
+          <ul class="lines">${f.lignes.map((l) => `<li><span>${esc(l.name)}</span><span>${euro(l.price)} €</span></li>`).join("")}${f.remise ? `<li><span>Remise</span><span>− ${euro(f.remise)} €</span></li>` : ""}</ul>
+          <div class="pay-ok" style="color:var(--muted)">${I("clock")} L'abonnement démarre à la mise en ligne de votre site.</div>
+        </section>`;
+      }
       return `<section class="card">
         <h2><span class="hic green">${I("wallet")}</span>Mon abonnement</h2>
         <div class="abo-total"><b>${euro(e.total)} €</b><span>/ mois</span></div>
@@ -521,6 +575,128 @@
       </section>`;
     }
 
+    // 39 — Versions de maquette & 13 — validation
+    function latestMaq(d) {
+      const list = Array.isArray(d.maquettes) && d.maquettes.length ? d.maquettes : (safeUrl(d.maquetteUrl) ? [{ v: 0, url: d.maquetteUrl, at: d.majLe, retour: d.validation }] : []);
+      return { list, last: list[0] || null };
+    }
+    function validationState(d) {
+      const { last } = latestMaq(d);
+      const steps = d.etapes || [];
+      const validee = (steps.find((s) => s.id === "validee") || {}).at;
+      if (!last || !safeUrl(last.url) || validee || d.statut === "terminee") return null;
+      const lv = local.validation && (local.validation.version || 0) === (last.v || 0) ? local.validation : null;
+      const answered = last.retour || lv;
+      return { last, answered: answered && !ui.reopenValid ? answered : null };
+    }
+    function validationHTML(d) {
+      const st = validationState(d); if (!st) return "";
+      const { last, answered } = st;
+      const maq = safeUrl(last.url);
+      const vLabel = last.v > 1 ? ` (version ${last.v})` : "";
+      if (answered) {
+        return `<section class="card act-card pink"><h2><span class="hic pink">${I("palette")}</span>Votre maquette${vLabel}</h2>
+          ${answered.decision === "ok" ? doneHTML("Merci, vous avez validé la maquette !", "On finalise votre site.") : doneHTML("Vos retours ont bien été envoyés", `Le ${day(answered.at)}. On prépare une nouvelle version et on vous prévient ici.`, true)}
+          <a class="linkish" href="${esc(maq)}" target="_blank" rel="noopener">${I("eye")} Revoir la maquette</a>
+          ${answered.decision !== "ok" ? `<button class="linkish" style="margin-left:16px" data-act="reopen-valid">${I("refresh-cw")} Donner un nouvel avis</button>` : ""}
+        </section>`;
+      }
+      const c = ui.validChoice;
+      return `<section class="card act-card hl" id="valid">
+        <h2><span class="hic lime">${I("palette")}</span>${last.v > 1 ? `La version ${last.v} de votre maquette est prête 🎨` : "Votre maquette est prête 🎨"}</h2>
+        <p class="lead">${last.note ? `Ce qui a changé : <b>${esc(last.note)}</b>. ` : ""}Découvrez-la, puis dites-nous si elle vous plaît. Vous pouvez demander des modifications autant que nécessaire avant la mise en ligne.</p>
+        <a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener" style="margin-bottom:14px"><span class="lic">${I("eye")}</span><div><b>Ouvrir la maquette${vLabel}</b><small>S'ouvre dans un nouvel onglet</small></div><span class="go">${I("arrow-right")}</span></a>
+        <div class="choice">
+          <button class="${c === "ok" ? "on" : ""}" style="--c:#34d399" data-act="vchoice" data-v="ok"><span class="cic">${I("thumbs-up")}</span><span><b>Je valide</b><small>Elle me plaît, on peut continuer</small></span></button>
+          <button class="${c === "modifs" ? "on" : ""}" style="--c:#f472b6" data-act="vchoice" data-v="modifs"><span class="cic">${I("pen-line")}</span><span><b>Je veux des modifications</b><small>Je vous explique quoi changer</small></span></button>
+        </div>
+        ${c ? `<label class="fld"><span>${c === "ok" ? "Un petit mot ? <em>(facultatif)</em>" : "Qu'aimeriez-vous changer ?"}</span><textarea class="in" id="vText" data-keep rows="${c === "ok" ? 2 : 5}" maxlength="3500" placeholder="${c === "ok" ? "Ex : Parfait, j'adore les couleurs !" : "Ex : Mettre le logo plus grand, changer la photo d'accueil, ajouter mes horaires du dimanche…"}"></textarea></label>
+          <div class="form-foot"><span class="err-msg" id="vErr"></span><button class="btn btn-primary" data-act="vsend" ${ui.busy === "valid" ? "disabled" : ""}>${I(ui.busy === "valid" ? "loader-circle" : "send")} ${c === "ok" ? "Valider la maquette" : "Envoyer mes demandes"}</button></div>` : ""}
+      </section>`;
+    }
+    function maqHistoryHTML(d) {
+      const { list } = latestMaq(d);
+      return `<section class="card">
+        <h2><span class="hic pink">${I("layers")}</span>Votre maquette</h2>
+        ${list.length ? `<div class="mq-list">${list.map((m, i) => `<a class="mq ${i === 0 ? "cur" : ""}" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener">
+            <span class="mq-v">${m.v ? `V${m.v}` : I("palette")}</span>
+            <div><b>${i === 0 ? "Version actuelle" : `Version ${m.v}`}</b><small>${m.at ? `Publiée le ${day(m.at)}` : ""}${m.note ? ` · ${esc(m.note)}` : ""}</small>
+              ${m.retour ? `<span class="mq-st ${m.retour.decision}">${m.retour.decision === "ok" ? "✅ Validée par vous" : "✏️ Vous avez demandé des modifs"}</span>${m.retour.texte ? `<p>« ${esc(m.retour.texte)} »</p>` : ""}` : i === 0 && d.statut !== "terminee" ? `<span class="mq-st wait">En attente de votre avis</span>` : ""}
+            </div>
+            <span class="go">${I("arrow-right")}</span></a>`).join("")}</div>`
+          : `<div class="empty">Votre maquette apparaîtra ici dès qu'elle sera prête 🎨</div>`}
+      </section>`;
+    }
+
+    // Date de mise en ligne prévue
+    function livHTML(d) {
+      if (!d.livraison || d.statut === "terminee") return "";
+      const dt = new Date(d.livraison + "T12:00"); if (isNaN(dt)) return "";
+      const t0 = new Date(); t0.setHours(12, 0, 0, 0);
+      const days = Math.round((dt - t0) / 86400000);
+      const count = days > 1 ? `<b>${days}</b><small>jours</small>` : days === 1 ? `<b>1</b><small>jour</small>` : days === 0 ? `<b>🚀</b><small>aujourd'hui</small>` : `<b>⏳</b><small>très bientôt</small>`;
+      return `<section class="liv-card">
+        <span class="lic">${I("rocket")}</span>
+        <div><small>Mise en ligne prévue</small><b>${days >= 0 ? dt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Dans les tout prochains jours"}</b><em>Date estimée, on vous prévient ici si elle change.</em></div>
+        <span class="liv-count">${count}</span>
+      </section>`;
+    }
+
+    // 40 — Messagerie
+    function messagesList(d) {
+      const remote = (d.messages || []).slice();
+      const pend = (local.msgs || []).filter((p) => !remote.some((m) => m.from === "client" && m.texte === p.texte && Math.abs(m.at - p.at) < 900000));
+      return [...remote, ...pend.map((p) => ({ ...p, from: "client", pending: true }))].sort((a, b) => a.at - b.at);
+    }
+    function unreadMsgs(d) { const seen = +local.msgSeen || 0; return (d.messages || []).filter((m) => m.from === "lgma" && m.at > seen).length; }
+    function chatHTML(d) {
+      const list = messagesList(d);
+      let lastDay = "";
+      return `<section class="card chat-card">
+        <h2><span class="hic cyan">${I("message-circle")}</span>Discuter avec LGMA</h2>
+        <p class="lead">Posez vos questions ici, on vous répond directement sur cette page. Vous verrez notre réponse en direct.</p>
+        <div class="chat" id="chat">${list.length ? list.map((m) => {
+          const dt = new Date(m.at), k = dt.toDateString();
+          const sep = k !== lastDay ? `<div class="chat-day">${dt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
+          lastDay = k;
+          return `${sep}<div class="bub ${m.from === "client" ? "me" : "them"} ${m.pending ? "pending" : ""}">${m.from !== "client" && typeof LGMA_FAVICON !== "undefined" ? `<img src="${LGMA_FAVICON}" alt=""/>` : ""}<div><p>${esc(m.texte)}</p><small>${m.pending ? "Envoi…" : `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`}${m.from !== "client" ? " · LGMA" : ""}</small></div></div>`;
+        }).join("") : `<div class="chat-empty">${I("message-circle")}<span>Pas encore de message. Écrivez-nous, on répond vite !</span></div>`}</div>
+        <div class="chat-in"><textarea class="in" id="mText" data-keep rows="1" maxlength="1900" placeholder="Votre message…"></textarea><button class="btn btn-primary" data-act="msend" ${ui.busy === "msg" ? "disabled" : ""} aria-label="Envoyer">${I(ui.busy === "msg" ? "loader-circle" : "send")}</button></div>
+        <span class="err-msg" id="mErr"></span>
+      </section>`;
+    }
+
+    // 37 — Onglets
+    const TABS = [["accueil", "Accueil", "house"], ["afaire", "À faire", "list-checks"], ["messages", "Messages", "message-circle"], ["fichiers", "Fichiers", "folder-open"], ["factures", "Factures", "receipt"]];
+    function todoList(d) {
+      const espace = d.statut === "terminee";
+      const steps = d.etapes || [];
+      const at = (id) => (steps.find((s) => s.id === id) || {}).at;
+      const out = [];
+      if (!espace) {
+        const recu = at("contenus") || d.contenus || local.contenus;
+        out.push({ id: "contenus", t: "Envoyer vos contenus", s: recu ? "Bien reçus, merci !" : "Logo, photos, horaires, tarifs…", done: !!recu });
+        const vs = validationState(d), { last } = latestMaq(d);
+        out.push({ id: "valid", t: "Valider la maquette", s: at("validee") ? "Validée, merci !" : !last ? "Dès qu'elle sera prête" : vs?.answered ? (vs.answered.decision === "ok" ? "Validée, merci !" : "Retours envoyés, nouvelle version en préparation") : "Elle vous attend !", done: !!(at("validee") || vs?.answered), wait: !last });
+      } else {
+        out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
+      }
+      return out;
+    }
+    function pendingCount(d) { return todoList(d).filter((x) => !x.done && !x.wait).length; }
+    function tabsHTML(d) {
+      const badge = { afaire: pendingCount(d), messages: unreadMsgs(d) };
+      return `<nav class="tabs" id="tabs">${TABS.map(([id, l, ic]) => `<button class="tabb ${ui.tab === id ? "on" : ""}" data-act="tab" data-tab="${id}">${I(ic)}<span>${l}</span>${badge[id] ? `<em>${badge[id]}</em>` : ""}</button>`).join("")}</nav>`;
+    }
+    function checklistHTML(d) {
+      const list = todoList(d);
+      const n = list.filter((x) => !x.done && !x.wait).length;
+      return `<section class="card todo-card">
+        <h2><span class="hic lime">${I("list-checks")}</span>${n ? `Ce qu'on attend de vous (${n})` : "Tout est bon de votre côté 👌"}</h2>
+        <ul class="todo">${list.map((x) => `<li class="${x.done ? "done" : x.wait ? "wait" : ""}"><button data-act="goto" data-to="${x.id}"><span class="tck">${x.done ? I("check") : x.wait ? I("clock") : ""}</span><span><b>${x.t}</b><small>${x.s}</small></span>${!x.done && !x.wait ? I("arrow-right") : ""}</button></li>`).join("")}</ul>
+      </section>`;
+    }
+
     function render(d) {
       D = d;
       const kept = firstRender ? null : keepForm();
@@ -532,24 +708,24 @@
       const nom = d.entreprise || d.metier || "votre entreprise";
       const updates = (d.updates || []).slice().sort((a, b) => b.at - a.at);
       const pinned = updates.find((u) => u.type === "action" && Date.now() - u.at < 21 * 86400000);
-      const maq = safeUrl(d.maquetteUrl), site = safeUrl(d.siteUrl);
+      const site = safeUrl(d.siteUrl);
       const espace = d.statut === "terminee";
       const R = 88, C = 2 * Math.PI * R;
-      const showValid = !!validationHTML(d);
+      if (!TABS.some((t) => t[0] === ui.tab)) ui.tab = "accueil";
+      const n = pendingCount(d);
+      if (ui.tab === "messages") { local.msgSeen = Date.now(); saveLocal(); }
 
-      $("#app").innerHTML = `
-        ${isDemo ? `<div class="demo">Aperçu de démonstration : voici à quoi ressemble la page pour un client.${espace ? "" : ` <a href="?demo=1&espace=1" style="text-decoration:underline">Voir l'espace client (site en ligne)</a>`}</div>` : ""}
-        ${heroHTML(d, espace)}
-        ${espace ? `
+      let content = "";
+      if (ui.tab === "accueil") {
+        content = espace ? `
           ${site ? `<a class="site-hero" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><small>Votre site est en ligne</small><b>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</b></div><span class="go">${I("arrow-right")}</span></a>` : ""}
-          ${avisHTML(d)}
-          <div class="grid">${aboHTML(d)}${facturesHTML(d)}</div>
-          ${ticketsHTML(d)}
-          <div style="height:16px"></div>
-          ${newsHTML(d, 4)}
-        ` : `
+          ${n ? `<button class="nudge" data-act="tab" data-tab="afaire"><span class="nic2">${I("star")}</span><span><b>Votre avis nous aide énormément</b><small>Laissez une note en 30 secondes</small></span>${I("arrow-right")}</button>` : ""}
+          <div class="grid">${aboHTML(d)}${quickHelpHTML(d)}</div>
+          ${newsHTML(d, 4)}`
+        : `
           ${pinned ? `<div class="alert"><span class="aic">${I("circle-alert")}</span><div><small>On a besoin de vous</small><b>${esc(pinned.titre)}</b>${pinned.texte ? `<p>${esc(pinned.texte)}</p>` : ""}</div></div>` : ""}
-          ${validationHTML(d)}
+          ${n ? `<button class="nudge" data-act="tab" data-tab="afaire"><span class="nic2">${I("list-checks")}</span><span><b>${n} chose${n > 1 ? "s" : ""} à faire de votre côté</b><small>${todoList(d).filter((x) => !x.done && !x.wait).map((x) => x.t).join(" · ")}</small></span>${I("arrow-right")}</button>` : ""}
+          ${livHTML(d)}
           <div class="grid">
             <section class="card prog-card">
               <div class="ring">
@@ -570,23 +746,39 @@
               }).join("")}</ol>
             </section>
           </div>
-          ${contenusHTML(d)}
-          ${(site || (maq && !showValid)) ? `<div class="links ${site && maq && !showValid ? "" : "single"}">
-            ${site ? `<a class="link-card lc-site" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><b>Voir votre site en ligne</b><small>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
-            ${maq && !showValid ? `<a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener"><span class="lic">${I("palette")}</span><div><b>Revoir la maquette</b><small>S'ouvre dans un nouvel onglet</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
-          </div>` : ""}
-          ${newsHTML(d, 6)}
-          ${(d.tickets || []).length ? `<div style="height:16px"></div>${ticketsHTML(d)}` : ""}
-        `}
-        ${contactHTML(d, nom)}`;
+          ${newsHTML(d, 4)}`;
+      } else if (ui.tab === "afaire") {
+        content = espace ? `${checklistHTML(d)}${avisHTML(d)}${ticketsHTML(d)}`
+          : `${checklistHTML(d)}${validationHTML(d)}${contenusHTML(d)}${(d.tickets || []).length ? ticketsHTML(d) : ""}`;
+      } else if (ui.tab === "messages") {
+        content = `${chatHTML(d)}${contactHTML(d, nom)}`;
+      } else if (ui.tab === "fichiers") {
+        content = `
+          ${site ? `<a class="site-hero" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><small>Votre site en ligne</small><b>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</b></div><span class="go">${I("arrow-right")}</span></a>` : ""}
+          ${maqHistoryHTML(d)}
+          <section class="card"><h2><span class="hic cyan">${I("inbox")}</span>Ce que vous nous avez envoyé</h2>
+            ${d.contenus || local.contenus ? doneHTML("Contenus bien reçus", `${d.contenus?.envois > 1 ? `${d.contenus.envois} envois · ` : ""}dernier envoi le ${day(d.contenus?.at || local.contenus)}`) : `<div class="empty">Rien pour l'instant.</div>`}
+            ${!espace ? `<button class="linkish" data-act="goto" data-to="contenus">${I("plus")} Envoyer des photos ou des infos</button>` : ""}
+          </section>`;
+      } else if (ui.tab === "factures") {
+        content = `<div class="grid">${aboHTML(d)}${facturesHTML(d)}</div>`;
+      }
+
+      $("#app").innerHTML = `
+        ${isDemo ? `<div class="demo">Aperçu de démonstration : voici à quoi ressemble la page pour un client. ${espace ? `<a href="?demo=1" style="text-decoration:underline">Voir pendant la création</a>` : `<a href="?demo=1&espace=1" style="text-decoration:underline">Voir l'espace client (site en ligne)</a>`}</div>` : ""}
+        ${heroHTML(d, espace)}
+        ${tabsHTML(d)}
+        <div class="pane" id="pane">${content}</div>`;
 
       document.title = `${espace ? "Mon espace" : "Suivi de votre site"} · ${nom} · LGMA`;
       if (kept) restoreForm(kept);
-      if (!espace && lastPct !== pct) {
-        const from = lastPct == null ? 0 : lastPct; lastPct = pct;
+      const ch = $("#chat"); if (ch) ch.scrollTop = ch.scrollHeight;
+      if (ui.tab === "accueil" && !espace && (lastPct !== pct || ui.animRing)) {
+        const from = ui.animRing ? 0 : lastPct == null ? 0 : lastPct; lastPct = pct; ui.animRing = false;
         requestAnimationFrame(() => setTimeout(() => {
           const bar = $("#ringBar"); if (!bar) return;
-          bar.style.strokeDashoffset = C * (1 - pct / 100);
+          if (from === 0) bar.style.strokeDashoffset = C;
+          requestAnimationFrame(() => { bar.style.strokeDashoffset = C * (1 - pct / 100); });
           const el = $("#pct"); const t0 = performance.now();
           (function tick(t) { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(from + (pct - from) * (1 - Math.pow(1 - p, 3))) + "%"; if (p < 1) requestAnimationFrame(tick); })(t0);
         }, firstRender ? 120 : 0));
@@ -598,6 +790,26 @@
       }
       firstRender = false;
     }
+    function quickHelpHTML(d) {
+      return `<section class="card">
+        <h2><span class="hic cyan">${I("message-circle")}</span>Besoin de quelque chose ?</h2>
+        <div class="qh">
+          <button data-act="goto" data-to="ticket">${I("wrench")}<span><b>Demander une modification</b><small>Horaires, promo, photo…</small></span></button>
+          <button data-act="tab" data-tab="messages">${I("message-circle")}<span><b>Nous écrire</b><small>On vous répond ici</small></span></button>
+          <button data-act="tab" data-tab="factures">${I("receipt")}<span><b>Mes factures</b><small>À télécharger en PDF</small></span></button>
+        </div>
+      </section>`;
+    }
+    function setTab(t, scrollTo) {
+      ui.tab = t;
+      try { history.replaceState(null, "", "#" + t); } catch {}
+      if (t === "accueil") ui.animRing = true;
+      rerender();
+      const top = $("#tabs");
+      if (scrollTo) setTimeout(() => document.getElementById(scrollTo)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      else if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: "start" });
+    }
+
     const rerender = () => D && render(D);
 
     // ---------- Actions ----------
@@ -608,7 +820,28 @@
     document.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const act = b.dataset.act;
-      if (act === "chat") return openChat();
+      if (act === "chat") return setTab("messages");
+      if (act === "tab") return setTab(b.dataset.tab);
+      if (act === "goto") {
+        const to = b.dataset.to;
+        if (to === "contenus") ui.contenusOpen = true;
+        return setTab("afaire", { contenus: "contenus", valid: "valid", avis: "avis", ticket: "tickets" }[to]);
+      }
+      if (act === "msend") {
+        const texte = val("mText");
+        if (!texte) return;
+        if ((local.msgs || []).filter((m) => Date.now() - m.at < 3600000).length >= 20) return fail("mErr", "Vous avez envoyé beaucoup de messages : on vous répond très vite !");
+        ui.busy = "msg"; rerender();
+        try {
+          await send("message", { texte });
+          const at = Date.now();
+          if (isDemo) { D.messages = [...(D.messages || []), { id: "x" + at, from: "client", texte, at }]; setTimeout(() => { D.messages = [...D.messages, { id: "y" + Date.now(), from: "lgma", texte: "Merci pour votre message, on regarde ça et on revient vers vous très vite 🙂", at: Date.now() }]; ui.tab === "messages" ? rerender() : rerender(); }, 2500); }
+          else { local.msgs = [...(local.msgs || []), { texte, at }].slice(-30); saveLocal(); }
+          ui.busy = ""; const el = $("#mText"); if (el) el.value = "";
+          rerender(); $("#mText") && ($("#mText").value = "");
+        } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("mErr", ERR); }
+        return;
+      }
       if (act === "allnews") { ui.allNews = true; return rerender(); }
       if (act === "allinv") { ui.allInv = true; return rerender(); }
       if (act === "vchoice") { ui.validChoice = b.dataset.v; rerender(); setTimeout(() => $("#vText")?.focus(), 50); return; }
@@ -625,8 +858,10 @@
         if (ui.validChoice === "modifs" && texte.length < 3) return fail("vErr", "Expliquez-nous en quelques mots ce qu'il faut changer.");
         ui.busy = "valid"; rerender();
         try {
-          await send("validation", { decision: ui.validChoice, texte });
-          local.validation = { decision: ui.validChoice, texte, at: Date.now() }; saveLocal();
+          const lv = latestMaq(D).last; const version = lv && lv.v ? lv.v : 0;
+          await send("validation", version ? { decision: ui.validChoice, texte, version } : { decision: ui.validChoice, texte });
+          local.validation = { decision: ui.validChoice, texte, at: Date.now(), version }; saveLocal();
+          if (isDemo && lv) { lv.retour = { decision: ui.validChoice, texte, at: Date.now() }; }
           if (ui.validChoice === "ok") confetti();
           ui.busy = ""; ui.reopenValid = false; ui.validChoice = ""; rerender();
         } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("vErr", ERR); }
@@ -674,6 +909,14 @@
         } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("tErr", ERR); }
       }
     });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target.id === "mText" && e.key === "Enter" && !e.shiftKey && innerWidth > 760) { e.preventDefault(); document.querySelector('[data-act="msend"]')?.click(); }
+    });
+    document.addEventListener("input", (e) => {
+      if (e.target.id === "mText") { e.target.style.height = "auto"; e.target.style.height = Math.min(160, e.target.scrollHeight) + "px"; }
+    });
+    addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== ui.tab && TABS.some((x) => x[0] === t)) { ui.tab = t; rerender(); } });
 
     // Sélection des images
     document.addEventListener("change", async (e) => {
@@ -758,7 +1001,16 @@
       const base = {
         prenom: "Sarah", entreprise: "Studio Léa", metier: "Salon de coiffure", icone: "scissors",
         debut: N - 10 * J, majLe: N - 3 * 3600e3, contact: { email: COMPANY.email || "lgmaservices76@gmail.com", site: COMPANY.site },
-        maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", validation: null, contenus: null, avisDonne: false, tickets: [], factures: [], espace: null,
+        maquetteUrl: "https://exemple.fr/maquette-v2", siteUrl: "", validation: null, contenus: null, avisDonne: false, tickets: [], factures: [], espace: null,
+        maquettes: [
+          { v: 2, url: "https://exemple.fr/maquette-v2", note: "Logo agrandi et couleurs plus chaudes", at: N - 5 * 3600e3, retour: null },
+          { v: 1, url: "https://exemple.fr/maquette-v1", note: "", at: N - 3 * J, retour: { decision: "modifs", texte: "J'aimerais le logo plus grand et des couleurs plus chaudes.", at: N - 2 * J } },
+        ],
+        livraison: new Date(N + 12 * J).toISOString().slice(0, 10),
+        formule: { lignes: [{ name: "Site internet professionnel", price: 50 }, { name: "Hébergement mensuel", price: 10 }, { name: "Nom de domaine personnalisé", price: 3 }, { name: "Prise de rendez-vous en ligne", price: 15 }], remise: 0, total: 78 },
+        messages: [
+          { id: "m1", from: "lgma", texte: "Bonjour Sarah ! La nouvelle version de la maquette est en ligne, avec le logo plus grand 🙂", at: N - 5 * 3600e3 },
+        ],
       };
       if (params.has("espace")) {
         const mois = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
