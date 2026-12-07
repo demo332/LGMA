@@ -30,6 +30,9 @@ let firstLoad = true;
 let knownIds = new Set();
 const TRASH_DAYS = 30;
 
+// iPhone / Android en mode appli (écran d'accueil) : marge pour l'heure et la batterie
+if (window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) document.documentElement.classList.add("is-app");
+
 /* ---------- Utilitaires ---------- */
 function toast(msg) {
   const t = $("#toast");
@@ -1437,6 +1440,7 @@ function mfaOn() { return !!(api && api.mfa && api.mfa.factors().length); }
 function updateSecurityBadge() {
   const on = mfaOn();
   $$(".js-sec").forEach((b) => { b.classList.toggle("on", on); b.title = on ? "Double authentification activée" : "Double authentification désactivée : clique pour l'activer"; });
+  const lbl = $("#secLabel"); if (lbl) lbl.textContent = on ? "A2F activée" : "Activer l'A2F";
   $("#secBanner").hidden = on || !api || api.demo || !api.mfa;
 }
 function loadQR() {
