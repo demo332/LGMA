@@ -72,9 +72,9 @@
               <div class="mh-btn">Prendre RDV</div>
             </div>
             <div class="mock-cards">
-              <div class="mc"><b>✂️</b><span>Coupe</span><em>25€</em></div>
-              <div class="mc"><b>🎨</b><span>Couleur</span><em>55€</em></div>
-              <div class="mc"><b>💆</b><span>Soin</span><em>20€</em></div>
+              <div class="mc"><b data-ico="scissors"></b><span>Coupe</span><em>25€</em></div>
+              <div class="mc"><b data-ico="palette"></b><span>Couleur</span><em>55€</em></div>
+              <div class="mc"><b data-ico="sparkles"></b><span>Soin</span><em>20€</em></div>
             </div>
             <div class="mock-cal">
               <span>Lun</span><span>Mar</span><span class="on">Mer</span><span>Jeu</span><span>Ven</span>
@@ -82,8 +82,8 @@
             </div>
           </div>
         </div>
-        <div class="float f1"><span class="fi">📅</span><div><b>Nouveau rendez-vous</b><small>Sarah · Mer. 10:30</small></div></div>
-        <div class="float f2"><span class="fi">🍔</span><div><b>Commande table 4</b><small>2 menus · 27,50€</small></div></div>
+        <div class="float f1"><span class="fi" data-ico="calendar-check"></span><div><b>Nouveau rendez-vous</b><small>Sarah · Mer. 10:30</small></div></div>
+        <div class="float f2"><span class="fi" data-ico="utensils-crossed"></span><div><b>Commande table 4</b><small>2 menus · 27,50€</small></div></div>
         <div class="float f3"><span class="qr"></span><div><b>Scanne & commande</b><small>QR code à table</small></div></div>
       </div>
     </section>
@@ -161,10 +161,10 @@
           <p>Un abonnement mensuel simple au lieu de payer des centaines d'euros d'un coup. Vous gardez votre trésorerie pour votre activité.</p>
           <div class="why-num"><span>50€</span><small>/mois pour démarrer</small></div>
         </div>
-        <div class="why-card reveal"><span class="wi">⚡</span><h4>Rapide</h4><p>Des sites légers qui s'affichent vite, même en 4G.</p></div>
-        <div class="why-card reveal"><span class="wi">📱</span><h4>Mobile d'abord</h4><p>La majorité de vos clients vous trouvent sur leur téléphone.</p></div>
-        <div class="why-card reveal"><span class="wi">🎨</span><h4>Unique</h4><p>Pas de template copié-collé : un design à votre image.</p></div>
-        <div class="why-card reveal"><span class="wi">🤝</span><h4>Humain</h4><p>Un interlocuteur direct, qui répond et qui connaît votre projet.</p></div>
+        <div class="why-card reveal"><span class="wi" data-ico="zap"></span><h4>Rapide</h4><p>Des sites légers qui s'affichent vite, même en 4G.</p></div>
+        <div class="why-card reveal"><span class="wi" data-ico="smartphone"></span><h4>Mobile d'abord</h4><p>La majorité de vos clients vous trouvent sur leur téléphone.</p></div>
+        <div class="why-card reveal"><span class="wi" data-ico="palette"></span><h4>Unique</h4><p>Pas de template copié-collé : un design à votre image.</p></div>
+        <div class="why-card reveal"><span class="wi" data-ico="handshake"></span><h4>Humain</h4><p>Un interlocuteur direct, qui répond et qui connaît votre projet.</p></div>
       </div>
     </section>
 
@@ -234,6 +234,12 @@
 
   <div class="toast" id="toast"></div>
 
+  <!-- BOUTON COMMANDER FIXE (mobile) -->
+  <div class="sticky-cta" id="stickyCta" aria-hidden="true">
+    <div class="sc-price"><small>Dès</small><b>50€</b><span>/mois</span></div>
+    <button class="btn btn-primary" data-order tabindex="-1">Commander mon site <span class="arrow">→</span></button>
+  </div>
+
   <!-- BOUTON SUPPORT (ouvre le chat Crisp) -->
   <button class="support-btn" id="supportBtn" aria-label="Ouvrir le chat support">
     <span class="sb-icon">
@@ -244,6 +250,7 @@
   </button>
 
   <script src="firebase-config.js"></script>
+  <script src="icons.js"></script>
   <script src="data.js"></script>
   <script src="script.js"></script>
 </body>
