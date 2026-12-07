@@ -109,7 +109,39 @@ async function firebaseApi() {
   return {
     demo: false,
     onUser: (cb) => auth.onAuthStateChanged(a, cb),
-    login: (email, pass) => auth.signInWithEmailAndPassword(a, email, pass),
+    // Connexion : renvoie { mfa: true, verify(code) } si un code est demandé
+    async login(email, pass) {
+      try { await auth.signInWithEmailAndPassword(a, email, pass); return { mfa: false }; }
+      catch (err) {
+        if (err.code !== "auth/multi-factor-auth-required") throw err;
+        const resolver = auth.getMultiFactorResolver(a, err);
+        const hint = resolver.hints.find((h) => h.factorId === auth.TotpMultiFactorGenerator.FACTOR_ID) || resolver.hints[0];
+        return { mfa: true, verify: (code) => resolver.resolveSignIn(auth.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code)) };
+      }
+    },
+    // Double authentification
+    mfa: {
+      factors: () => (a.currentUser ? auth.multiFactor(a.currentUser).enrolledFactors : []),
+      // Revalider le mot de passe (+ code si déjà activée) avant une action sensible
+      async reauth(pass, code) {
+        const u = a.currentUser;
+        try { await auth.reauthenticateWithCredential(u, auth.EmailAuthProvider.credential(u.email, pass)); }
+        catch (err) {
+          if (err.code !== "auth/multi-factor-auth-required") throw err;
+          if (!code) throw { code: "need-code" };
+          const resolver = auth.getMultiFactorResolver(a, err);
+          const hint = resolver.hints.find((h) => h.factorId === auth.TotpMultiFactorGenerator.FACTOR_ID) || resolver.hints[0];
+          await resolver.resolveSignIn(auth.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code));
+        }
+      },
+      async start() {
+        const session = await auth.multiFactor(a.currentUser).getSession();
+        const secret = await auth.TotpMultiFactorGenerator.generateSecret(session);
+        return { secret, key: secret.secretKey, url: secret.generateQrCodeUrl(a.currentUser.email, "LGMA Admin") };
+      },
+      finish: (secret, code) => auth.multiFactor(a.currentUser).enroll(auth.TotpMultiFactorGenerator.assertionForEnrollment(secret, code), "Téléphone"),
+      remove: (f) => auth.multiFactor(a.currentUser).unenroll(f),
+    },
     logout: () => { unsub?.(); return auth.signOut(a); },
     listen(onData, onError) {
       const q = fs.query(fs.collection(db, "commandes"), fs.orderBy("createdAt", "desc"));
@@ -173,6 +205,7 @@ function demoApi() {
     demo: true,
     onUser: (f) => f(null),
     login: async () => { throw { code: "demo" }; },
+    mfa: null,
     logout: async () => location.reload(),
     listen(onData) { cb = onData; emit(); },
     async update(id, data) { const o = list.find((x) => x.id === id); Object.assign(o, data); emit(); },
@@ -198,37 +231,68 @@ async function boot() {
 }
 
 function showLogin(err = "") {
+  showCodeStep(false);
   $("#appView").hidden = true;
   $("#loginView").hidden = false;
   $("#loginError").textContent = err;
 }
 
+const LOGIN_ERRORS = {
+  "auth/invalid-credential": "E-mail ou mot de passe incorrect.",
+  "auth/wrong-password": "Mot de passe incorrect.",
+  "auth/user-not-found": "Aucun compte avec cet e-mail.",
+  "auth/too-many-requests": "Trop d'essais. Réessaie dans quelques minutes.",
+  "auth/invalid-email": "E-mail invalide.",
+  "auth/network-request-failed": "Pas de connexion internet.",
+  "auth/unauthorized-domain": "Domaine non autorisé : ajoute ton site dans Firebase → Authentication → Paramètres → Domaines autorisés.",
+  "auth/invalid-verification-code": "Code incorrect. Vérifie l'appli et réessaie.",
+  "auth/totp-challenge-timeout": "Le délai est dépassé. Reconnecte-toi.",
+  "auth/requires-recent-login": "Par sécurité, reconnecte-toi puis recommence.",
+  "need-code": "Entre aussi le code de ton appli d'authentification.",
+};
+let pendingMfa = null;
+function showCodeStep(show) {
+  $("#loginForm").hidden = show;
+  $("#codeForm").hidden = !show;
+  $("#loginError").textContent = "";
+  $("#codeError").textContent = "";
+  if (show) setTimeout(() => $("#loginCode").focus(), 50);
+}
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("#loginBtn");
   btn.disabled = true; btn.textContent = "Connexion…";
   $("#loginError").textContent = "";
   try {
-    await api.login($("#loginEmail").value.trim(), $("#loginPass").value);
+    const r = await api.login($("#loginEmail").value.trim(), $("#loginPass").value);
+    if (r && r.mfa) { pendingMfa = r; showCodeStep(true); }
   } catch (err) {
-    const map = {
-      "auth/invalid-credential": "E-mail ou mot de passe incorrect.",
-      "auth/wrong-password": "Mot de passe incorrect.",
-      "auth/user-not-found": "Aucun compte avec cet e-mail.",
-      "auth/too-many-requests": "Trop d'essais. Réessaie dans quelques minutes.",
-      "auth/invalid-email": "E-mail invalide.",
-      "auth/network-request-failed": "Pas de connexion internet.",
-      "auth/unauthorized-domain": "Domaine non autorisé : ajoute ton site dans Firebase → Authentication → Paramètres → Domaines autorisés.",
-    };
-    $("#loginError").textContent = map[err.code] || "Connexion impossible.";
+    $("#loginError").textContent = LOGIN_ERRORS[err.code] || "Connexion impossible.";
   }
   btn.disabled = false; btn.textContent = "Se connecter";
 });
+$("#codeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const code = $("#loginCode").value.replace(/\D/g, "");
+  if (code.length !== 6) { $("#codeError").textContent = "Le code fait 6 chiffres."; return; }
+  const btn = $("#codeBtn");
+  btn.disabled = true; btn.textContent = "Vérification…";
+  try { await pendingMfa.verify(code); pendingMfa = null; $("#loginCode").value = ""; }
+  catch (err) { $("#codeError").textContent = LOGIN_ERRORS[err.code] || "Code refusé. Réessaie."; $("#loginCode").select(); if (err.code === "auth/totp-challenge-timeout") { showCodeStep(false); $("#loginError").textContent = LOGIN_ERRORS[err.code]; } }
+  btn.disabled = false; btn.textContent = "Vérifier";
+});
+$("#loginCode").addEventListener("input", (e) => {
+  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
+  if (e.target.value.length === 6) $("#codeForm").requestSubmit();
+});
+$("#codeBack").addEventListener("click", () => { pendingMfa = null; showCodeStep(false); });
 $("#demoBtn").addEventListener("click", () => { api = demoApi(); startApp({ email: "demo@lgma-services.com", uid: "demo" }); });
-$("#logoutBtn").addEventListener("click", () => api.logout());
+$$(".js-logout").forEach((b) => b.addEventListener("click", () => api.logout()));
 
 function startApp(user) {
+  showCodeStep(false);
   $("#loginView").hidden = true;
+  updateSecurityBadge();
   $("#appView").hidden = false;
   $("#demoBanner").hidden = !api.demo;
   $("#meMail").textContent = user.email || "";
@@ -1000,6 +1064,7 @@ function aboHTML(o) {
 function renderDrawer(force = false) {
   const panel = $("#drawerPanel");
   if (ui.openId === "__new") { if (force) renderNewForm(); return; }
+  if (ui.openId === "__sec") return;
   const o = orders.find((x) => x.id === ui.openId);
   if (!o) {
     if (ui.pendingId && ui.openId === ui.pendingId) { panel.innerHTML = `<div class="empty-state" style="margin-top:40vh">Création de la commande…</div>`; return; }
@@ -1187,7 +1252,7 @@ $("#drawerPanel").addEventListener("change", async (e) => {
 });
 
 $("#drawerPanel").addEventListener("click", async (e) => {
-  if (ui.openId === "__new") return;
+  if (ui.openId === "__new" || ui.openId === "__sec") return;
   const o = orders.find((x) => x.id === ui.openId);
   if (!o) return;
   const seg = e.target.closest("[data-seg]");
@@ -1351,6 +1416,125 @@ async function createManual(e) {
     btn.disabled = false; btn.innerHTML = `Créer la commande ${I("arrow-right")}`;
   }
 }
+
+/* =========================================================
+   SÉCURITÉ : double authentification (code par appli)
+   ========================================================= */
+const sec = { step: "home", secret: null, url: "", key: "", err: "" };
+function mfaOn() { return !!(api && api.mfa && api.mfa.factors().length); }
+function updateSecurityBadge() {
+  const on = mfaOn();
+  $$(".js-sec").forEach((b) => { b.classList.toggle("on", on); b.title = on ? "Double authentification activée" : "Double authentification désactivée : clique pour l'activer"; });
+  $("#secBanner").hidden = on || !api || api.demo || !api.mfa;
+}
+function loadQR() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; s.onload = () => res(window.qrcode); s.onerror = rej; document.head.appendChild(s); });
+}
+function openSecurity() {
+  ui.openId = "__sec"; ui.editing = null;
+  sec.step = "home"; sec.err = ""; sec.secret = null;
+  $("#drawer").classList.add("open");
+  $("#drawer").setAttribute("aria-hidden", "false");
+  document.body.classList.add("lock");
+  renderSecurity();
+}
+function renderSecurity() {
+  const on = mfaOn();
+  const f = on ? api.mfa.factors()[0] : null;
+  const head = `<div class="d-head"><div class="d-top">
+      <span class="cav sec-cav ${on ? "on" : ""}">${I(on ? "badge-check" : "lock")}</span>
+      <div class="d-title"><h2>Sécurité du compte</h2><p>Double authentification par code (Google Authenticator…)</p></div>
+      <div class="d-nav"><button class="icon-btn" data-close title="Fermer">${I("x")}</button></div>
+    </div></div>`;
+  let body = "";
+  if (!api || api.demo || !api.mfa) {
+    body = `<div class="box"><p class="muted">Disponible quand tu es connecté avec ton vrai compte admin (pas en mode démo).</p></div>`;
+  } else if (sec.step === "home") {
+    body = on ? `
+      <div class="box sec-ok"><h4>${I("badge-check")} Double authentification activée</h4>
+        <p>À chaque connexion, le panel te demande le code à 6 chiffres de ton appli. Même avec ton mot de passe, personne ne peut entrer sans ton téléphone.</p>
+        <p class="muted small" style="margin-top:8px">Appareil : <b>${esc(f.displayName || "Téléphone")}</b> · activée le ${fmtDay(new Date(f.enrollmentTime))}</p>
+      </div>
+      <div class="box"><h4>${I("circle-alert")} Désactiver</h4>
+        <p class="muted small">À faire seulement si tu changes de téléphone (tu la réactives ensuite avec le nouveau).</p>
+        <div class="sec-form">
+          <input class="inp" type="password" id="secPass" placeholder="Ton mot de passe" autocomplete="current-password" />
+          <input class="inp" id="secCode" inputmode="numeric" maxlength="6" placeholder="Code à 6 chiffres de l'appli" autocomplete="one-time-code" />
+          <button class="btn btn-danger btn-sm" data-sec="disable">Désactiver la double authentification</button>
+        </div>
+      </div>` : `
+      <div class="box sec-warn"><h4>${I("circle-alert")} Pas encore activée</h4>
+        <p>Aujourd'hui, ton mot de passe suffit pour entrer. Avec la double authentification, il faudra aussi un code à 6 chiffres généré par ton téléphone.</p>
+      </div>
+      <div class="box"><h4>${I("smartphone")} Avant de commencer</h4>
+        <ol class="sec-steps"><li>Installe <b>Google Authenticator</b> (gratuit) sur ton téléphone.</li><li>Entre ton mot de passe ci-dessous pour confirmer que c'est bien toi.</li></ol>
+        <div class="sec-form">
+          <input class="inp" type="password" id="secPass" placeholder="Ton mot de passe" autocomplete="current-password" />
+          <button class="btn btn-primary" data-sec="start">${I("lock")} Activer la double authentification</button>
+        </div>
+      </div>`;
+  } else if (sec.step === "scan") {
+    body = `
+      <div class="box"><h4>1 · Ajoute LGMA dans ton appli</h4>
+        <p class="muted small">Sur ordinateur : ouvre Google Authenticator → <b>+</b> → <b>Scanner un code QR</b>.</p>
+        <div class="qr-wrap" id="qrBox"><span class="muted small">Chargement du QR code…</span></div>
+        <a class="btn btn-ghost btn-block" href="${esc(sec.url)}">${I("smartphone")} Sur ce téléphone ? Ajouter directement dans l'appli</a>
+        <p class="muted small" style="margin-top:10px">Ou ajoute-le à la main avec cette clé :</p>
+        <div class="sec-key"><code>${esc(sec.key.replace(/(.{4})/g, "$1 ").trim())}</code><button class="icon-btn" data-sec="copykey" title="Copier">${I("clipboard")}</button></div>
+      </div>
+      <div class="box"><h4>2 · Entre le code affiché dans l'appli</h4>
+        <div class="sec-form">
+          <input class="inp code-inp" id="secCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
+          <button class="btn btn-primary" data-sec="finish">${I("check")} Valider et activer</button>
+          <button class="btn btn-ghost btn-sm" data-sec="cancel">Annuler</button>
+        </div>
+      </div>`;
+  } else if (sec.step === "done") {
+    body = `<div class="box sec-ok"><h4>${I("party-popper")} C'est activé !</h4>
+      <p>À ta prochaine connexion, le panel te demandera le code de ton appli.</p>
+      <p style="margin-top:10px"><b>Dernière étape :</b> mets à jour les règles Firestore avec le nouveau fichier <code>firestore.rules</code> que je t'ai envoyé, pour que la base refuse tout accès sans le code.</p>
+      <button class="btn btn-primary btn-block" data-close style="margin-top:14px">Terminer</button></div>`;
+  }
+  $("#drawerPanel").innerHTML = head + `<div class="d-body">${sec.err ? `<div class="sec-err">${esc(sec.err)}</div>` : ""}${body}
+    <div class="box"><h4>${I("circle-alert")} Téléphone perdu ?</h4><p class="muted small">Va dans la console Firebase → Authentication → Utilisateurs → ton compte → « Désactiver l'authentification multifacteur ». Tu pourras te reconnecter avec ton seul mot de passe, puis la réactiver.</p></div>
+  </div>`;
+  if (sec.step === "scan") loadQR().then((qr) => { const q = qr(0, "M"); q.addData(sec.url); q.make(); $("#qrBox").innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); }).catch(() => { $("#qrBox").innerHTML = `<span class="muted small">QR code indisponible : utilise la clé ci-dessous.</span>`; });
+}
+$$(".js-sec").forEach((b) => b.addEventListener("click", openSecurity));
+$("#secBanner").addEventListener("click", (e) => { if (e.target.closest("[data-open-sec]")) openSecurity(); });
+$("#drawerPanel").addEventListener("click", async (e) => {
+  if (ui.openId !== "__sec") return;
+  const b = e.target.closest("[data-sec]"); if (!b) return;
+  const act = b.dataset.sec;
+  const setBusy = (t) => { b.disabled = true; b.dataset.label = b.innerHTML; b.textContent = t; };
+  const fail = (err) => { sec.err = LOGIN_ERRORS[err.code] || (err.message ? "Erreur : " + err.message : "Une erreur est survenue."); renderSecurity(); };
+  sec.err = "";
+  try {
+    if (act === "start") {
+      const pass = $("#secPass").value; if (!pass) { sec.err = "Entre ton mot de passe."; return renderSecurity(); }
+      setBusy("Préparation…");
+      await api.mfa.reauth(pass);
+      const r = await api.mfa.start();
+      Object.assign(sec, r, { step: "scan" }); renderSecurity();
+    } else if (act === "finish") {
+      const code = $("#secCode").value.replace(/\D/g, "");
+      if (code.length !== 6) { sec.err = "Le code fait 6 chiffres."; return renderSecurity(); }
+      setBusy("Activation…");
+      await api.mfa.finish(sec.secret, code);
+      sec.step = "done"; sec.secret = null; updateSecurityBadge(); renderSecurity(); toast("Double authentification activée");
+    } else if (act === "cancel") { sec.step = "home"; sec.secret = null; renderSecurity(); }
+    else if (act === "copykey") { navigator.clipboard?.writeText(sec.key).then(() => toast("Clé copiée")); }
+    else if (act === "disable") {
+      const pass = $("#secPass").value, code = $("#secCode").value.replace(/\D/g, "");
+      if (!pass || code.length !== 6) { sec.err = "Entre ton mot de passe et le code à 6 chiffres."; return renderSecurity(); }
+      setBusy("Désactivation…");
+      await api.mfa.reauth(pass, code);
+      await api.mfa.remove(api.mfa.factors()[0]);
+      sec.step = "home"; updateSecurityBadge(); renderSecurity(); toast("Double authentification désactivée");
+    }
+  } catch (err) { console.error(err); fail(err); }
+});
 
 /* =========================================================
    EXPORT CSV (Excel)
