@@ -362,7 +362,7 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "clients", "stats", "trash"];
+const VIEWS = ["overview", "list", "kanban", "clients", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
@@ -370,9 +370,11 @@ const TITLES = {
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
   stats: ["Statistiques", "Comment tourne ton activité"],
   trash: ["Corbeille", `Les commandes supprimées sont effacées définitivement après ${TRASH_DAYS} jours`],
+  settings: ["Réglages", "Ton compte, la sécurité et l'appli"],
 };
 function setView(v) {
   ui.view = v;
+  document.body.dataset.view = v;
   $$("#sideNav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   VIEWS.forEach((k) => ($(`#view-${k}`).hidden = k !== v));
   $("#viewTitle").textContent = TITLES[v][0];
@@ -454,6 +456,7 @@ function renderAll() {
   if (ui.view === "clients") renderClients();
   if (ui.view === "stats") renderStats();
   if (ui.view === "trash") renderTrash();
+  if (ui.view === "settings") renderSettings();
   if (ui.openId) renderDrawer();
 }
 
@@ -761,6 +764,21 @@ function renderStats() {
   $("#statsOptions").innerHTML = hbars(Object.entries(opt).sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, v]) => [I("puzzle"), k, v.n, v.rev ? `${euro(v.rev)} €/mois rapportés` : ""]));
 }
 $("#statsPeriod").addEventListener("click", (e) => { const b = e.target.closest("[data-period]"); if (b) { ui.statsPeriod = b.dataset.period; renderAll(); } });
+
+/* =========================================================
+   RÉGLAGES (mobile)
+   ========================================================= */
+function renderSettings() {
+  $("#setName").textContent = $("#meName").textContent;
+  $("#setMail").textContent = $("#meMail").textContent;
+  $("#setAvatar").textContent = $("#meAvatar").textContent;
+  const on = mfaOn();
+  const row = $("#setSec");
+  row.classList.toggle("on", on);
+  $("#setSecState").textContent = !api || api.demo || !api.mfa ? "Indisponible en mode démo" : on ? "Activée : ton panel est protégé" : "Désactivée : touche pour l'activer";
+  $("#setTrashState").textContent = trash.length ? `${trash.length} commande${trash.length > 1 ? "s" : ""}` : "Vide";
+}
+$("#setExport").addEventListener("click", () => { const v = ui.view; ui.view = "list"; exportCSV(); ui.view = v; });
 
 /* =========================================================
    CORBEILLE
@@ -1441,6 +1459,8 @@ function updateSecurityBadge() {
   const on = mfaOn();
   $$(".js-sec").forEach((b) => { b.classList.toggle("on", on); b.title = on ? "Double authentification activée" : "Double authentification désactivée : clique pour l'activer"; });
   const lbl = $("#secLabel"); if (lbl) lbl.textContent = on ? "A2F activée" : "Activer l'A2F";
+  const bs = $("#badgeSettings"); if (bs) bs.textContent = !on && api && !api.demo && api.mfa ? "!" : "";
+  if (ui.view === "settings") renderSettings();
   $("#secBanner").hidden = on || !api || api.demo || !api.mfa;
 }
 function loadQR() {
