@@ -35,4 +35,4 @@ var EMAILJS_CONFIG = {
 var EMAILJS_READY = !!(EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId);
 
 // Lien vers ton panel admin (mis dans l'e-mail que tu reçois)
-var ADMIN_URL = "https://demo332.github.io/LGMA/admin.html";
+var ADMIN_URL = "https://lgma-services.com/admin.html";
