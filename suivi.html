@@ -146,8 +146,111 @@
     .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
     .demo { text-align: center; font-size: 13px; color: #fde68a; background: rgba(250,204,21,.08); border: 1px solid rgba(250,204,21,.25); padding: 9px; border-radius: 12px; margin-bottom: 18px; }
 
+
+    /* ---------- Cartes interactives (validation, contenus, avis, demandes) ---------- */
+    .act-card { margin-bottom: 16px; }
+    .act-card.hl { border-color: rgba(198,255,61,.45); background: radial-gradient(circle at 0% 0%, rgba(198,255,61,.12), transparent 55%), var(--panel); box-shadow: 0 20px 60px -30px rgba(198,255,61,.35); }
+    .act-card.pink { border-color: rgba(244,114,182,.45); background: radial-gradient(circle at 0% 0%, rgba(244,114,182,.14), transparent 55%), var(--panel); }
+    .lead, .act-card .lead { color: var(--muted); font-size: 15px; margin: -6px 0 16px; line-height: 1.55; }
+    .card h2 .hic.lime { background: rgba(198,255,61,.16); color: var(--lime); }
+    .card h2 .hic.pink { background: rgba(244,114,182,.16); color: #f9a8d4; }
+    .card h2 .hic.amber { background: rgba(251,191,36,.16); color: #fcd34d; }
+    .card h2 .hic.cyan { background: rgba(34,211,238,.16); color: #67e8f9; }
+    .card h2 .hic.green { background: rgba(52,211,153,.16); color: #6ee7b7; }
+    .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .choice button { display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px; border-radius: 18px; border: 1px solid var(--line2); background: rgba(255,255,255,.03); transition: .2s; }
+    .choice button:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.3); }
+    .choice button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+    .choice .cic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+    .choice .cic .ico { width: 22px; height: 22px; }
+    .choice b { display: block; font-size: 16px; } .choice small { color: var(--muted); font-size: 13px; }
+    .fld { display: grid; gap: 7px; margin-top: 14px; }
+    .fld > span { font-size: 13.5px; font-weight: 700; color: #dcdcea; } .fld > span em { font-style: normal; font-weight: 500; color: var(--muted); }
+    .in { width: 100%; font: inherit; font-size: 15px; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid var(--line2); border-radius: 14px; padding: 13px 15px; outline: none; transition: .2s; resize: vertical; }
+    .in:focus { border-color: rgba(198,255,61,.6); background: rgba(255,255,255,.06); box-shadow: 0 0 0 4px rgba(198,255,61,.08); }
+    .in::placeholder { color: #6f6f86; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    .form-foot .muted { font-size: 13px; color: var(--muted); }
+    .btn[disabled] { opacity: .55; pointer-events: none; }
+    .okbox { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.3); }
+    .okbox .dic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--green); color: #052e1c; flex: none; }
+    .okbox .dic .ico { width: 21px; height: 21px; }
+    .okbox b { display: block; font-size: 15.5px; } .okbox small { color: #a7f3d0; font-size: 13.5px; }
+    .okbox.wait { background: rgba(244,114,182,.08); border-color: rgba(244,114,182,.3); } .okbox.wait .dic { background: #f472b6; color: #3b0a24; } .okbox.wait small { color: #fbcfe8; }
+    .linkish { color: var(--lime); font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; }
+    .linkish .ico { width: 15px; height: 15px; }
+    .err-msg { color: #fca5a5; font-size: 13.5px; font-weight: 600; }
+
+    /* Dépôt de fichiers */
+    .drop { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-top: 14px; }
+    .dz { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 120px; padding: 16px; border-radius: 16px; border: 1.5px dashed var(--line2); background: rgba(255,255,255,.02); cursor: pointer; transition: .2s; }
+    .dz:hover, .dz.over { border-color: var(--lime); background: rgba(198,255,61,.05); }
+    .dz input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .dz .ico { width: 24px; height: 24px; color: var(--lime); }
+    .dz b { font-size: 14px; } .dz small { font-size: 12px; color: var(--muted); }
+    .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin-top: 12px; }
+    .th { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 1; background: rgba(255,255,255,.04); }
+    .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .th .rm { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; line-height: 1; display: grid; place-items: center; }
+    .th .tag { position: absolute; left: 4px; bottom: 4px; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: var(--lime); color: #111; }
+    .bar-up { height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 12px; }
+    .bar-up i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #a78bfa, #22d3ee, #c6ff3d); transition: width .3s; }
+
+    /* Avis */
+    .star-pick { display: flex; gap: 6px; margin: 4px 0 6px; }
+    .star-pick button { font-size: 40px; line-height: 1; color: rgba(255,255,255,.15); transition: transform .15s, color .15s; }
+    .star-pick button.on { color: #fbbf24; text-shadow: 0 0 18px rgba(251,191,36,.5); }
+    .star-pick button:hover { transform: scale(1.15); }
+    .star-lab { font-size: 14px; font-weight: 700; color: #fcd34d; min-height: 20px; }
+    .check-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; color: #cfcfe0; cursor: pointer; }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--lime); margin-top: 2px; flex: none; }
+
+    /* Espace client */
+    .site-hero { display: flex; align-items: center; gap: 18px; padding: 22px; border-radius: 24px; margin-bottom: 16px; border: 1px solid rgba(198,255,61,.4); background: linear-gradient(120deg, rgba(198,255,61,.14), rgba(34,211,238,.07)); transition: .25s; animation: up .7s both; }
+    .site-hero:hover { transform: translateY(-3px); }
+    .site-hero .lic { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 17px; background: var(--lime); color: #0a0a0f; flex: none; box-shadow: 0 14px 36px -10px rgba(198,255,61,.7); }
+    .site-hero .lic .ico { width: 28px; height: 28px; }
+    .site-hero small { color: #d9f99d; font-size: 13px; font-weight: 700; } .site-hero b { display: block; font-family: var(--font-d); font-size: 22px; letter-spacing: -.02em; word-break: break-all; }
+    .site-hero .go { margin-left: auto; } .site-hero .go .ico { width: 22px; height: 22px; }
+    .abo-total { display: flex; align-items: baseline; gap: 6px; margin-bottom: 14px; }
+    .abo-total b { font-family: var(--font-d); font-size: 44px; letter-spacing: -.04em; line-height: 1; } .abo-total span { color: var(--muted); font-weight: 700; }
+    .lines { list-style: none; display: grid; gap: 2px; margin-bottom: 14px; }
+    .lines li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+    .lines li span:last-child { color: var(--muted); white-space: nowrap; font-weight: 700; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .facts div { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+    .facts small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; } .facts b { font-size: 15.5px; }
+    .pay-warn { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.35); font-size: 14px; color: #fde68a; }
+    .pay-warn .ico { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+    .pay-ok { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 14px; font-weight: 700; color: #6ee7b7; } .pay-ok .ico { width: 17px; height: 17px; }
+    .inv { display: flex; align-items: center; gap: 12px; padding: 11px 4px; }
+    .inv + .inv { border-top: 1px solid var(--line); }
+    .inv .iic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(52,211,153,.12); color: #6ee7b7; flex: none; } .inv .iic .ico { width: 18px; height: 18px; }
+    .inv div { flex: 1; min-width: 0; } .inv b { display: block; font-size: 14.5px; } .inv small { color: var(--muted); font-size: 12.5px; }
+    .inv .amt { font-family: var(--font-d); font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .ibtn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line2); flex: none; transition: .2s; } .ibtn:hover { background: rgba(255,255,255,.08); } .ibtn .ico { width: 17px; height: 17px; }
+    .more { margin-top: 10px; font-size: 13.5px; font-weight: 700; color: var(--lime); }
+    .urg-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .urg-pick button { padding: 11px; border-radius: 12px; border: 1px solid var(--line2); font-weight: 700; font-size: 14px; color: var(--muted); display: inline-flex; gap: 7px; align-items: center; justify-content: center; transition: .15s; }
+    .urg-pick button .ico { width: 16px; height: 16px; }
+    .urg-pick button.on { color: #0a0a0f; background: var(--lime); border-color: var(--lime); }
+    .urg-pick button.on.u { background: #f87171; border-color: #f87171; }
+    .tks { list-style: none; display: grid; gap: 10px; margin-top: 18px; }
+    .tkc { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+    .tkc .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .tkc b { font-size: 15px; } .tkc p { font-size: 14px; color: #cfcfe0; margin-top: 4px; white-space: pre-wrap; } .tkc time { font-size: 12.5px; color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+    .pill .ico { width: 13px; height: 13px; }
+    .reply { display: flex; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(139,92,246,.1); border: 1px solid rgba(139,92,246,.25); font-size: 14px; }
+    .reply img { width: 26px; height: 26px; object-fit: contain; flex: none; } .reply b { font-size: 12px; color: #c4b5fd; display: block; }
+    .btn[disabled] .ico { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+    .sec-t { font-family: var(--font-d); font-size: 15px; color: var(--muted); margin: 22px 0 0; letter-spacing: -.01em; }
     @media (max-width: 860px) {
-      .grid, .links { grid-template-columns: 1fr; }
+      .grid, .links, .choice, .two, .drop, .facts { grid-template-columns: 1fr; }
+      .star-pick button { font-size: 36px; }
+      .site-hero { padding: 18px; } .site-hero b { font-size: 18px; }
+      .form-foot .btn { width: 100%; justify-content: center; }
       header { margin-bottom: 22px; } .brand img { height: 54px; }
       .live span { display: none; } .live { padding: 9px; }
       .ring { width: 170px; height: 170px; } .ring .val b { font-size: 44px; }
@@ -178,10 +281,13 @@
   <script src="icons.js"></script>
   <script>
   (function () {
-    const $ = (s) => document.querySelector(s);
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const I = (n) => (typeof ico === "function" ? ico(n) : "");
+    const I = (n, cls) => (typeof ico === "function" ? ico(n, cls) : "");
+    const euro = (n) => (Math.round((+n || 0) * 100) / 100).toLocaleString("fr-FR");
     const CRISP_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
+    const COMPANY = Object.assign({ nom: "LGMA", activite: "Création de sites internet", email: "", site: "", telephone: "", adresse: "", siret: "", mentionTVA: "" }, window.COMPANY_INFO || {});
     const STATUS = {
       nouvelle: { label: "Demande reçue", icon: "inbox", c: "#c6ff3d" },
       contacte: { label: "Projet lancé", icon: "phone", c: "#22d3ee" },
@@ -195,7 +301,11 @@
       info: { label: "Information", icon: "message-circle", c: "#22d3ee" }, action: { label: "Action requise", icon: "circle-alert", c: "#fbbf24" },
       launch: { label: "Mise en ligne", icon: "globe", c: "#34d399" },
     };
+    const TK = { recu: { label: "Reçue", icon: "inbox", c: "#c6ff3d" }, en_cours: { label: "En cours", icon: "hammer", c: "#a78bfa" }, fait: { label: "Faite", icon: "circle-check", c: "#34d399" } };
+    const STAR_LAB = ["", "Pas satisfait", "Peut mieux faire", "Correct", "Très bien", "Excellent !"];
     const day = (ms) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+    const fullDay = (ms) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    const monthLabel = (k) => { const [y, m] = String(k).split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); };
     function ago(ms) {
       const s = (Date.now() - ms) / 1000;
       if (s < 60) return "à l'instant"; if (s < 3600) return `il y a ${Math.floor(s / 60)} min`; if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
@@ -204,7 +314,216 @@
     }
     const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
 
-    function render(d, demo) {
+    // ---------- État ----------
+    const params = new URLSearchParams(location.search);
+    const token = (params.get("c") || "").replace(/[^A-Za-z0-9-]/g, "");
+    const isDemo = params.has("demo") || !window.FIREBASE_READY;
+    let D = null, fb = null, firstRender = true, lastPct = null;
+    const ui = { validChoice: "", contenusOpen: false, files: [], star: 0, urg: "normal", allNews: false, allInv: false, busy: "" };
+    const LS = "lgma_sv_local_" + (token || "demo");
+    let local = {}; try { local = JSON.parse(localStorage.getItem(LS) || "{}"); } catch {}
+    const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
+
+    // ---------- Envoi vers LGMA ----------
+    async function send(type, payload) {
+      if (isDemo) { await new Promise((r) => setTimeout(r, 700)); return; }
+      await fb.fs.addDoc(fb.fs.collection(fb.db, "retours"), { token, type, createdAt: fb.fs.serverTimestamp(), ...payload });
+    }
+    async function sendFile(f) {
+      if (isDemo) { await new Promise((r) => setTimeout(r, 400)); return; }
+      await fb.fs.addDoc(fb.fs.collection(fb.db, "fichiers"), { token, nom: f.nom.slice(0, 110), role: f.role, data: f.data, createdAt: fb.fs.serverTimestamp() });
+    }
+    // Compression des images dans le navigateur (aucun serveur nécessaire)
+    function loadImg(file) {
+      return new Promise((res, rej) => { const url = URL.createObjectURL(file); const im = new Image(); im.onload = () => { URL.revokeObjectURL(url); res(im); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("image")); }; im.src = url; });
+    }
+    async function compress(file, role) {
+      const im = await loadImg(file);
+      let max = role === "logo" ? 1000 : 1600, q = 0.85, out = "";
+      for (let i = 0; i < 8; i++) {
+        const r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.naturalWidth * r)); cv.height = Math.max(1, Math.round(im.naturalHeight * r));
+        const ctx = cv.getContext("2d");
+        if (role !== "logo") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); }
+        ctx.drawImage(im, 0, 0, cv.width, cv.height);
+        out = cv.toDataURL("image/webp", q);
+        if (!out.startsWith("data:image/webp")) out = role === "logo" ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", q);
+        if (out.length < 650000) return out;
+        q = Math.max(0.5, q - 0.1); max = Math.round(max * 0.8);
+      }
+      return out.length < 740000 ? out : null;
+    }
+
+    // ---------- Rendu ----------
+    function keepForm() {
+      const k = {}; $$("#app [data-keep]").forEach((el) => (k[el.id] = el.type === "checkbox" ? el.checked : el.value));
+      const f = document.activeElement && document.activeElement.id ? { id: document.activeElement.id, s: document.activeElement.selectionStart, e: document.activeElement.selectionEnd } : null;
+      return { k, f };
+    }
+    function restoreForm({ k, f }) {
+      Object.entries(k).forEach(([id, v]) => { const el = document.getElementById(id); if (el) { if (el.type === "checkbox") el.checked = v; else el.value = v; } });
+      if (f) { const el = document.getElementById(f.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(f.s, f.e); } catch {} } }
+    }
+
+    function heroHTML(d, espace) {
+      const nom = d.entreprise || d.metier || "votre entreprise";
+      return `<section class="hero">
+        <span class="kicker">${I(d.icone || "sparkles")} ${esc(d.metier || "Votre site")}</span>
+        <h1>Bonjour ${esc(d.prenom || "")} 👋<br/><span class="grad">${espace ? "Bienvenue dans votre espace." : "Votre site prend forme."}</span></h1>
+        <p>${espace ? `Votre site <b>${esc(nom)}</b> est en ligne. Retrouvez ici votre abonnement, vos factures et demandez une modification quand vous voulez.` : `Suivez ici, en direct, chaque étape de la création du site de <b>${esc(nom)}</b>.`}</p>
+      </section>`;
+    }
+    function newsHTML(d, max) {
+      const updates = (d.updates || []).slice().sort((a, b) => b.at - a.at);
+      const lastSeen = +localStorage.getItem("lgma_suivi_seen_" + token) || 0;
+      const shown = ui.allNews ? updates : updates.slice(0, max);
+      return `<section class="card">
+        <h2><span class="hic">${I("message-square-text")}</span>Les nouvelles de votre projet</h2>
+        ${updates.length ? `<ul class="feed">${shown.map((u) => { const t = TYPES[u.type] || TYPES.info; const fresh = u.at > lastSeen && lastSeen; return `<li class="news ${fresh ? "fresh" : ""}" style="--c:${t.c}"><span class="nic">${I(t.icon)}</span><div><div class="top"><b>${esc(u.titre)}${fresh ? `<span class="new-badge">Nouveau</span>` : ""}</b><time>${ago(u.at)}</time></div><span class="tag">${t.label}</span>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}</div></li>`; }).join("")}</ul>
+          ${updates.length > shown.length ? `<button class="more" data-act="allnews">Voir les ${updates.length - shown.length} nouvelles précédentes</button>` : ""}` : `<div class="empty">Les premières nouvelles arrivent bientôt ✨</div>`}
+      </section>`;
+    }
+    function contactHTML(d, nom) {
+      return `<section class="card contact">
+        <div><h3>Une question ?</h3><p>On vous répond rapidement, par e-mail ou directement dans le chat.</p></div>
+        <div class="btns">
+          <button class="btn btn-primary" data-act="chat">${I("message-circle")} Discuter avec nous</button>
+          ${d.contact?.email ? `<a class="btn btn-ghost" href="mailto:${esc(d.contact.email)}?subject=${encodeURIComponent("Mon site — " + nom)}">${I("mail")} Envoyer un e-mail</a>` : ""}
+        </div>
+      </section>`;
+    }
+    function doneHTML(title, sub, wait) { return `<div class="okbox ${wait ? "wait" : ""}"><span class="dic">${I(wait ? "clock" : "check")}</span><div><b>${title}</b><small>${sub}</small></div></div>`; }
+
+    // 13 — Validation de la maquette
+    function validationHTML(d) {
+      const maq = safeUrl(d.maquetteUrl);
+      const v = d.validation, lv = local.validation;
+      const steps = d.etapes || [];
+      const validee = (steps.find((s) => s.id === "validee") || {}).at;
+      if (!maq || validee || d.statut === "terminee") return "";
+      // Déjà répondu (et pas de nouvelle version depuis) ?
+      const answered = (v && (!lv || v.at >= lv.at)) ? v : lv;
+      if (answered && !ui.reopenValid) {
+        return `<section class="card act-card pink"><h2><span class="hic pink">${I("palette")}</span>Votre maquette</h2>
+          ${answered.decision === "ok" ? doneHTML("Merci, vous avez validé la maquette !", "On finalise votre site.") : doneHTML("Vos retours ont bien été envoyés", `Le ${day(answered.at)}. On applique vos modifications et on vous prévient ici.`, true)}
+          <a class="linkish" href="${esc(maq)}" target="_blank" rel="noopener">${I("eye")} Revoir la maquette</a>
+          ${answered.decision !== "ok" ? `<button class="linkish" style="margin-left:16px" data-act="reopen-valid">${I("refresh-cw")} Donner un nouvel avis</button>` : ""}
+        </section>`;
+      }
+      const c = ui.validChoice;
+      return `<section class="card act-card hl" id="valid">
+        <h2><span class="hic lime">${I("palette")}</span>Votre maquette est prête 🎨</h2>
+        <p class="lead">Découvrez-la, puis dites-nous si elle vous plaît. Vous pouvez demander autant de modifications que nécessaire avant la mise en ligne.</p>
+        <a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener" style="margin-bottom:14px"><span class="lic">${I("eye")}</span><div><b>Ouvrir la maquette</b><small>S'ouvre dans un nouvel onglet</small></div><span class="go">${I("arrow-right")}</span></a>
+        <div class="choice">
+          <button class="${c === "ok" ? "on" : ""}" style="--c:#34d399" data-act="vchoice" data-v="ok"><span class="cic">${I("thumbs-up")}</span><span><b>Je valide</b><small>Elle me plaît, on peut continuer</small></span></button>
+          <button class="${c === "modifs" ? "on" : ""}" style="--c:#f472b6" data-act="vchoice" data-v="modifs"><span class="cic">${I("pen-line")}</span><span><b>Je veux des modifications</b><small>Je vous explique quoi changer</small></span></button>
+        </div>
+        ${c ? `<label class="fld"><span>${c === "ok" ? "Un petit mot ? <em>(facultatif)</em>" : "Qu'aimeriez-vous changer ?"}</span><textarea class="in" id="vText" data-keep rows="${c === "ok" ? 2 : 5}" maxlength="3500" placeholder="${c === "ok" ? "Ex : Parfait, j'adore les couleurs !" : "Ex : Mettre le logo plus grand, changer la photo d'accueil, ajouter mes horaires du dimanche…"}"></textarea></label>
+          <div class="form-foot"><span class="err-msg" id="vErr"></span><button class="btn btn-primary" data-act="vsend" ${ui.busy === "valid" ? "disabled" : ""}>${I(ui.busy === "valid" ? "loader-circle" : "send")} ${c === "ok" ? "Valider la maquette" : "Envoyer mes demandes"}</button></div>` : ""}
+      </section>`;
+    }
+
+    // 14 — Envoi des contenus
+    function contenusHTML(d) {
+      const steps = d.etapes || [];
+      const recu = (steps.find((s) => s.id === "contenus") || {}).at || d.contenus || local.contenus;
+      if (d.statut === "terminee") return "";
+      if (recu && !ui.contenusOpen) {
+        return `<section class="card act-card"><h2><span class="hic cyan">${I("inbox")}</span>Vos contenus</h2>
+          ${doneHTML("Contenus bien reçus, merci !", d.contenus?.at || local.contenus ? `Envoyés le ${day(d.contenus?.at || local.contenus)}.` : "On a tout ce qu'il faut pour avancer.")}
+          <button class="linkish" data-act="contenus-open">${I("plus")} Envoyer d'autres éléments</button></section>`;
+      }
+      const files = ui.files;
+      return `<section class="card act-card ${recu ? "" : "hl"}" id="contenus">
+        <h2><span class="hic ${recu ? "cyan" : "lime"}">${I("inbox")}</span>${recu ? "Envoyer d'autres éléments" : "Envoyez-nous vos contenus 📸"}</h2>
+        <p class="lead">Logo, photos, horaires, tarifs… Remplissez ce que vous avez, pas besoin que ce soit parfait : on s'occupe de la mise en forme.</p>
+        <div class="drop">
+          <label class="dz" data-dz="logo">${I("image")}<b>Votre logo</b><small>PNG ou JPG</small><input type="file" accept="image/*" data-role="logo" /></label>
+          <label class="dz" data-dz="photo">${I("upload")}<b>Vos photos</b><small>Jusqu'à 10 photos · elles sont compressées automatiquement</small><input type="file" accept="image/*" multiple data-role="photo" /></label>
+        </div>
+        ${files.length ? `<div class="thumbs">${files.map((f, i) => `<div class="th"><img src="${f.data}" alt="" />${f.role === "logo" ? `<span class="tag">Logo</span>` : ""}<button class="rm" data-act="rmfile" data-i="${i}" title="Retirer">×</button></div>`).join("")}</div>` : ""}
+        <div class="two">
+          <label class="fld"><span>Horaires d'ouverture</span><textarea class="in" id="cHoraires" data-keep rows="3" maxlength="2900" placeholder="Ex : Mar–Sam 9h–19h, fermé dim. et lun."></textarea></label>
+          <label class="fld"><span>Prestations & tarifs</span><textarea class="in" id="cPrestations" data-keep rows="3" maxlength="2900" placeholder="Ex : Coupe femme 35 €, Brushing 25 €…"></textarea></label>
+        </div>
+        <label class="fld"><span>Présentez votre activité <em>(quelques lignes)</em></span><textarea class="in" id="cPresentation" data-keep rows="3" maxlength="2900" placeholder="Qui êtes-vous, ce qui vous rend unique, depuis quand…"></textarea></label>
+        <div class="two">
+          <label class="fld"><span>Couleurs ou style souhaités</span><input class="in" id="cCouleurs" data-keep maxlength="500" placeholder="Ex : noir et or, épuré, chaleureux…" /></label>
+          <label class="fld"><span>Vos réseaux sociaux</span><input class="in" id="cReseaux" data-keep maxlength="500" placeholder="Instagram, Facebook, TikTok…" /></label>
+        </div>
+        <label class="fld"><span>Un lien vers d'autres fichiers ? <em>(Google Drive, WeTransfer… facultatif)</em></span><input class="in" id="cLien" data-keep maxlength="500" placeholder="https://…" /></label>
+        <label class="fld"><span>Autre chose à nous dire ? <em>(facultatif)</em></span><textarea class="in" id="cAutre" data-keep rows="2" maxlength="2900" placeholder="Adresse à afficher, numéro de téléphone, sites qui vous plaisent…"></textarea></label>
+        ${ui.busy === "contenus" ? `<div class="bar-up"><i id="upBar"></i></div>` : ""}
+        <div class="form-foot"><span class="err-msg" id="cErr"></span>${recu ? `<button class="btn btn-ghost" data-act="contenus-close">Annuler</button>` : ""}<button class="btn btn-primary" data-act="csend" ${ui.busy === "contenus" ? "disabled" : ""}>${I(ui.busy === "contenus" ? "loader-circle" : "send")} ${ui.busy === "contenus" ? "Envoi en cours…" : "Envoyer mes contenus"}</button></div>
+      </section>`;
+    }
+
+    // 15 — Avis
+    function avisHTML(d) {
+      if (d.avisDonne || local.avis) return local.avisJustSent ? `<section class="card act-card">${doneHTML("Merci beaucoup pour votre avis 💚", "Il compte énormément pour notre petite entreprise.")}</section>` : "";
+      const n = ui.star;
+      return `<section class="card act-card hl" id="avis">
+        <h2><span class="hic amber">${I("star")}</span>Votre avis nous aide énormément</h2>
+        <p class="lead">Vous êtes satisfait de votre site ? En 30 secondes, laissez-nous une note et quelques mots.</p>
+        <div class="star-pick">${[1, 2, 3, 4, 5].map((i) => `<button class="${i <= n ? "on" : ""}" data-act="star" data-n="${i}" aria-label="${i} étoile${i > 1 ? "s" : ""}">★</button>`).join("")}</div>
+        <div class="star-lab">${STAR_LAB[n] || "Touchez une étoile"}</div>
+        ${n ? `<label class="fld"><span>Votre commentaire <em>(facultatif)</em></span><textarea class="in" id="aText" data-keep rows="3" maxlength="1200" placeholder="Ce que vous avez aimé : la réactivité, le design, le suivi…"></textarea></label>
+          <label class="fld"><span>Nom affiché</span><input class="in" id="aNom" data-keep maxlength="70" value="${esc((d.prenom || "") + (d.entreprise ? " · " + d.entreprise : ""))}" /></label>
+          <label class="check-row"><input type="checkbox" id="aPub" data-keep checked /> J'accepte que mon avis soit affiché sur le site de LGMA.</label>
+          <div class="form-foot"><span class="err-msg" id="aErr"></span><button class="btn btn-primary" data-act="asend" ${ui.busy === "avis" ? "disabled" : ""}>${I(ui.busy === "avis" ? "loader-circle" : "send")} Envoyer mon avis</button></div>` : ""}
+      </section>`;
+    }
+
+    // 16 — Abonnement & factures
+    function aboHTML(d) {
+      const e = d.espace; if (!e) return "";
+      return `<section class="card">
+        <h2><span class="hic green">${I("wallet")}</span>Mon abonnement</h2>
+        <div class="abo-total"><b>${euro(e.total)} €</b><span>/ mois</span></div>
+        <ul class="lines">${e.formule.map((l) => `<li><span>${esc(l.name)}</span><span>${euro(l.price)} €</span></li>`).join("")}${e.remise ? `<li><span>Remise</span><span>− ${euro(e.remise)} €</span></li>` : ""}</ul>
+        <div class="facts">
+          <div><small>Client depuis</small><b>${e.debut ? fullDay(new Date(e.debut).getTime()) : "—"}</b></div>
+          <div><small>${e.actif ? "Prochain paiement" : "Abonnement"}</small><b>${e.actif ? (e.prochain ? day(e.prochain) : "—") : "Arrêté"}</b></div>
+        </div>
+        ${e.actif ? (e.retard && e.retard.length ? `<div class="pay-warn">${I("circle-alert")}<span>Paiement en attente pour <b>${e.retard.map(esc).join(", ")}</b>. Si c'est déjà réglé, merci de ne pas tenir compte de ce message.</span></div>` : `<div class="pay-ok">${I("circle-check")} Vous êtes à jour de vos paiements</div>`) : ""}
+      </section>`;
+    }
+    function facturesHTML(d) {
+      const list = d.factures || [];
+      const shown = ui.allInv ? list : list.slice(0, 5);
+      return `<section class="card">
+        <h2><span class="hic green">${I("receipt")}</span>Mes factures</h2>
+        ${list.length ? shown.map((f) => `<div class="inv"><span class="iic">${I("receipt")}</span><div><b>${esc(monthLabel(f.mois).replace(/^./, (c) => c.toUpperCase()))}</b><small>N° ${esc(f.num)} · payée le ${new Date(f.payeeLe).toLocaleDateString("fr-FR")}</small></div><span class="amt">${euro(f.montant)} €</span><button class="ibtn" data-act="invoice" data-num="${esc(f.num)}" title="Télécharger la facture">${I("download")}</button></div>`).join("")
+          + (list.length > shown.length ? `<button class="more" data-act="allinv">Voir les ${list.length - shown.length} autres factures</button>` : "")
+          : `<div class="empty">Vos factures apparaîtront ici après chaque paiement.</div>`}
+      </section>`;
+    }
+
+    // 17 — Demandes de modification
+    function ticketsHTML(d) {
+      const remote = d.tickets || [];
+      const pending = (local.tickets || []).filter((t) => !remote.some((r) => r.titre === t.titre && Math.abs(r.at - t.at) < 600000));
+      const list = [...pending.map((t) => ({ ...t, statut: "envoi" })), ...remote];
+      return `<section class="card" id="tickets">
+        <h2><span class="hic">${I("wrench")}</span>Demander une modification</h2>
+        <p class="lead">Nouveaux horaires, une promo, une photo à changer… Dites-nous ce qu'il faut modifier, on s'en occupe et vous suivez l'avancement ici.</p>
+        <label class="fld"><span>Que faut-il modifier ?</span><input class="in" id="tTitre" data-keep maxlength="110" placeholder="Ex : Changer les horaires de Noël" /></label>
+        <label class="fld"><span>Détails <em>(facultatif)</em></span><textarea class="in" id="tTexte" data-keep rows="3" maxlength="3500" placeholder="Donnez-nous toutes les infos utiles : textes, dates, prix…"></textarea></label>
+        <div class="fld"><span>C'est urgent ?</span><div class="urg-pick"><button class="${ui.urg === "normal" ? "on" : ""}" data-act="urg" data-u="normal">${I("clock")} Pas urgent</button><button class="u ${ui.urg === "urgent" ? "on" : ""}" data-act="urg" data-u="urgent">${I("zap")} Urgent</button></div></div>
+        <div class="form-foot"><span class="err-msg" id="tErr"></span><button class="btn btn-primary" data-act="tsend" ${ui.busy === "ticket" ? "disabled" : ""}>${I(ui.busy === "ticket" ? "loader-circle" : "send")} Envoyer la demande</button></div>
+        ${list.length ? `<div class="sec-t">Mes demandes</div><ul class="tks">${list.map((t) => {
+          const st = t.statut === "envoi" ? { label: "Envoyée", icon: "send", c: "#22d3ee" } : TK[t.statut] || TK.recu;
+          return `<li class="tkc"><div class="top"><b>${t.urgence === "urgent" ? "⚡ " : ""}${esc(t.titre)}</b><span class="pill" style="--c:${st.c}">${I(st.icon)} ${st.label}</span></div>
+            ${t.texte ? `<p>${esc(t.texte)}</p>` : ""}<time>Demandée ${ago(t.at)}${t.majLe && t.majLe !== t.at && t.statut !== "envoi" ? ` · mise à jour ${ago(t.majLe)}` : ""}</time>
+            ${t.reponse ? `<div class="reply">${typeof LGMA_FAVICON !== "undefined" ? `<img src="${LGMA_FAVICON}" alt=""/>` : ""}<div><b>Réponse de LGMA</b>${esc(t.reponse)}</div></div>` : ""}</li>`;
+        }).join("")}</ul>` : ""}
+      </section>`;
+    }
+
+    function render(d) {
+      D = d;
+      const kept = firstRender ? null : keepForm();
       const steps = d.etapes || [];
       const doneN = steps.filter((s) => s.at).length;
       const pct = d.statut === "terminee" ? 100 : Math.round((doneN / (steps.length || 5)) * 100);
@@ -214,74 +533,201 @@
       const updates = (d.updates || []).slice().sort((a, b) => b.at - a.at);
       const pinned = updates.find((u) => u.type === "action" && Date.now() - u.at < 21 * 86400000);
       const maq = safeUrl(d.maquetteUrl), site = safeUrl(d.siteUrl);
+      const espace = d.statut === "terminee";
       const R = 88, C = 2 * Math.PI * R;
-      const lastSeen = +localStorage.getItem("lgma_suivi_seen_" + token) || 0;
+      const showValid = !!validationHTML(d);
 
       $("#app").innerHTML = `
-        ${demo ? `<div class="demo">Aperçu de démonstration : voici à quoi ressemble la page de suivi pour un client.</div>` : ""}
-        <section class="hero">
-          <span class="kicker">${I(d.icone || "sparkles")} ${esc(d.metier || "Votre site")}</span>
-          <h1>Bonjour ${esc(d.prenom || "")} 👋<br/><span class="grad">${d.statut === "terminee" ? "Votre site est en ligne !" : "Votre site prend forme."}</span></h1>
-          <p>Suivez ici, en direct, chaque étape de la création du site de <b>${esc(nom)}</b>.</p>
-        </section>
-
-        ${pinned ? `<div class="alert"><span class="aic">${I("circle-alert")}</span><div><small>On a besoin de vous</small><b>${esc(pinned.titre)}</b>${pinned.texte ? `<p>${esc(pinned.texte)}</p>` : ""}</div></div>` : ""}
-
-        <div class="grid">
-          <section class="card prog-card">
-            <div class="ring">
-              <svg viewBox="0 0 200 200"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#c6ff3d"/></linearGradient></defs>
-                <circle class="track" cx="100" cy="100" r="${R}" fill="none" stroke-width="14"/>
-                <circle class="bar" id="ringBar" cx="100" cy="100" r="${R}" fill="none" stroke-width="14" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
-              <div class="val"><b id="pct">0%</b><small>avancement</small></div>
-            </div>
-            <span class="status" style="--c:${st.c}">${I(st.icon)} ${st.label}</span>
-            <div class="now">${d.statut === "terminee" ? `Tout est terminé<b>Merci pour votre confiance 💚</b>` : curIdx >= 0 ? `Étape en cours<b>${esc(steps[curIdx].label)}</b>` : `Dernière ligne droite<b>Mise en ligne imminente</b>`}</div>
-            <div class="meta"><span>Démarré le <b>${day(d.debut)}</b></span><span>Mis à jour <b>${ago(d.majLe)}</b></span></div>
-          </section>
-
-          <section class="card">
-            <h2><span class="hic">${I("list")}</span>Les étapes de votre projet</h2>
-            <ol class="steps">${steps.map((s, i) => {
-              const cls = s.at ? "done" : i === curIdx && d.statut !== "terminee" ? "current" : "";
-              return `<li class="step ${cls}"><span class="sdot">${I(s.at ? "check" : STEP_ICONS[s.id] || "clock")}</span><div class="stxt"><b>${esc(s.label)}</b><small>${s.at ? "Terminé le " + day(s.at) : cls === "current" ? "En cours…" : "À venir"}</small></div></li>`;
-            }).join("")}</ol>
-          </section>
-        </div>
-
-        ${maq || site ? `<div class="links ${maq && site ? "" : "single"}">
-          ${site ? `<a class="link-card lc-site" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><b>Voir votre site en ligne</b><small>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
-          ${maq ? `<a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener"><span class="lic">${I("palette")}</span><div><b>Découvrir la maquette</b><small>Dites-nous ce que vous en pensez</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
-        </div>` : ""}
-
-        <section class="card">
-          <h2><span class="hic">${I("message-square-text")}</span>Les nouvelles de votre projet</h2>
-          ${updates.length ? `<ul class="feed">${updates.map((u) => { const t = TYPES[u.type] || TYPES.info; const fresh = u.at > lastSeen && lastSeen; return `<li class="news ${fresh ? "fresh" : ""}" style="--c:${t.c}"><span class="nic">${I(t.icon)}</span><div><div class="top"><b>${esc(u.titre)}${fresh ? `<span class="new-badge">Nouveau</span>` : ""}</b><time>${ago(u.at)}</time></div><span class="tag">${t.label}</span>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}</div></li>`; }).join("")}</ul>` : `<div class="empty">Les premières nouvelles arrivent bientôt ✨</div>`}
-        </section>
-
-        <section class="card contact">
-          <div><h3>Une question sur votre site ?</h3><p>On vous répond rapidement, par e-mail ou directement dans le chat.</p></div>
-          <div class="btns">
-            <button class="btn btn-primary" id="chatBtn">${I("message-circle")} Discuter avec nous</button>
-            ${d.contact?.email ? `<a class="btn btn-ghost" href="mailto:${esc(d.contact.email)}?subject=${encodeURIComponent("Mon site — " + nom)}">${I("mail")} Envoyer un e-mail</a>` : ""}
+        ${isDemo ? `<div class="demo">Aperçu de démonstration : voici à quoi ressemble la page pour un client.${espace ? "" : ` <a href="?demo=1&espace=1" style="text-decoration:underline">Voir l'espace client (site en ligne)</a>`}</div>` : ""}
+        ${heroHTML(d, espace)}
+        ${espace ? `
+          ${site ? `<a class="site-hero" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><small>Votre site est en ligne</small><b>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</b></div><span class="go">${I("arrow-right")}</span></a>` : ""}
+          ${avisHTML(d)}
+          <div class="grid">${aboHTML(d)}${facturesHTML(d)}</div>
+          ${ticketsHTML(d)}
+          <div style="height:16px"></div>
+          ${newsHTML(d, 4)}
+        ` : `
+          ${pinned ? `<div class="alert"><span class="aic">${I("circle-alert")}</span><div><small>On a besoin de vous</small><b>${esc(pinned.titre)}</b>${pinned.texte ? `<p>${esc(pinned.texte)}</p>` : ""}</div></div>` : ""}
+          ${validationHTML(d)}
+          <div class="grid">
+            <section class="card prog-card">
+              <div class="ring">
+                <svg viewBox="0 0 200 200"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#c6ff3d"/></linearGradient></defs>
+                  <circle class="track" cx="100" cy="100" r="${R}" fill="none" stroke-width="14"/>
+                  <circle class="bar" id="ringBar" cx="100" cy="100" r="${R}" fill="none" stroke-width="14" stroke-dasharray="${C}" stroke-dashoffset="${lastPct == null ? C : C * (1 - lastPct / 100)}"/></svg>
+                <div class="val"><b id="pct">${lastPct == null ? 0 : lastPct}%</b><small>avancement</small></div>
+              </div>
+              <span class="status" style="--c:${st.c}">${I(st.icon)} ${st.label}</span>
+              <div class="now">${curIdx >= 0 ? `Étape en cours<b>${esc(steps[curIdx].label)}</b>` : `Dernière ligne droite<b>Mise en ligne imminente</b>`}</div>
+              <div class="meta"><span>Démarré le <b>${day(d.debut)}</b></span><span>Mis à jour <b>${ago(d.majLe)}</b></span></div>
+            </section>
+            <section class="card">
+              <h2><span class="hic">${I("list")}</span>Les étapes de votre projet</h2>
+              <ol class="steps">${steps.map((s, i) => {
+                const cls = s.at ? "done" : i === curIdx ? "current" : "";
+                return `<li class="step ${cls}"><span class="sdot">${I(s.at ? "check" : STEP_ICONS[s.id] || "clock")}</span><div class="stxt"><b>${esc(s.label)}</b><small>${s.at ? "Terminé le " + day(s.at) : cls === "current" ? "En cours…" : "À venir"}</small></div></li>`;
+              }).join("")}</ol>
+            </section>
           </div>
-        </section>`;
+          ${contenusHTML(d)}
+          ${(site || (maq && !showValid)) ? `<div class="links ${site && maq && !showValid ? "" : "single"}">
+            ${site ? `<a class="link-card lc-site" href="${esc(site)}" target="_blank" rel="noopener"><span class="lic">${I("globe")}</span><div><b>Voir votre site en ligne</b><small>${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
+            ${maq && !showValid ? `<a class="link-card lc-maq" href="${esc(maq)}" target="_blank" rel="noopener"><span class="lic">${I("palette")}</span><div><b>Revoir la maquette</b><small>S'ouvre dans un nouvel onglet</small></div><span class="go">${I("arrow-right")}</span></a>` : ""}
+          </div>` : ""}
+          ${newsHTML(d, 6)}
+          ${(d.tickets || []).length ? `<div style="height:16px"></div>${ticketsHTML(d)}` : ""}
+        `}
+        ${contactHTML(d, nom)}`;
 
-      document.title = `Suivi de votre site · ${nom} · LGMA`;
-      requestAnimationFrame(() => setTimeout(() => {
-        $("#ringBar").style.strokeDashoffset = C * (1 - pct / 100);
-        const el = $("#pct"); const t0 = performance.now();
-        (function tick(t) { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(pct * (1 - Math.pow(1 - p, 3))) + "%"; if (p < 1) requestAnimationFrame(tick); })(t0);
-      }, 120));
-      $("#chatBtn").addEventListener("click", openChat);
-      setTimeout(() => localStorage.setItem("lgma_suivi_seen_" + token, String(Date.now())), 4000);
-      const celebrated = localStorage.getItem("lgma_suivi_party_" + token);
-      if ((d.statut === "terminee" || (steps.find((s) => s.id === "enligne") || {}).at) && !celebrated) { setTimeout(confetti, 900); localStorage.setItem("lgma_suivi_party_" + token, "1"); }
+      document.title = `${espace ? "Mon espace" : "Suivi de votre site"} · ${nom} · LGMA`;
+      if (kept) restoreForm(kept);
+      if (!espace && lastPct !== pct) {
+        const from = lastPct == null ? 0 : lastPct; lastPct = pct;
+        requestAnimationFrame(() => setTimeout(() => {
+          const bar = $("#ringBar"); if (!bar) return;
+          bar.style.strokeDashoffset = C * (1 - pct / 100);
+          const el = $("#pct"); const t0 = performance.now();
+          (function tick(t) { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(from + (pct - from) * (1 - Math.pow(1 - p, 3))) + "%"; if (p < 1) requestAnimationFrame(tick); })(t0);
+        }, firstRender ? 120 : 0));
+      }
+      if (firstRender) {
+        setTimeout(() => localStorage.setItem("lgma_suivi_seen_" + token, String(Date.now())), 4000);
+        const celebrated = localStorage.getItem("lgma_suivi_party_" + token);
+        if ((espace || (steps.find((s) => s.id === "enligne") || {}).at) && !celebrated) { setTimeout(confetti, 900); localStorage.setItem("lgma_suivi_party_" + token, "1"); }
+      }
+      firstRender = false;
+    }
+    const rerender = () => D && render(D);
+
+    // ---------- Actions ----------
+    const val = (id) => (document.getElementById(id)?.value || "").trim();
+    function fail(id, msg) { const el = document.getElementById(id); if (el) el.textContent = msg; }
+    const ERR = "Oups, l'envoi n'a pas marché. Vérifiez votre connexion et réessayez.";
+
+    document.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-act]"); if (!b) return;
+      const act = b.dataset.act;
+      if (act === "chat") return openChat();
+      if (act === "allnews") { ui.allNews = true; return rerender(); }
+      if (act === "allinv") { ui.allInv = true; return rerender(); }
+      if (act === "vchoice") { ui.validChoice = b.dataset.v; rerender(); setTimeout(() => $("#vText")?.focus(), 50); return; }
+      if (act === "reopen-valid") { ui.reopenValid = true; ui.validChoice = ""; return rerender(); }
+      if (act === "contenus-open") { ui.contenusOpen = true; rerender(); $("#contenus")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      if (act === "contenus-close") { ui.contenusOpen = false; ui.files = []; return rerender(); }
+      if (act === "rmfile") { ui.files.splice(+b.dataset.i, 1); return rerender(); }
+      if (act === "star") { ui.star = +b.dataset.n; return rerender(); }
+      if (act === "urg") { ui.urg = b.dataset.u; return rerender(); }
+      if (act === "invoice") { const f = (D.factures || []).find((x) => x.num === b.dataset.num); if (f) printInvoice(f); return; }
+
+      if (act === "vsend") {
+        const texte = val("vText");
+        if (ui.validChoice === "modifs" && texte.length < 3) return fail("vErr", "Expliquez-nous en quelques mots ce qu'il faut changer.");
+        ui.busy = "valid"; rerender();
+        try {
+          await send("validation", { decision: ui.validChoice, texte });
+          local.validation = { decision: ui.validChoice, texte, at: Date.now() }; saveLocal();
+          if (ui.validChoice === "ok") confetti();
+          ui.busy = ""; ui.reopenValid = false; ui.validChoice = ""; rerender();
+        } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("vErr", ERR); }
+        return;
+      }
+      if (act === "csend") {
+        const champs = { horaires: val("cHoraires"), prestations: val("cPrestations"), presentation: val("cPresentation"), couleurs: val("cCouleurs"), reseaux: val("cReseaux"), lien: val("cLien"), autre: val("cAutre") };
+        Object.keys(champs).forEach((k) => !champs[k] && delete champs[k]);
+        if (!Object.keys(champs).length && !ui.files.length) return fail("cErr", "Ajoutez au moins une photo ou une information.");
+        ui.busy = "contenus"; rerender();
+        try {
+          const total = ui.files.length; let n = 0;
+          for (const f of ui.files) { await sendFile(f); n++; const bar = $("#upBar"); if (bar) bar.style.width = Math.round((n / (total + 1)) * 100) + "%"; }
+          await send("contenus", { champs, nbFichiers: total });
+          const bar = $("#upBar"); if (bar) bar.style.width = "100%";
+          local.contenus = Date.now(); saveLocal();
+          ui.files = []; ui.contenusOpen = false; ui.busy = "";
+          $$("#contenus [data-keep]").forEach((el) => (el.value = ""));
+          rerender(); confetti();
+        } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("cErr", ERR); }
+        return;
+      }
+      if (act === "asend") {
+        const texte = val("aText"), nom = val("aNom") || D.prenom || "Client", publier = !!$("#aPub")?.checked;
+        ui.busy = "avis"; rerender();
+        try {
+          await send("avis", { note: ui.star, texte, nom, publier });
+          local.avis = Date.now(); local.avisJustSent = true; saveLocal();
+          ui.busy = ""; rerender(); if (ui.star >= 4) confetti();
+        } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("aErr", ERR); }
+        return;
+      }
+      if (act === "tsend") {
+        const titre = val("tTitre"), texte = val("tTexte");
+        if (titre.length < 3) { fail("tErr", "Dites-nous en quelques mots ce qu'il faut modifier."); $("#tTitre")?.focus(); return; }
+        if ((local.tickets || []).filter((t) => Date.now() - t.at < 3600000).length >= 6) return fail("tErr", "Vous avez déjà envoyé plusieurs demandes : on les traite, merci de patienter un peu.");
+        ui.busy = "ticket"; rerender();
+        try {
+          await send("ticket", { titre, texte, urgence: ui.urg });
+          local.tickets = [...(local.tickets || []), { titre, texte, urgence: ui.urg, at: Date.now() }].slice(-20); saveLocal();
+          if (isDemo) D.tickets = [{ id: "x" + Date.now(), titre, texte, urgence: ui.urg, statut: "recu", at: Date.now(), majLe: Date.now(), reponse: "" }, ...(D.tickets || [])];
+          ui.busy = ""; ui.urg = "normal";
+          $("#tTitre").value = ""; $("#tTexte").value = "";
+          rerender();
+        } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("tErr", ERR); }
+      }
+    });
+
+    // Sélection des images
+    document.addEventListener("change", async (e) => {
+      const inp = e.target.closest("input[type=file][data-role]"); if (!inp) return;
+      const role = inp.dataset.role;
+      const picked = [...inp.files].filter((f) => f.type.startsWith("image/"));
+      inp.value = "";
+      if (!picked.length) return;
+      if (role === "logo") ui.files = ui.files.filter((f) => f.role !== "logo");
+      const room = 11 - ui.files.length;
+      const list = role === "logo" ? picked.slice(0, 1) : picked.slice(0, Math.max(0, room));
+      if (picked.length > list.length) fail("cErr", "Maximum 10 photos par envoi : utilisez un lien Drive/WeTransfer pour le reste.");
+      for (const f of list) {
+        try { const data = await compress(f, role); if (data) ui.files.push({ role, nom: f.name || "image", data }); else fail("cErr", `« ${f.name} » est trop lourde, essayez une autre photo.`); }
+        catch { fail("cErr", `« ${f.name} » n'a pas pu être lue (format non pris en charge ?).`); }
+      }
+      rerender();
+    });
+    ["dragover", "dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => {
+      const dz = e.target.closest?.(".dz"); if (!dz) return;
+      dz.classList.toggle("over", ev === "dragover");
+    }));
+
+    // ---------- Facture (PDF via impression) ----------
+    function printInvoice(f) {
+      const c = f.client || {};
+      const lines = [{ name: "Site internet professionnel", price: f.base }, ...(f.options || [])];
+      const sub = lines.reduce((s, l) => s + (+l.price || 0), 0);
+      const logo = typeof LGMA_LOGO !== "undefined" ? `<img src="${LGMA_LOGO}" alt="LGMA" style="height:90px;margin:-14px 0 0 -10px">` : `<h2>LGMA</h2>`;
+      const w = window.open("", "_blank");
+      if (!w) { alert("Autorisez les fenêtres pop-up pour télécharger la facture."); return; }
+      w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Facture ${esc(f.num)}</title><style>
+        @page{size:A4;margin:16mm 15mm}*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,Arial,sans-serif;color:#1c1830;background:#f1f0f7;font-size:13px}
+        .bar{position:sticky;top:0;background:#1d1b2e;color:#fff;padding:12px;text-align:center}.bar button{font:inherit;font-weight:700;padding:10px 18px;border-radius:10px;border:0;background:#c6ff3d;cursor:pointer;margin:0 4px}.bar .sec{background:#fff}
+        .page{max-width:800px;margin:20px auto;background:#fff;padding:44px;border-radius:14px}.top{display:flex;justify-content:space-between;gap:20px}.me{font-size:12px;color:#5a5670;line-height:1.6}
+        h1{font-size:30px;color:#4c1d95;text-align:right}.r{text-align:right;font-size:12.5px;color:#5a5670;line-height:1.7}.stamp{display:inline-block;margin-top:8px;padding:5px 12px;border:2px solid #15803d;color:#15803d;border-radius:8px;font-weight:800;transform:rotate(-3deg)}
+        .boxes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:26px 0}.box{border:1px solid #e4e2ef;border-radius:12px;padding:14px;line-height:1.55}.box h3{font-size:10.5px;letter-spacing:1px;color:#7a7696;margin-bottom:6px}
+        table{width:100%;border-collapse:collapse}th{background:#f5f4fb;text-align:left;font-size:10.5px;letter-spacing:1px;color:#7a7696;padding:10px 12px}td{padding:11px 12px;border-bottom:1px solid #eceaf4}td:last-child,th:last-child{text-align:right}
+        .tot{margin:16px 0 0 auto;width:300px}.tot div{display:flex;justify-content:space-between;padding:6px 12px}.grand{background:#4c1d95;color:#fff;border-radius:10px;font-weight:800;font-size:16px;padding:12px!important}
+        .foot{margin-top:34px;padding-top:14px;border-top:1px solid #e4e2ef;text-align:center;font-size:11px;color:#7a7696}@media print{.bar{display:none}body{background:#fff}.page{margin:0;padding:0;border-radius:0}}
+      </style></head><body><div class="bar"><button onclick="print()">Enregistrer en PDF / Imprimer</button><button class="sec" onclick="close()">Fermer</button></div>
+      <div class="page"><div class="top"><div>${logo}<div class="me"><b>${esc(COMPANY.nom)}</b> — ${esc(COMPANY.activite)}<br>${[COMPANY.adresse, COMPANY.telephone, COMPANY.email, COMPANY.site].filter(Boolean).map(esc).join("<br>")}${COMPANY.siret ? `<br>SIRET : ${esc(COMPANY.siret)}` : ""}</div></div>
+      <div><h1>FACTURE</h1><div class="r">N° <b>${esc(f.num)}</b><br>Émise le <b>${fullDay(f.emiseLe)}</b><br>Période : <b>${esc(monthLabel(f.mois))}</b><br><span class="stamp">PAYÉE LE ${fullDay(f.payeeLe).toUpperCase()}</span></div></div></div>
+      <div class="boxes"><div class="box"><h3>FACTURÉ À</h3><b>${esc(c.nom)}</b>${c.entreprise ? `<br>${esc(c.entreprise)}` : ""}${c.adresse ? `<br>${esc(c.adresse)}` : ""}${c.ville ? `<br>${esc(c.ville)}` : ""}</div>
+      <div class="box"><h3>OBJET</h3><b>Abonnement site internet${f.activite ? ` — ${esc(f.activite)}` : ""}</b><br>Création, hébergement et suivi du site · ${esc(monthLabel(f.mois))}</div></div>
+      <table><thead><tr><th>DÉSIGNATION</th><th>QUANTITÉ</th><th>MONTANT</th></tr></thead><tbody>${lines.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>1 mois</td><td>${euro(l.price)} €</td></tr>`).join("")}</tbody></table>
+      <div class="tot"><div><span>Sous-total</span><span>${euro(sub)} €</span></div>${f.remise ? `<div><span>Remise</span><span>− ${euro(f.remise)} €</span></div>` : ""}<div class="grand"><span>Total payé</span><span>${euro(f.montant)} €</span></div>${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}</div>
+      <div class="foot">${esc(COMPANY.nom)} · ${esc(COMPANY.activite)}${COMPANY.siret ? ` · SIRET ${esc(COMPANY.siret)}` : ""}${COMPANY.mentionTVA ? ` · ${esc(COMPANY.mentionTVA)}` : ""}</div></div></body></html>`);
+      w.document.close();
     }
 
     function showError() {
       $("#live").hidden = true;
-      $("#app").innerHTML = `<div class="err"><div class="eic">${I("lock")}</div><h1>Lien introuvable</h1><p>Ce lien de suivi n'existe pas ou n'est plus actif. Vérifiez le lien reçu ou contactez-nous.</p><a class="btn btn-primary" href="index.html">${I("globe")} Aller sur le site LGMA</a></div>`;
+      $("#app").innerHTML = `<div class="err"><div class="eic">${I("lock")}</div><h1>Lien introuvable</h1><p>Ce lien n'existe pas ou n'est plus actif. Vérifiez le lien reçu ou contactez-nous.</p><a class="btn btn-primary" href="index.html">${I("globe")} Aller sur le site LGMA</a></div>`;
     }
 
     // Chat Crisp (même support que sur le site)
@@ -306,33 +752,46 @@
         if (ps[0].l < 180) requestAnimationFrame(f); else cv.remove(); })(t0);
     }
 
-    // Démarrage
-    const params = new URLSearchParams(location.search);
-    const token = (params.get("c") || "").replace(/[^A-Za-z0-9-]/g, "");
-    const DEMO = {
-      prenom: "Sarah", entreprise: "Studio Léa", metier: "Salon de coiffure", icone: "scissors", statut: "en_cours",
-      etapes: [
-        { id: "appel", label: "Premier échange", at: Date.now() - 9 * 864e5 }, { id: "contenus", label: "Réception de vos contenus", at: Date.now() - 6 * 864e5 },
-        { id: "maquette", label: "Création de la maquette", at: null }, { id: "validee", label: "Validation de la maquette", at: null }, { id: "enligne", label: "Mise en ligne de votre site", at: null },
-      ],
-      updates: [
-        { id: "1", type: "action", titre: "On a besoin de vos horaires", texte: "Pouvez-vous nous envoyer vos horaires d'ouverture et les tarifs de vos prestations ?", at: Date.now() - 3 * 3600e3 },
-        { id: "2", type: "design", titre: "Page d'accueil terminée ✅", texte: "La page d'accueil est prête avec vos couleurs noir et or. On attaque la page des prestations.", at: Date.now() - 864e5 },
-        { id: "3", type: "progress", titre: "Frontend en cours", texte: "Les premières pages prennent forme, la version mobile aussi.", at: Date.now() - 3 * 864e5 },
-        { id: "4", type: "info", titre: "Votre projet démarre !", texte: "Bienvenue sur votre page de suivi. Vous verrez ici chaque étape de la création de votre site.", at: Date.now() - 9 * 864e5 },
-      ],
-      maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", debut: Date.now() - 10 * 864e5, majLe: Date.now() - 3 * 3600e3, contact: { email: "lgmaservices76@gmail.com", site: "lgma-services.com" },
-    };
+    // ---------- Démonstration ----------
+    function demoData() {
+      const N = Date.now(), J = 864e5;
+      const base = {
+        prenom: "Sarah", entreprise: "Studio Léa", metier: "Salon de coiffure", icone: "scissors",
+        debut: N - 10 * J, majLe: N - 3 * 3600e3, contact: { email: COMPANY.email || "lgmaservices76@gmail.com", site: COMPANY.site },
+        maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", validation: null, contenus: null, avisDonne: false, tickets: [], factures: [], espace: null,
+      };
+      if (params.has("espace")) {
+        const mois = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+        const opts = [{ name: "Hébergement mensuel", price: 10 }, { name: "Nom de domaine personnalisé", price: 3 }, { name: "Prise de rendez-vous en ligne", price: 15 }];
+        return { ...base, statut: "terminee", siteUrl: "https://studio-lea.fr",
+          etapes: ["appel", "contenus", "maquette", "validee", "enligne"].map((id, i) => ({ id, label: id, at: N - (40 - i * 5) * J })),
+          updates: [{ id: "1", type: "launch", titre: "Votre site est en ligne 🎉", texte: "Merci pour votre confiance ! N'hésitez pas à le partager.", at: N - 20 * J }, { id: "2", type: "launch", titre: "Votre modification est faite ✅", texte: "Ajouter la photo de l'équipe", at: N - 5 * J }],
+          tickets: [{ id: "t1", titre: "Horaires des fêtes", texte: "Fermé le 25 décembre et le 1er janvier.", urgence: "normal", statut: "en_cours", at: N - 1 * J, majLe: N - 3 * 3600e3, reponse: "C'est noté Sarah, ce sera en ligne ce soir 👍" }, { id: "t2", titre: "Ajouter la photo de l'équipe", texte: "", urgence: "normal", statut: "fait", at: N - 7 * J, majLe: N - 5 * J, reponse: "" }],
+          espace: { formule: [{ name: "Site internet professionnel", price: 50 }, ...opts], remise: 0, total: 78, debut: new Date(N - 20 * J).toISOString().slice(0, 10), actif: true, prochain: N + 10 * J, retard: [] },
+          factures: [1, 0].map((n, i) => ({ num: `FAC-2026-00${i + 1}`, mois: mois(n), montant: 78, base: 50, options: opts, remise: 0, emiseLe: N - n * 30 * J, payeeLe: N - n * 30 * J, client: { nom: "Sarah Benali", entreprise: "Studio Léa", ville: "Lyon" }, activite: "Salon de coiffure" })).reverse(),
+        };
+      }
+      return { ...base, statut: "en_cours",
+        etapes: [{ id: "appel", label: "Premier échange", at: N - 9 * J }, { id: "contenus", label: "Réception de vos contenus", at: null }, { id: "maquette", label: "Création de la maquette", at: N - 1 * J }, { id: "validee", label: "Validation de la maquette", at: null }, { id: "enligne", label: "Mise en ligne de votre site", at: null }],
+        updates: [
+          { id: "1", type: "action", titre: "On a besoin de vos photos", texte: "Envoyez-nous quelques photos de votre salon directement depuis cette page 👇", at: N - 3 * 3600e3 },
+          { id: "2", type: "design", titre: "Votre maquette est prête 🎨", texte: "Découvrez-la et dites-nous ce que vous en pensez.", at: N - J },
+          { id: "3", type: "progress", titre: "Frontend en cours", texte: "Les premières pages prennent forme, la version mobile aussi.", at: N - 3 * J },
+          { id: "4", type: "info", titre: "Votre projet démarre !", texte: "Bienvenue sur votre page de suivi. Vous verrez ici chaque étape de la création de votre site.", at: N - 9 * J },
+        ] };
+    }
 
-    if (params.has("demo") || !window.FIREBASE_READY) { render(DEMO, true); return; }
+    // ---------- Démarrage ----------
+    if (isDemo) { try { localStorage.removeItem(LS); } catch {} local = {}; render(demoData()); return; }
     if (!token) { showError(); return; }
     Promise.all([import(FIREBASE_SDK + "firebase-app.js"), import(FIREBASE_SDK + "firebase-firestore.js")]).then(([appMod, fs]) => {
       const app = appMod.initializeApp(FIREBASE_CONFIG);
       const db = fs.getFirestore(app);
+      fb = { fs, db };
       fs.onSnapshot(fs.doc(db, "suivi", token), (snap) => {
         if (!snap.exists()) return showError();
         $("#live").hidden = false;
-        render(snap.data(), false);
+        render(snap.data());
       }, showError);
     }).catch(showError);
   })();
