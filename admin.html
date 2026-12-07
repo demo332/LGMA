@@ -62,10 +62,11 @@
       <nav class="side-nav" id="sideNav">
         <button data-m="Accueil" data-view="overview" class="on"><span class="ni" data-ico="layout-dashboard"></span><span>Vue d'ensemble</span><em class="nav-badge red" id="badgeTodo" title="Relances en retard ou du jour"></em></button>
         <button data-m="Commandes" data-view="list"><span class="ni" data-ico="list"></span><span>Commandes</span><em class="nav-badge" id="badgeNew" title="Non lues"></em></button>
-        <button data-m="Suivi" data-view="kanban"><span class="ni" data-ico="square-kanban"></span><span>Suivi</span></button>
+        <button data-m="Suivi" data-view="kanban" class="nav-desktop-only"><span class="ni" data-ico="square-kanban"></span><span>Suivi</span></button>
         <button data-m="Clients" data-view="clients"><span class="ni" data-ico="users"></span><span>Clients actifs</span><em class="nav-badge red" id="badgeClients" title="Paiements en retard"></em></button>
         <button data-m="Agenda" data-view="agenda" class="nav-desktop-only"><span class="ni" data-ico="calendar-days"></span><span>Agenda</span></button>
         <button data-m="Demandes" data-view="requests"><span class="ni" data-ico="messages-square"></span><span>Demandes</span><em class="nav-badge" id="badgeReq" title="Retours clients non lus"></em></button>
+        <button data-m="Chat" data-view="chat"><span class="ni" data-ico="message-circle"></span><span>Chat site</span><em class="nav-badge" id="badgeChat" title="Conversations non lues"></em></button>
         <button data-m="Stats" data-view="stats" class="nav-desktop-only"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
         <button data-m="Corbeille" data-view="trash" class="nav-desktop-only"><span class="ni" data-ico="trash-2"></span><span>Corbeille</span><em class="nav-badge grey" id="badgeTrash"></em></button>
         <button data-m="Réglages" data-view="settings" class="nav-mobile-only"><span class="ni" data-ico="settings"></span><span>Réglages</span><em class="nav-badge red" id="badgeSettings"></em></button>
@@ -127,6 +128,14 @@
         <div class="panel">
           <div class="panel-head"><h3><span data-ico="calendar-range"></span> Les 7 prochains jours</h3><button class="link" data-goto="agenda">Agenda →</button></div>
           <div class="week-strip" id="weekStrip"></div>
+        </div>
+      </section>
+
+      <!-- CHAT DU SITE -->
+      <section class="view" id="view-chat" hidden>
+        <div class="chat-wrap" id="chatWrap">
+          <aside class="panel cv-list"><div class="tabs mini" id="cvTabs"></div><div id="cvList"></div></aside>
+          <div class="panel cv-thread" id="cvThread"></div>
         </div>
       </section>
 
@@ -245,6 +254,7 @@
         <p class="set-title">Appli & données</p>
         <div class="set-group">
           <button class="set-row install-trigger" hidden><span class="set-ic" data-ico="smartphone"></span><span class="set-main"><b>Installer l'appli</b><small>Ajouter « LGMA Admin » à l'écran d'accueil</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="kanban"><span class="set-ic" data-ico="square-kanban"></span><span class="set-main"><b>Suivi des projets</b><small>Tableau des commandes par étape</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="agenda"><span class="set-ic" data-ico="calendar-days"></span><span class="set-main"><b>Agenda</b><small>Actions, mises en ligne et paiements</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="stats"><span class="set-ic" data-ico="chart-column"></span><span class="set-main"><b>Statistiques</b><small>Comment tourne ton activité</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="trash"><span class="set-ic" data-ico="trash-2"></span><span class="set-main"><b>Corbeille</b><small id="setTrashState">Vide</small></span><span class="set-go" data-ico="chevron-right"></span></button>
