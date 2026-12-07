@@ -103,6 +103,9 @@ function normalize(id, d) {
     avis: d.avis && typeof d.avis === "object" ? d.avis : null,
     validation: d.validation && typeof d.validation === "object" ? d.validation : null,
     relances: Array.isArray(d.relances) ? d.relances : [],
+    livraison: typeof d.livraison === "string" ? d.livraison : "",
+    livraisonVisible: d.livraisonVisible !== false,
+    messages: Array.isArray(d.messages) ? d.messages : [],
   };
 }
 
@@ -231,7 +234,12 @@ function demoApi() {
       supprime: i === 16, supprimeLe: i === 16 ? Date.now() - 3 * D : 0,
       tags: [["VIP"], [], ["Urgent"], ["À relancer"], ["Recommandé"], ["VIP", "Partenaire"], [], ["Prospect chaud"]][i % 8],
       factures: abo ? Object.keys(abo.paiements).sort().map((k, j) => ({ num: `FAC-${k.slice(0, 4)}-${String(i * 10 + j + 1).padStart(3, "0")}`, mois: k, montant: total, base: 50, options: opts.map((o) => ({ name: o.name, price: o.price })), remise: 0, emiseLe: abo.paiements[k], payeeLe: abo.paiements[k], client: { nom, entreprise: "", adresse: "", ville: "Lyon", email: "" } })) : [],
-      suivi: i === 13 ? { token: "demo-suivi-rayan", maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", updates: [
+      livraison: ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] !== undefined ? toDateInput(new Date(Date.now() + ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] * D)) : "",
+      messages: i === 13 ? [
+        { id: "m1", from: "lgma", texte: "Bonjour Rayan ! La première version de la maquette est en ligne, dites-moi ce que vous en pensez 🙂", at: Date.now() - 2 * D, lu: true },
+        { id: "m2", from: "client", texte: "Super, j'adore le style ! Par contre est-ce qu'on peut mettre le logo un peu plus grand ?", at: Date.now() - 40 * 60000, lu: false },
+      ] : [],
+      suivi: i === 13 ? { token: "demo-suivi-rayan", maquetteUrl: "https://exemple.fr/maquette-v2", maquettes: [{ v: 1, url: "https://exemple.fr/maquette-v1", note: "", at: Date.now() - 4 * D }, { v: 2, url: "https://exemple.fr/maquette-v2", note: "Logo agrandi, photos du salon ajoutées", at: Date.now() - D }], siteUrl: "", updates: [
         { id: "u1", type: "design", titre: "Maquette d'accueil terminée", texte: "On a finalisé la page d'accueil avec vos couleurs. Vous recevrez le lien de la maquette cette semaine.", at: Date.now() - 2 * D },
         { id: "u2", type: "action", titre: "On a besoin de vos photos", texte: "Pouvez-vous nous envoyer 5 à 10 photos de votre salon ?", at: Date.now() - 5 * 3600000 },
       ] } : i === 5 ? { token: "demo-suivi-mehdi", maquetteUrl: "", siteUrl: "https://exemple.fr", updates: [{ id: "u1", type: "launch", titre: "Votre site est en ligne 🎉", texte: "Merci pour votre confiance !", at: Date.now() - 60 * D }] } : null,
@@ -246,7 +254,7 @@ function demoApi() {
           { id: "r2", type: "ticket", at: Date.now() - 2 * D, lu: true, titre: "Changer les horaires du samedi", texte: "Le samedi on ouvre maintenant de 9h à 13h.", urgence: "normal" },
         ],
         relances: [],
-      } : {}),
+      } : i === 13 ? { retoursClient: [{ id: "rv1", type: "validation", version: 1, decision: "modifs", texte: "Le logo est trop petit et j'aimerais plus de rose.", at: Date.now() - 3 * D, lu: true }] } : {}),
       ...(i === 12 ? { relances: [{ at: Date.now() - 8 * D, niveau: 1, canal: "mail" }] } : {}),
     });
   });
@@ -437,12 +445,13 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "clients", "requests", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
+  agenda: ["Agenda", "Actions, mises en ligne et paiements au même endroit"],
   requests: ["Demandes clients", "Retours, modifications et avis envoyés depuis l'espace client"],
   stats: ["Statistiques", "Comment tourne ton activité"],
   trash: ["Corbeille", `Les commandes supprimées sont effacées définitivement après ${TRASH_DAYS} jours`],
@@ -520,9 +529,10 @@ function filtered({ ignoreTab = false } = {}) {
 function renderSkeleton() {
   const sk = (n, cls = "") => [...Array(n)].map(() => `<div class="sk ${cls}"></div>`).join("");
   const rowSk = (n) => [...Array(n)].map(() => `<div class="sk-row"><div class="sk sk-ic"></div><div class="sk-lines"><div class="sk sk-l1"></div><div class="sk sk-l2"></div></div></div>`).join("");
-  if ($("#kpis")) $("#kpis").innerHTML = sk(5, "sk-kpi");
-  ["#todoList", "#priorityList", "#projects", "#topSectors", "#topOptions"].forEach((id) => $(id) && ($(id).innerHTML = rowSk(3)));
-  if ($("#chart")) $("#chart").innerHTML = `<div class="sk sk-chart"></div>`;
+  if ($("#kpis")) $("#kpis").innerHTML = sk(4, "sk-kpi");
+  if ($("#todayHero")) $("#todayHero").innerHTML = `<div class="sk" style="height:84px;flex:1"></div>`;
+  ["#dayList", "#projects"].forEach((id) => $(id) && ($(id).innerHTML = rowSk(4)));
+  if ($("#weekStrip")) $("#weekStrip").innerHTML = sk(7, "sk-card");
   if ($("#rows")) $("#rows").innerHTML = rowSk(6);
   if ($("#board")) $("#board").innerHTML = STATUSES.map(() => `<div class="col"><div class="col-body">${sk(3, "sk-card")}</div></div>`).join("");
   if ($("#clientKpis")) $("#clientKpis").innerHTML = sk(4, "sk-kpi");
@@ -545,9 +555,11 @@ function renderAll() {
   const unread = unreadCount();
   $("#badgeReq").textContent = unread || "";
   document.title = (unseen ? `(${unseen}) ` : "") + "Admin · LGMA";
+  renderInbox();
   if (ui.view === "overview") renderOverview(counts);
   if (ui.view === "list") renderList(counts);
   if (ui.view === "kanban") renderKanban();
+  if (ui.view === "agenda") renderAgenda();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
   if (ui.view === "stats") renderStats();
@@ -562,64 +574,27 @@ function renderOverview(counts) {
   const rows = clientRows().filter((r) => r.active);
   const mrr = rows.reduce((s, r) => s + r.o.total, 0);
   const pipeline = orders.filter((o) => ["nouvelle", "contacte", "en_cours"].includes(o.statut));
-  const valid = orders.filter((o) => o.statut !== "annulee");
   const pot = pipeline.reduce((s, o) => s + o.total, 0);
-  const avg = valid.length ? valid.reduce((s, o) => s + o.total, 0) / valid.length : 0;
   const late = orders.filter((o) => o.statut === "nouvelle" && Date.now() - o.createdAt > 86400000).length;
   const k = [
-    { c: ST.nouvelle.c, ic: "inbox", l: "À traiter", v: counts.nouvelle, p: late ? `${late} en attente depuis +24 h` : "Nouvelles demandes", warn: !!late, goto: "list", tab: "nouvelle" },
-    { c: ST.en_cours.c, ic: "hammer", l: "En cours", v: counts.contacte + counts.en_cours, p: `${counts.contacte} contacté · ${counts.en_cours} en création`, goto: "kanban" },
-    { c: ST.terminee.c, ic: "users", l: "Clients actifs", v: rows.length, p: "Abonnements en cours", goto: "clients" },
-    { c: "#22d3ee", ic: "wallet", l: "Revenu mensuel", v: `${euro(mrr)}<span>€/mois</span>`, p: `≈ ${euro(mrr * 12)} € par an`, goto: "clients" },
-    { c: "#f472b6", ic: "hourglass", l: "Potentiel en attente", v: `${euro(pot)}<span>€/mois</span>`, p: `Panier moyen : ${euro(avg)} €/mois` },
+    { c: ST.nouvelle.c, ic: "inbox", l: "À traiter", v: counts.nouvelle, p: late ? `${late} en attente +24 h` : "Nouvelles demandes", warn: !!late, goto: "list", tab: "nouvelle" },
+    { c: ST.en_cours.c, ic: "hammer", l: "En cours", v: counts.contacte + counts.en_cours, p: `${counts.en_cours} en création`, goto: "kanban" },
+    { c: "#22d3ee", ic: "wallet", l: "Revenu mensuel", v: `${euro(mrr)}<span>€</span>`, p: `${rows.length} client${rows.length > 1 ? "s" : ""} actif${rows.length > 1 ? "s" : ""}`, goto: "clients" },
+    { c: "#f472b6", ic: "hourglass", l: "Potentiel", v: `${euro(pot)}<span>€</span>`, p: "si tout est signé", goto: "kanban" },
   ];
-  $("#kpis").innerHTML = k.map((x) => `<div class="kpi" style="--c:${x.c}" ${x.goto ? `data-goto="${x.goto}" ${x.tab ? `data-tab="${x.tab}"` : ""}` : ""}><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p class="${x.warn ? "warn" : ""}">${x.warn ? I("circle-alert") + " " : ""}${x.p}</p></div>`).join("");
+  $("#kpis").innerHTML = k.map((x) => `<div class="kpi" style="--c:${x.c}" ${x.goto ? `data-goto="${x.goto}" ${x.tab ? `data-tab="${x.tab}"` : ""}` : ""}><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p class="${x.warn ? "warn" : ""}">${x.p}</p></div>`).join("");
 
-  const prio = orders.filter((o) => o.statut === "nouvelle").sort((a, b) => a.createdAt - b.createdAt).slice(0, 6);
-  $("#priorityList").innerHTML = prio.length ? prio.map((o) => `
-    <div class="prio" data-open="${o.id}">
-      ${bizTile(o)}
-      <div class="prio-main"><b>${!o.vu ? '<span class="new-dot" style="display:inline-block;margin-right:6px"></span>' : ""}${esc(o.client.nom)}</b><small>${esc(o.business.name)} · ${euro(o.total)} €/mois</small></div>
-      ${ageBadge(o)}
-    </div>`).join("") : empty("party-popper", "Rien en attente, tout est traité !");
+  renderToday();
 
-  const todos = orders.map((o) => ({ o, a: actionInfo(o) })).filter((x) => x.a)
-    .sort((x, y) => (x.a.d ? x.a.d.getTime() : Infinity) - (y.a.d ? y.a.d.getTime() : Infinity));
-  const nLate = todos.filter((x) => x.a.state === "late").length, nToday = todos.filter((x) => x.a.state === "today").length;
-  $("#todoCount").textContent = todos.length ? `${nLate ? `${nLate} en retard · ` : ""}${nToday} aujourd'hui` : "";
-  $("#todoList").innerHTML = todos.length ? todos.slice(0, 7).map(({ o, a }) => `
-    <div class="todo ${a.state}" data-open="${o.id}">
-      <span class="todo-ic">${I(a.state === "late" ? "alarm-clock" : a.state === "today" ? "calendar-check" : "calendar-days")}</span>
-      <div class="prio-main"><b>${esc(a.label)}</b><small>${esc(o.client.nom)} · ${esc(o.business.name)}</small></div>
-      <span class="when ${a.state}">${a.state === "late" ? "En retard · " : ""}${fmtWhen(a.d)}</span>
-      <button class="icon-btn done-btn" data-done="${o.id}" title="C'est fait">${I("check")}</button>
-    </div>`).join("") : empty("coffee", "Aucune relance prévue.", "Ajoute une « prochaine action » dans la fiche d'un client.");
-
-  const projects = orders.filter((o) => ["contacte", "en_cours"].includes(o.statut)).sort((a, b) => progress(b).pct - progress(a).pct);
+  const projects = orders.filter((o) => ["contacte", "en_cours"].includes(o.statut))
+    .sort((a, b) => (livInfo(a)?.days ?? 999) - (livInfo(b)?.days ?? 999) || progress(b).pct - progress(a).pct);
   $("#projects").innerHTML = projects.length ? projects.slice(0, 7).map((o) => {
     const nextStep = STEPS.find((s) => !o.etapes[s.id]);
     return `<div class="proj" data-open="${o.id}">
       ${bizTile(o)}
-      <div class="prio-main"><b>${esc(o.client.nom)}</b><small>${nextStep ? `Prochaine étape : ${esc(nextStep.label)}` : "Toutes les étapes sont faites"}</small>${progHTML(o)}</div>
+      <div class="prio-main"><b>${esc(o.client.nom)} ${livChip(o)}</b><small>${nextStep ? `Prochaine étape : ${esc(nextStep.label)}` : "Toutes les étapes sont faites"}</small>${progHTML(o)}</div>
     </div>`;
   }).join("") : empty("hammer", "Aucun projet en cours pour le moment.");
-
-  const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (13 - i)); return d; });
-  const perDay = days.map((d) => orders.filter((o) => o.createdAt >= d && o.createdAt < new Date(d.getTime() + 86400000)).length);
-  const max = Math.max(1, ...perDay);
-  $("#chart").innerHTML = perDay.map((n, i) => `<div class="bar"><i class="${i === 13 ? "today" : ""}" data-n="${n} commande${n > 1 ? "s" : ""}" style="height:${(n / max) * 100}%"></i><span>${days[i].getDate()}</span></div>`).join("");
-  $("#chartTotal").textContent = `${perDay.reduce((a, b) => a + b, 0)} sur la période`;
-  const tot = orders.length || 1;
-  $("#pipe").outerHTML = `<div class="pipe" id="pipe">${STATUSES.map((s) => `<i style="--c:${s.c};width:${(counts[s.id] / tot) * 100}%" title="${s.label} : ${counts[s.id]}"></i>`).join("")}</div>`;
-  $(".pipe-legend")?.remove();
-  $("#pipe").insertAdjacentHTML("afterend", `<div class="pipe-legend">${STATUSES.map((s) => `<span><i class="dot" style="--c:${s.c}"></i>${s.label} ${counts[s.id]}</span>`).join("")}</div>`);
-
-  const sec = {};
-  orders.forEach((o) => { const k = o.business.cat; sec[k] = (sec[k] || 0) + 1; });
-  $("#topSectors").innerHTML = hbars(Object.entries(sec).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => [CI(k), catLabel(k), n]));
-  const opt = {};
-  orders.forEach((o) => o.options.forEach((x) => { opt[x.name] = (opt[x.name] || 0) + 1; }));
-  $("#topOptions").innerHTML = hbars(Object.entries(opt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => [I("puzzle"), k, n]));
   renderLatePanel();
 }
 function hbars(entries, fmt = (n) => n) {
@@ -654,7 +629,7 @@ function renderList(counts) {
   $("#listCount").textContent = `${list.length} commande${list.length > 1 ? "s" : ""}`;
   $("#rows").innerHTML = list.length ? list.map((o) => `
     <div class="tr row ${o.vu ? "" : "unseen"}" data-open="${o.id}">
-      <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}</div></div>
+      <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}${livChip(o)}</div></div>
       <div class="cell-biz-wrap"><div class="cell-biz"><span class="biz-ic">${BI(o.business)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
       <div class="total">${euro(o.total)}€<small>/mois</small></div>
@@ -677,7 +652,7 @@ function renderKanban() {
         <div class="card ${o.vu ? "" : "unseen"}" draggable="true" data-card="${o.id}" data-open="${o.id}">
           <div class="card-top">${avatar(o)}<b>${esc(o.client.nom)}</b>${o.vu ? "" : '<span class="new-dot"></span>'}</div>
           <div class="card-biz"><span class="biz-ic">${BI(o.business)}</span>${esc(o.business.name)}</div>
-          ${tagsInline(o)}${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}
+          ${tagsInline(o)}${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}${livChip(o)}
           <div class="card-foot"><span class="total">${euro(o.total)}€<small>/mois</small></span><span>${ago(o.createdAt)}</span></div>
         </div>`).join("") || `<div class="col-empty">Glisse une carte ici</div>`}
       </div></div>`;
@@ -959,7 +934,7 @@ document.addEventListener("click", async (e) => {
   }
   if (e.target.closest("select, a, button:not([data-open]), input, label")) return;
   const o = e.target.closest("[data-open]");
-  if (o) openDrawer(o.dataset.open);
+  if (o) openDrawer(o.dataset.open, o.dataset.dtab);
 });
 
 async function setStatus(id, statut) {
@@ -1308,6 +1283,10 @@ function buildSuivi(o) {
     etapes: STEPS.map((s) => ({ id: s.id, label: CLIENT_STEPS[s.id] || s.label, at: o.etapes[s.id] || null })),
     updates: [...(sv.updates || [])].sort((a, b) => b.at - a.at).slice(0, 50),
     maquetteUrl: sv.maquetteUrl || "", siteUrl: sv.siteUrl || "",
+    maquettes: maqVersions(o),
+    livraison: o.livraison && o.livraisonVisible !== false && !["terminee", "annulee"].includes(o.statut) ? o.livraison : "",
+    messages: o.messages.slice(-150).map((m) => ({ id: m.id, from: m.from, texte: m.texte, at: m.at })),
+    formule: { lignes: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total },
     debut: o.createdAt.getTime(), majLe: Date.now(),
     contact: { email: COMPANY.email || "", site: COMPANY.site || "" },
     validation: o.validation || null,
@@ -1345,10 +1324,11 @@ function suiviHTML(o) {
     <textarea class="inp" id="updTexte" rows="3" maxlength="1500" placeholder="Détails pour ton client (facultatif)"></textarea>
     <button class="btn btn-primary btn-sm btn-block" data-suivi="post">${I("send")} Publier sur la page du client</button>
 
-    <div class="sv-sub">Liens affichés au client</div>
-    <label class="sv-field"><span>Lien de la maquette</span><input class="inp" id="svMaquette" placeholder="https://…" value="${esc(sv.maquetteUrl || "")}" /></label>
-    <label class="sv-field"><span>Adresse du site en ligne</span><input class="inp" id="svSite" placeholder="https://…" value="${esc(sv.siteUrl || "")}" /></label>
-    <button class="btn btn-ghost btn-sm" data-suivi="links">${I("check")} Enregistrer les liens</button>
+    ${maqHTML(o)}
+
+    <div class="sv-sub">Site en ligne</div>
+    <label class="sv-field"><span>Adresse du site (quand il est en ligne)</span><input class="inp" id="svSite" placeholder="https://…" value="${esc(sv.siteUrl || "")}" /></label>
+    <button class="btn btn-ghost btn-sm" data-suivi="links">${I("check")} Enregistrer l'adresse</button>
 
     <div class="sv-sub">Mises à jour publiées (${sv.updates.length})</div>
     ${sv.updates.length ? `<ul class="sv-list">${[...sv.updates].sort((a, b) => b.at - a.at).map((u) => { const ty = UPDATE_TYPES.find((x) => x.id === u.type) || UPDATE_TYPES[0]; return `<li style="--c:${ty.c}"><span class="sv-dot">${I(ty.icon)}</span><div><b>${esc(u.titre)}</b>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}<small>${fmtFull(new Date(u.at))}</small></div><button class="icon-btn" data-upd-del="${esc(u.id)}" title="Supprimer">${I("trash-2")}</button></li>`; }).join("")}</ul>` : `<p class="muted small">Rien de publié pour l'instant. Les étapes cochées dans « Avancement du projet » s'affichent automatiquement.</p>`}
@@ -1383,8 +1363,8 @@ function confetti() {
    ========================================================= */
 let rawRetours = [];
 const retoursEnCours = new Set();
-const RETOUR_LABEL = { validation: "Maquette", contenus: "Contenus", avis: "Avis", ticket: "Demande de modif" };
-const RETOUR_ICON = { validation: "palette", contenus: "inbox", avis: "star", ticket: "wrench" };
+const RETOUR_LABEL = { validation: "Maquette", contenus: "Contenus", avis: "Avis", ticket: "Demande de modif", message: "Message" };
+const RETOUR_ICON = { validation: "palette", contenus: "inbox", avis: "star", ticket: "wrench", message: "message-circle" };
 const TICKET_ST = { recu: { label: "Reçue", c: "#c6ff3d", icon: "inbox" }, en_cours: { label: "En cours", c: "#a78bfa", icon: "hammer" }, fait: { label: "Faite", c: "#34d399", icon: "circle-check" } };
 const firstName = (o) => (o.client.nom || "").split(/\s+/)[0] || o.client.nom || "Le client";
 
@@ -1410,7 +1390,7 @@ async function applyRetour(o, r) {
   let upd = null, msg = "", hist = "";
   if (r.type === "validation") {
     const ok = r.decision === "ok";
-    Object.assign(item, { decision: ok ? "ok" : "modifs", texte: r.texte || "" });
+    Object.assign(item, { decision: ok ? "ok" : "modifs", texte: r.texte || "", version: r.version || null });
     data.validation = { decision: item.decision, texte: item.texte, at };
     if (ok) {
       data.etapes = { ...o.etapes, maquette: o.etapes.maquette || at, validee: at };
@@ -1442,6 +1422,12 @@ async function applyRetour(o, r) {
     Object.assign(item, { titre: r.titre || "Demande", texte: r.texte || "", urgence: r.urgence === "urgent" ? "urgent" : "normal" });
     data.tickets = [...o.tickets, { id: r.id, titre: item.titre, texte: item.texte, urgence: item.urgence, statut: "recu", at, majLe: at, reponse: "" }];
     msg = `${item.urgence === "urgent" ? "🚨 Demande urgente" : "🔧 Nouvelle demande"} de ${p} : ${item.titre}`; hist = `Demande de modification : ${item.titre}`;
+  } else if (r.type === "message") {
+    const texte = String(r.texte || "").trim(); if (!texte) return;
+    const d2 = { messages: [...o.messages, { id: r.id, from: "client", texte, at, lu: false }].slice(-300) };
+    await api.update(o.id, d2); syncSuivi(o, d2);
+    toast(`💬 ${p} : ${texte.slice(0, 60)}${texte.length > 60 ? "…" : ""}`); ding();
+    return;
   } else return;
   data.retoursClient = [...o.retoursClient, item].slice(-120);
   if (upd && o.suivi) data.suivi = { ...o.suivi, updates: [...o.suivi.updates, { id: "a" + r.id, ...upd, at: Date.now() }] };
@@ -1531,13 +1517,14 @@ function renderLatePanel() {
 }
 
 /* ---------- Vue « Demandes » ---------- */
-function allFeed() { return orders.flatMap((o) => o.retoursClient.map((r) => ({ ...r, o }))).sort((a, b) => b.at - a.at); }
+function allFeed() { return orders.flatMap((o) => [...o.retoursClient.map((r) => ({ ...r, o })), ...o.messages.filter((m) => m.from === "client").map((m) => ({ id: m.id, type: "message", texte: m.texte, at: m.at, lu: m.lu, o }))]).sort((a, b) => b.at - a.at); }
 function allTickets() { return orders.flatMap((o) => o.tickets.map((t) => ({ ...t, o }))); }
-function unreadCount() { return orders.reduce((s, o) => s + o.retoursClient.filter((r) => !r.lu).length, 0); }
+function unreadCount() { return orders.reduce((s, o) => s + o.retoursClient.filter((r) => !r.lu).length + o.messages.filter((m) => m.from === "client" && !m.lu).length, 0); }
 function feedText(r) {
-  if (r.type === "validation") return r.decision === "ok" ? "A validé la maquette ✅" : `Demande des modifs sur la maquette${r.texte ? ` : « ${r.texte} »` : ""}`;
+  if (r.type === "validation") return r.decision === "ok" ? `A validé la maquette${r.version ? ` V${r.version}` : ""} ✅` : `Demande des modifs sur la maquette${r.texte ? ` : « ${r.texte} »` : ""}`;
   if (r.type === "contenus") return `A envoyé ses contenus${r.nbFichiers ? ` + ${r.nbFichiers} fichier(s)` : ""}${Object.keys(r.champs || {}).length ? ` (${Object.keys(r.champs).length} rubrique(s))` : ""}`;
   if (r.type === "avis") return `A laissé un avis ${"★".repeat(r.note || 0)}${r.texte ? ` : « ${r.texte} »` : ""}`;
+  if (r.type === "message") return `« ${r.texte} »`;
   if (r.type === "ticket") return `${r.urgence === "urgent" ? "🚨 " : ""}${r.titre}${r.texte ? ` : ${r.texte}` : ""}`;
   return "";
 }
@@ -1585,7 +1572,7 @@ function renderRequests() {
 
   const feed = allFeed().slice(0, 30);
   $("#markAllRead").hidden = !unreadCount();
-  $("#feedList").innerHTML = feed.length ? feed.map((r) => `<div class="feed-row ${r.lu ? "" : "unread"}" data-open="${r.o.id}">
+  $("#feedList").innerHTML = feed.length ? feed.map((r) => `<div class="feed-row ${r.lu ? "" : "unread"}" data-open="${r.o.id}" data-dtab="client">
       <span class="feed-ic t-${r.type}">${I(RETOUR_ICON[r.type] || "inbox")}</span>
       <div class="prio-main"><b>${!r.lu ? '<span class="new-dot" style="display:inline-block;margin-right:6px"></span>' : ""}${esc(r.o.client.nom)} <em class="feed-type">${RETOUR_LABEL[r.type] || ""}</em></b><small>${esc(feedText(r))}</small></div>
       <span class="age">${ago(new Date(r.at))}</span>
@@ -1644,8 +1631,12 @@ async function setAvisStatut(oid, statut) {
   } catch (e) { console.error(e); toast("Erreur : vérifie que les nouvelles règles Firestore sont publiées"); }
 }
 async function markRead(o) {
-  if (!o.retoursClient.some((r) => !r.lu)) return;
-  try { await api.update(o.id, { retoursClient: o.retoursClient.map((r) => ({ ...r, lu: true })) }); } catch {}
+  const r1 = o.retoursClient.some((r) => !r.lu), m1 = o.messages.some((m) => !m.lu);
+  if (!r1 && !m1) return;
+  const data = {};
+  if (r1) data.retoursClient = o.retoursClient.map((r) => ({ ...r, lu: true }));
+  if (m1) data.messages = o.messages.map((m) => ({ ...m, lu: true }));
+  try { await api.update(o.id, data); } catch {}
 }
 document.addEventListener("click", async (e) => {
   const rl = e.target.closest("[data-relance]");
@@ -1671,10 +1662,399 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* =========================================================
+   V7 — Livraison, fiche en onglets, boîte de réception,
+   agenda, versions de maquette, messagerie
+   ========================================================= */
+
+/* ---------- Date de livraison ---------- */
+function livInfo(o) {
+  if (!o.livraison || ["terminee", "annulee"].includes(o.statut)) return null;
+  const d = new Date(o.livraison + "T12:00");
+  if (isNaN(d)) return null;
+  const t0 = new Date(); t0.setHours(12, 0, 0, 0);
+  const days = Math.round((d - t0) / 86400000);
+  const state = days < 0 ? "late" : days <= 3 ? "soon" : "ok";
+  const label = days < 0 ? `${-days} j de retard` : days === 0 ? "Livraison aujourd'hui" : `J-${days}`;
+  return { d, days, state, label };
+}
+function livChip(o) {
+  const l = livInfo(o);
+  return l ? `<span class="liv-chip ${l.state}" title="Mise en ligne prévue le ${fmtDay(l.d)}">${I("rocket")} ${l.label}</span>` : "";
+}
+function livBoxHTML(o) {
+  if (["terminee", "annulee"].includes(o.statut)) return "";
+  const l = livInfo(o);
+  return `<div class="box liv-box ${l ? l.state : "none"}">
+    <h4>${I("rocket")} Mise en ligne prévue ${l ? `<span class="act-state ${l.state === "late" ? "late" : l.state === "soon" ? "today" : "later"}">${l.label}</span>` : `<span class="act-state none">Pas de date</span>`}</h4>
+    ${l ? `<p class="liv-date">${fmtDay(l.d).replace(/^./, (c) => c.toUpperCase())}</p>` : `<p class="muted small" style="margin-bottom:10px">Fixe une date estimée : tu verras le compte à rebours partout, et ton client la verra sur sa page de suivi.</p>`}
+    <div class="act-row"><input class="inp" type="date" id="livDate" value="${esc(o.livraison || "")}" /><button class="btn btn-primary btn-sm" data-liv-save>Enregistrer</button></div>
+    <div class="presets"><button data-livp="7">Dans 1 semaine</button><button data-livp="14">2 semaines</button><button data-livp="21">3 semaines</button><button data-livp="30">1 mois</button></div>
+    <label class="check-inline"><input type="checkbox" id="livShow" ${o.livraisonVisible !== false ? "checked" : ""} /> Afficher cette date au client sur sa page de suivi</label>
+    ${o.livraison ? `<button class="link" data-liv-clear style="margin-top:8px">Retirer la date</button>` : ""}
+  </div>`;
+}
+async function setLivraison(o, date, visible = o.livraisonVisible !== false) {
+  const data = { livraison: date || "", livraisonVisible: visible };
+  const changed = (o.livraison || "") !== (date || "");
+  if (changed) data.historique = addHist(o, date ? `Mise en ligne prévue le ${fmtDay(new Date(date + "T12:00"))}` : "Date de mise en ligne retirée");
+  if (changed && date && visible && o.suivi) {
+    const d = new Date(date + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    data.suivi = { ...o.suivi, updates: [...o.suivi.updates.filter((u) => u.id !== "liv"), { id: "liv", type: "info", titre: o.livraison ? `Nouvelle date de mise en ligne : ${d} 📅` : `Mise en ligne prévue le ${d} 📅`, texte: "C'est une date estimée : on vous tient au courant ici si quelque chose change.", at: Date.now() }] };
+  }
+  await api.update(o.id, data);
+  syncSuivi(o, data);
+}
+
+/* ---------- Versions de maquette ---------- */
+function maqVersions(o) {
+  const sv = o.suivi || {};
+  const list = Array.isArray(sv.maquettes) && sv.maquettes.length ? sv.maquettes : sv.maquetteUrl ? [{ v: 1, url: sv.maquetteUrl, note: "", at: o.etapes.maquette || o.createdAt.getTime() }] : [];
+  const vals = o.retoursClient.filter((r) => r.type === "validation");
+  return [...list].sort((a, b) => a.v - b.v).map((m, i, arr) => {
+    const nextAt = arr[i + 1]?.at || Infinity;
+    const r = [...vals].reverse().find((x) => (x.version ? x.version === m.v : x.at >= m.at && x.at < nextAt));
+    return { ...m, retour: r ? { decision: r.decision, texte: r.texte || "", at: r.at } : null };
+  }).reverse();
+}
+function maqHTML(o) {
+  const list = maqVersions(o);
+  const n = list.length ? list[0].v : 0;
+  return `<div class="sv-sub">Maquette${n ? ` · ${n} version${n > 1 ? "s" : ""}` : ""}</div>
+    ${list.length ? `<div class="maq-list">${list.map((m, i) => `<div class="maq-row ${i === 0 ? "cur" : ""}">
+      <span class="maq-v">V${m.v}</span>
+      <div class="maq-main"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.url.replace(/^https?:\/\//, "").slice(0, 46))}</a>
+        <small>${new Date(m.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}${m.note ? ` · ${esc(m.note)}` : ""}</small>
+        ${m.retour ? `<span class="maq-ret ${m.retour.decision}">${m.retour.decision === "ok" ? `${I("thumbs-up")} Validée` : `${I("pen-line")} Modifs demandées`}</span>${m.retour.texte ? `<p class="maq-txt">« ${esc(m.retour.texte)} »</p>` : ""}` : i === 0 ? `<span class="maq-ret wait">${I("clock")} En attente de l'avis du client</span>` : ""}
+      </div>
+    </div>`).join("")}</div>` : ""}
+    <input class="inp" id="maqUrl" placeholder="${n ? `Lien de la version ${n + 1}` : "Lien de la maquette"} (https://…)" />
+    <input class="inp" id="maqNote" maxlength="200" placeholder="${n ? "Ce qui a changé, ex : logo agrandi, nouvelle photo" : "Petit mot pour le client (facultatif)"}" />
+    <button class="btn btn-primary btn-sm btn-block" data-maq-add>${I("upload")} ${n ? `Publier la version ${n + 1}` : "Publier la maquette"}</button>`;
+}
+async function addMaquette(o) {
+  const url = $("#maqUrl").value.trim(), note = $("#maqNote").value.trim();
+  if (!/^https?:\/\/\S+\.\S+/.test(url)) { toast("Colle un lien complet (https://…)"); $("#maqUrl").focus(); return; }
+  const prev = maqVersions(o).reverse().map(({ retour, ...m }) => m);
+  const v = (prev.length ? prev[prev.length - 1].v : 0) + 1;
+  const maquettes = [...prev, { v, url, note, at: Date.now() }];
+  const suivi = { ...o.suivi, maquettes, maquetteUrl: url, updates: [...o.suivi.updates, { id: "mq" + v, type: "design", titre: v === 1 ? "Votre maquette est prête 🎨" : `Nouvelle version de la maquette (V${v}) 🎨`, texte: note || "Découvrez-la et dites-nous ce que vous en pensez depuis votre page.", at: Date.now() }] };
+  const data = { suivi, historique: addHist(o, `Maquette V${v} publiée`) };
+  if (!o.etapes.maquette) data.etapes = { ...o.etapes, maquette: Date.now() };
+  try { await api.update(o.id, data); syncSuivi(o, data); toast(`Maquette V${v} publiée sur la page du client`); }
+  catch { toast("Impossible de publier la maquette"); }
+}
+
+/* ---------- Messagerie ---------- */
+function chatBubbles(o) {
+  if (!o.messages.length) return `<div class="chat-empty">${I("messages-square")}<span>Aucun message pour l'instant.${o.suivi?.token ? " Ton client peut t'écrire depuis sa page de suivi." : ""}</span></div>`;
+  let lastDay = "";
+  return o.messages.map((m) => {
+    const d = new Date(m.at), dayK = toDateInput(d);
+    const sep = dayK !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
+    lastDay = dayK;
+    return `${sep}<div class="bubble ${m.from === "client" ? "them" : "me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}${m.from === "client" ? ` · ${esc(firstName(o))}` : ""}</small></div>`;
+  }).join("");
+}
+function chatHTML(o) {
+  const unread = o.messages.some((m) => m.from === "client" && !m.lu);
+  return `<div class="box chat-box" id="chatBox">
+    <h4>${I("messages-square")} Conversation ${unread ? `<span class="act-state today">Nouveau</span>` : ""}</h4>
+    <div class="chat" id="chatList">${chatBubbles(o)}</div>
+    ${o.suivi?.token ? `<div class="chat-in"><textarea class="inp" id="chatInput" rows="1" maxlength="2000" placeholder="Écris à ${esc(firstName(o))}… (Entrée pour envoyer)"></textarea><button class="btn btn-primary btn-sm" data-chat-send title="Envoyer">${I("send")}</button></div>
+      <p class="muted small" style="margin-top:6px">Ton message s'affiche en direct sur sa page de suivi (onglet Messages).</p>` : `<p class="muted small" style="margin-top:10px">Crée la page de suivi (onglet <b>Suivi</b>) pour que ton client puisse t'écrire ici.</p>`}
+  </div>`;
+}
+async function sendChat(o) {
+  const inp = $("#chatInput"); const texte = inp.value.trim();
+  if (!texte) return;
+  inp.value = ""; inp.blur();
+  const messages = [...o.messages, { id: "m" + Date.now(), from: "lgma", texte, at: Date.now(), lu: true }].slice(-300);
+  try { await api.update(o.id, { messages }); syncSuivi(o, { messages }); }
+  catch { inp.value = texte; toast("Message non envoyé"); }
+}
+
+/* ---------- Fiche en onglets ---------- */
+const DTABS = [["projet", "Projet", "hammer"], ["client", "Client", "user-round"], ["suivi", "Suivi", "eye"], ["argent", "Argent", "wallet"]];
+function dtabDots(o) {
+  const a = actionInfo(o), l = livInfo(o);
+  return {
+    projet: (a && a.state !== "later") || (l && l.state === "late"),
+    client: o.retoursClient.some((r) => !r.lu) || o.messages.some((m) => m.from === "client" && !m.lu) || o.tickets.some((t) => t.statut === "recu"),
+    suivi: false,
+    argent: o.statut === "terminee" && !!relanceInfo(o),
+  };
+}
+function dtabsHTML(o) {
+  const dots = dtabDots(o);
+  return `<div class="dtabs">${DTABS.map(([id, l, ic]) => `<button class="${(ui.dtab || "projet") === id ? "on" : ""}" data-dtab="${id}">${I(ic)}<span>${l}</span>${dots[id] ? `<i class="dt-dot"></i>` : ""}</button>`).join("")}</div>`;
+}
+function switchDtab(tab) {
+  ui.dtab = tab;
+  $$("#drawerPanel .dtabs button").forEach((b) => b.classList.toggle("on", b.dataset.dtab === tab));
+  $$("#drawerPanel .dpane").forEach((p) => (p.hidden = p.dataset.pane !== tab));
+  const body = $("#drawerPanel .d-body"); if (body) body.scrollTop = 0;
+  if (tab === "client") {
+    const o = orders.find((x) => x.id === ui.openId);
+    if (o) setTimeout(() => markRead(orders.find((x) => x.id === o.id) || o), 1200);
+    const cl = $("#chatList"); if (cl) cl.scrollTop = cl.scrollHeight;
+  }
+}
+
+$("#drawerPanel").addEventListener("click", (e) => {
+  const o = orders.find((x) => x.id === ui.openId);
+  const tb = e.target.closest("[data-dtab]");
+  if (tb && e.currentTarget.contains(tb) && tb.closest(".dtabs")) { switchDtab(tb.dataset.dtab); return; }
+  if (!o) return;
+  if (e.target.closest("[data-chat-send]")) { sendChat(o); return; }
+  if (e.target.closest("[data-maq-add]")) { addMaquette(o); return; }
+  const lp = e.target.closest("[data-livp]");
+  if (lp) { const d = new Date(); d.setDate(d.getDate() + +lp.dataset.livp); $("#livDate").value = toDateInput(d); return; }
+  if (e.target.closest("[data-liv-save]")) {
+    const v = $("#livDate").value;
+    if (!v) { toast("Choisis une date"); return; }
+    setLivraison(o, v, $("#livShow").checked).then(() => toast("Date de mise en ligne enregistrée")).catch(() => toast("Impossible d'enregistrer la date"));
+    return;
+  }
+  if (e.target.closest("[data-liv-clear]")) { setLivraison(o, "", $("#livShow").checked).then(() => toast("Date retirée")).catch(() => {}); return; }
+});
+$("#drawerPanel").addEventListener("change", (e) => {
+  if (e.target.id !== "livShow") return;
+  const o = orders.find((x) => x.id === ui.openId);
+  if (o && o.livraison) api.update(o.id, { livraisonVisible: e.target.checked }).then(() => toast(e.target.checked ? "Date visible par le client" : "Date cachée au client")).catch(() => {});
+});
+$("#drawerPanel").addEventListener("keydown", (e) => {
+  if (e.target.id === "chatInput" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const o = orders.find((x) => x.id === ui.openId); if (o) sendChat(o); }
+});
+$("#drawerPanel").addEventListener("input", (e) => {
+  if (e.target.id === "chatInput") { e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }
+});
+
+/* ---------- Boîte de réception ---------- */
+let inboxDis = {};
+try { inboxDis = JSON.parse(localStorage.getItem("lgma_inbox_dis") || "{}"); } catch {}
+function saveDis() {
+  const lim = Date.now() - 60 * 86400000;
+  Object.keys(inboxDis).forEach((k) => inboxDis[k] < lim && delete inboxDis[k]);
+  try { localStorage.setItem("lgma_inbox_dis", JSON.stringify(inboxDis)); } catch {}
+}
+const RET_COLOR = { validation: "#f472b6", contenus: "#22d3ee", avis: "#fbbf24", ticket: "#a78bfa" };
+function inboxItems(all = false) {
+  const out = [];
+  orders.forEach((o) => {
+    const name = o.client.nom;
+    const a = actionInfo(o);
+    if (a && a.state === "late") out.push({ key: `act:${o.id}:${o.actionDate}`, p: 0, ic: "alarm-clock", c: "#f87171", t: `En retard : ${a.label}`, s: `${name} · ${fmtWhen(a.d)}`, o, tab: "projet", done: true });
+    else if (a && a.state === "today") out.push({ key: `act:${o.id}:${o.actionDate}`, p: 1, ic: "calendar-check", c: "#c6ff3d", t: a.label, s: `${name} · ${fmtWhen(a.d)}`, o, tab: "projet", done: true });
+    if (o.statut === "nouvelle" && !o.vu) out.push({ key: `new:${o.id}`, p: 1, ic: "inbox", c: "#c6ff3d", t: `Nouvelle commande : ${name}`, s: `${o.business.name} · ${euro(o.total)} €/mois · ${ago(o.createdAt)}`, o, tab: "client" });
+    else if (o.statut === "nouvelle" && !a && Date.now() - o.createdAt > 86400000) out.push({ key: `call:${o.id}`, p: 2, ic: "phone", c: "#fbbf24", t: `À contacter : ${name}`, s: `Commande reçue ${ago(o.createdAt)}, personne ne l'a encore appelé`, o, tab: "client" });
+    const um = o.messages.filter((m) => m.from === "client" && !m.lu);
+    if (um.length) out.push({ key: `msg:${um[um.length - 1].id}`, p: 1, ic: "message-circle", c: "#22d3ee", t: `${firstName(o)} t'a écrit${um.length > 1 ? ` (${um.length} messages)` : ""}`, s: `« ${um[um.length - 1].texte.slice(0, 100)} »`, o, tab: "client" });
+    o.retoursClient.filter((r) => !r.lu).forEach((r) => out.push({ key: `ret:${r.id}`, p: r.type === "ticket" && r.urgence === "urgent" ? 0 : 1, ic: RETOUR_ICON[r.type] || "inbox", c: RET_COLOR[r.type] || "#a78bfa", t: `${name} · ${RETOUR_LABEL[r.type] || "Retour"}`, s: feedText(r), o, tab: "client" }));
+    const l = livInfo(o);
+    if (l && l.state === "late") out.push({ key: `liv:${o.id}:${o.livraison}`, p: 0, ic: "rocket", c: "#f87171", t: `Livraison en retard : ${name}`, s: `Prévue le ${fmtDay(l.d)} · ${l.label}`, o, tab: "projet" });
+    else if (l && l.days <= 3) out.push({ key: `liv:${o.id}:${o.livraison}`, p: 2, ic: "rocket", c: "#fbbf24", t: `${l.days === 0 ? "Mise en ligne aujourd'hui" : `Mise en ligne dans ${l.days} j`} : ${name}`, s: `Prévue le ${fmtDay(l.d)}`, o, tab: "projet" });
+    if (o.statut === "terminee") { const ri = relanceInfo(o); if (ri && ri.due) out.push({ key: `pay:${o.id}:${ri.count}:${ri.late.length}`, p: 1, ic: "wallet", c: "#f87171", t: `Paiement en retard : ${name}`, s: `${euro(ri.montant)} € dus · ${RELANCE_LABEL[ri.niveau]} à envoyer`, o, tab: "argent", relance: true }); }
+  });
+  return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
+}
+function inboxRowHTML(x) {
+  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" data-open="${x.o.id}" data-dtab="${x.tab}">
+    <span class="ibx-ic" style="--c:${x.c}">${I(x.ic)}</span>
+    <div class="prio-main"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
+    <div class="ibx-btns">
+      ${x.done ? `<button class="icon-btn" data-done="${x.o.id}" title="C'est fait">${I("check")}</button>` : ""}
+      ${x.relance && x.o.client.email ? `<button class="icon-btn" data-relance="${x.o.id}|mail" title="Relancer par e-mail">${I("mail")}</button>` : ""}
+      <button class="icon-btn ibx-x" data-dismiss="${esc(x.key)}" title="Masquer">${I("x")}</button>
+    </div>
+  </div>`;
+}
+function renderInbox() {
+  const items = inboxItems();
+  const b = $("#bellBadge"); if (b) { b.textContent = items.length > 9 ? "9+" : items.length || ""; b.classList.toggle("hot", items.some((x) => x.p === 0)); }
+  const pop = $("#inboxPop");
+  if (pop && !pop.hidden) {
+    $("#inboxList").innerHTML = items.length ? items.map(inboxRowHTML).join("") : `<div class="ibx-empty">${I("party-popper")}<b>Tout est à jour !</b><span>Rien ne demande ton attention pour l'instant.</span></div>`;
+    $("#inboxClear").hidden = !items.length;
+  }
+}
+function toggleInbox(force) {
+  const pop = $("#inboxPop");
+  pop.hidden = force != null ? !force : !pop.hidden;
+  $("#bellBtn").classList.toggle("on", !pop.hidden);
+  if (!pop.hidden) renderInbox();
+}
+
+/* ---------- Accueil : ta journée ---------- */
+function renderToday() {
+  if (!$("#todayHero")) return;
+  const items = inboxItems();
+  const h = new Date().getHours();
+  const hello = h < 5 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
+  const nUrg = items.filter((x) => x.p === 0).length;
+  const nNew = orders.filter((o) => o.statut === "nouvelle" && !o.vu).length;
+  const wk = new Date(); wk.setDate(wk.getDate() + 7);
+  const nLiv = orders.filter((o) => { const l = livInfo(o); return l && l.d <= wk; }).length;
+  const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  $("#todayHero").innerHTML = `<div>
+      <small class="th-date">${date.replace(/^./, (c) => c.toUpperCase())}</small>
+      <h2>${hello} 👋</h2>
+      <p>${items.length ? `Tu as <b>${items.length} chose${items.length > 1 ? "s" : ""}</b> à regarder aujourd'hui.` : "Tout est à jour, profite 😎"}</p>
+    </div>
+    <div class="th-chips">
+      ${nUrg ? `<span class="th-chip red">${I("alarm-clock")} ${nUrg} urgent${nUrg > 1 ? "s" : ""}</span>` : ""}
+      ${nNew ? `<span class="th-chip lime" data-goto="list" data-tab="nouvelle">${I("inbox")} ${nNew} nouvelle${nNew > 1 ? "s" : ""} commande${nNew > 1 ? "s" : ""}</span>` : ""}
+      ${nLiv ? `<span class="th-chip amber" data-goto="agenda">${I("rocket")} ${nLiv} livraison${nLiv > 1 ? "s" : ""} cette semaine</span>` : ""}
+    </div>`;
+  $("#dayCount").textContent = items.length ? `${items.length} élément${items.length > 1 ? "s" : ""}` : "";
+  $("#dayList").innerHTML = items.length ? items.slice(0, 8).map(inboxRowHTML).join("") + (items.length > 8 ? `<button class="link" data-inbox-open style="margin-top:10px">Voir les ${items.length - 8} autres →</button>` : "")
+    : empty("party-popper", "Rien à faire pour l'instant !", "Les actions du jour, nouvelles commandes, messages clients et retards apparaîtront ici.");
+
+  // Cette semaine
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const t7 = new Date(t0.getTime() + 7 * 86400000);
+  const ev = agendaEvents(t0, t7);
+  $("#weekStrip").innerHTML = [...Array(7)].map((_, i) => {
+    const d = new Date(t0.getTime() + i * 86400000);
+    const list = ev.filter((x) => toDateInput(x.d) === toDateInput(d));
+    return `<div class="wk-day ${i === 0 ? "today" : ""}" data-goto="agenda">
+      <div class="wk-h"><span>${d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span><b>${d.getDate()}</b></div>
+      ${list.slice(0, 3).map((x) => `<div class="ag-ev t-${x.type} ${x.state || ""}"><i></i><span>${esc(firstName(x.o))}</span></div>`).join("")}
+      ${list.length > 3 ? `<small class="wk-more">+${list.length - 3}</small>` : !list.length ? `<small class="wk-none">—</small>` : ""}
+    </div>`;
+  }).join("");
+}
+
+/* ---------- Agenda ---------- */
+function agendaEvents(from, to) {
+  const ev = [];
+  orders.forEach((o) => {
+    const a = actionInfo(o);
+    if (a?.d && a.d >= from && a.d < to) ev.push({ d: a.d, type: "action", t: a.label, o, drag: true, state: a.state, time: `${pad(a.d.getHours())}h${a.d.getMinutes() ? pad(a.d.getMinutes()) : ""}`, tab: "projet" });
+    if (o.livraison && !["terminee", "annulee"].includes(o.statut)) {
+      const d = new Date(o.livraison + "T09:00");
+      if (d >= from && d < to) ev.push({ d, type: "livraison", t: "Mise en ligne prévue", o, drag: true, state: livInfo(o)?.state, tab: "projet" });
+    }
+    if (o.etapes.enligne) { const d = new Date(o.etapes.enligne); if (d >= from && d < to) ev.push({ d, type: "enligne", t: "Site mis en ligne 🎉", o, tab: "projet" }); }
+    if (o.statut === "terminee") {
+      const abo = aboOf(o);
+      let k = monthKey(from); const end = monthKey(new Date(to.getTime() - 1));
+      while (k <= end) {
+        const st = monthState(abo, k);
+        if (st !== "na") { const d = dueDate(abo, k); if (d >= from && d < to) ev.push({ d, type: "paiement", t: `Paiement ${euro(o.total)} € · ${st === "paye" ? "payé" : st === "retard" ? "en retard" : "à venir"}`, o, state: st, tab: "argent" }); }
+        k = addMonths(k, 1);
+      }
+    }
+  });
+  return ev.sort((a, b) => a.d - b.d);
+}
+const AG_TYPES = { action: "Actions", livraison: "Mises en ligne prévues", paiement: "Paiements", enligne: "Sites mis en ligne" };
+function agEvHTML(x, full = false) {
+  return `<div class="ag-ev t-${x.type} ${x.state || ""}" ${x.drag ? `draggable="true" data-drag="${x.type}|${x.o.id}"` : ""} data-open="${x.o.id}" data-dtab="${x.tab}" title="${esc(`${x.o.client.nom} · ${x.t}`)}">
+    <i></i><span>${x.time ? `<em>${x.time}</em> ` : ""}${full ? `<b>${esc(x.o.client.nom)}</b> · ${esc(x.t)}` : esc(firstName(x.o))}</span>
+  </div>`;
+}
+function renderAgenda() {
+  if (!$("#agBody")) return;
+  if (!ui.agMonth) { const d = new Date(); ui.agMonth = new Date(d.getFullYear(), d.getMonth(), 1); }
+  if (!ui.agMode) ui.agMode = innerWidth < 760 ? "liste" : "mois";
+  const m0 = ui.agMonth, m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
+  $("#agTitle").textContent = m0.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
+  $("#agModes").innerHTML = [["mois", "Mois"], ["liste", "Liste"]].map(([id, l]) => `<button class="tab ${ui.agMode === id ? "on" : ""}" data-agmode="${id}">${l}</button>`).join("");
+  const todayK = toDateInput(new Date());
+  if (ui.agMode === "mois") {
+    const start = new Date(m0); start.setDate(1 - ((m0.getDay() + 6) % 7));
+    const weeks = Math.ceil((((m0.getDay() + 6) % 7) + new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate()) / 7);
+    const end = new Date(start.getTime()); end.setDate(start.getDate() + weeks * 7);
+    const ev = agendaEvents(start, end);
+    const byDay = {}; ev.forEach((x) => (byDay[toDateInput(x.d)] ||= []).push(x));
+    $("#agBody").innerHTML = `<div class="ag-grid">
+      ${["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => `<div class="ag-dow">${d}</div>`).join("")}
+      ${[...Array(weeks * 7)].map((_, i) => {
+        const d = new Date(start); d.setDate(start.getDate() + i);
+        const k = toDateInput(d), list = byDay[k] || [];
+        return `<div class="ag-cell ${d.getMonth() !== m0.getMonth() ? "out" : ""} ${k === todayK ? "today" : ""} ${ui.agDay === k ? "sel" : ""}" data-day="${k}">
+          <span class="ag-n">${d.getDate()}</span>
+          ${list.slice(0, 3).map((x) => agEvHTML(x)).join("")}
+          ${list.length > 3 ? `<button class="ag-more" data-agday="${k}">+${list.length - 3} autre${list.length > 4 ? "s" : ""}</button>` : ""}
+        </div>`;
+      }).join("")}
+    </div>
+    <p class="muted small" style="margin-top:10px">${I("grip-vertical")} Glisse une action ou une date de mise en ligne sur un autre jour pour la déplacer. Clique sur un jour pour voir le détail.</p>`;
+    const dayPanel = $("#agDay");
+    if (ui.agDay) {
+      const list = byDay[ui.agDay] || agendaEvents(new Date(ui.agDay + "T00:00"), new Date(new Date(ui.agDay + "T00:00").getTime() + 86400000));
+      dayPanel.hidden = false;
+      dayPanel.innerHTML = `<div class="panel-head"><h3><span>${I("calendar-days")}</span> ${new Date(ui.agDay + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())}</h3><button class="icon-btn" data-agday-close>${I("x")}</button></div>
+        ${list.length ? `<div class="ag-list">${list.map((x) => agEvHTML(x, true)).join("")}</div>` : `<p class="muted small">Rien de prévu ce jour-là.</p>`}`;
+    } else dayPanel.hidden = true;
+  } else {
+    $("#agDay").hidden = true;
+    const ev = agendaEvents(m0, m1);
+    const byDay = {}; ev.forEach((x) => (byDay[toDateInput(x.d)] ||= []).push(x));
+    const days = Object.keys(byDay).sort();
+    $("#agBody").innerHTML = days.length ? days.map((k) => {
+      const d = new Date(k + "T12:00");
+      return `<div class="ag-lday ${k === todayK ? "today" : ""} ${k < todayK ? "past" : ""}">
+        <div class="ag-lh"><b>${d.getDate()}</b><span>${d.toLocaleDateString("fr-FR", { weekday: "long" })}${k === todayK ? " · aujourd'hui" : ""}</span></div>
+        <div class="ag-list">${byDay[k].map((x) => agEvHTML(x, true)).join("")}</div>
+      </div>`;
+    }).join("") : empty("calendar-days", "Rien de prévu ce mois-ci.", "Ajoute une prochaine action ou une date de mise en ligne dans la fiche d'une commande.");
+    const t = $("#agBody .ag-lday.today") || $("#agBody .ag-lday:not(.past)");
+    if (t && ui.agScroll !== monthKey(m0)) { ui.agScroll = monthKey(m0); setTimeout(() => t.scrollIntoView({ block: "center" }), 50); }
+  }
+}
+document.addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-agnav]");
+  if (nav) { const n = +nav.dataset.agnav; const d = ui.agMonth || new Date(); ui.agMonth = n === 0 ? new Date(new Date().getFullYear(), new Date().getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() + n, 1); ui.agDay = null; renderAgenda(); return; }
+  const md = e.target.closest("[data-agmode]");
+  if (md) { ui.agMode = md.dataset.agmode; renderAgenda(); return; }
+  if (e.target.closest("[data-agday-close]")) { ui.agDay = null; renderAgenda(); return; }
+  const more = e.target.closest("[data-agday]");
+  if (more) { ui.agDay = more.dataset.agday; renderAgenda(); $("#agDay").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+  const cell = e.target.closest(".ag-cell");
+  if (cell && !e.target.closest(".ag-ev")) { ui.agDay = ui.agDay === cell.dataset.day ? null : cell.dataset.day; renderAgenda(); return; }
+  if (e.target.closest("#bellBtn")) { toggleInbox(); return; }
+  if (e.target.closest("[data-inbox-open]")) { toggleInbox(true); return; }
+  const dis = e.target.closest("[data-dismiss]");
+  if (dis) { inboxDis[dis.dataset.dismiss] = Date.now(); saveDis(); renderInbox(); renderToday(); return; }
+  if (e.target.closest("#inboxClear")) { inboxItems().forEach((x) => (inboxDis[x.key] = Date.now())); saveDis(); renderInbox(); renderToday(); toast("Boîte de réception vidée"); return; }
+  const pop = $("#inboxPop");
+  if (pop && !pop.hidden && !e.target.closest("#inboxPop")) toggleInbox(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#inboxPop") && !$("#inboxPop").hidden) toggleInbox(false); });
+// Glisser-déposer dans l'agenda
+document.addEventListener("dragstart", (e) => {
+  const ev = e.target.closest?.("[data-drag]"); if (!ev) return;
+  e.dataTransfer.setData("text/plain", ev.dataset.drag); e.dataTransfer.effectAllowed = "move";
+  ev.classList.add("dragging");
+});
+document.addEventListener("dragend", (e) => { e.target.closest?.("[data-drag]")?.classList.remove("dragging"); $$(".ag-cell.over").forEach((c) => c.classList.remove("over")); });
+document.addEventListener("dragover", (e) => { const c = e.target.closest?.(".ag-cell"); if (!c) return; e.preventDefault(); $$(".ag-cell.over").forEach((x) => x !== c && x.classList.remove("over")); c.classList.add("over"); });
+document.addEventListener("drop", async (e) => {
+  const c = e.target.closest?.(".ag-cell"); if (!c) return;
+  e.preventDefault(); c.classList.remove("over");
+  const [type, id] = (e.dataTransfer.getData("text/plain") || "").split("|");
+  const o = orders.find((x) => x.id === id); if (!o) return;
+  const day = c.dataset.day;
+  try {
+    if (type === "action") {
+      const old = actionInfo(o)?.d || new Date(); const nd = new Date(day + "T00:00"); nd.setHours(old.getHours(), old.getMinutes());
+      await api.update(o.id, { actionDate: toInput(nd) });
+      toast(`Action déplacée au ${nd.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`);
+    } else if (type === "livraison") {
+      await setLivraison(o, day);
+      toast(`Mise en ligne déplacée au ${new Date(day + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`);
+    }
+  } catch { toast("Impossible de déplacer"); }
+});
+
+/* =========================================================
    FICHE COMMANDE
    ========================================================= */
-function openDrawer(id) {
+function openDrawer(id, tab) {
   ui.openId = id;
+  ui.dtab = tab || "projet";
+  if ($("#inboxPop") && !$("#inboxPop").hidden) toggleInbox(false);
   ui.editing = null;
   ui.msgTpl = null;
   ui.files = null;
@@ -1684,7 +2064,7 @@ function openDrawer(id) {
   renderDrawer(true);
   const o = orders.find((x) => x.id === id);
   if (o && !o.vu) api.update(id, { vu: true }).catch(() => {});
-  if (o) setTimeout(() => markRead(orders.find((x) => x.id === id) || o), 1500);
+  if (o && ui.dtab === "client") setTimeout(() => markRead(orders.find((x) => x.id === id) || o), 1500);
 }
 function closeDrawer() {
   if (!ui.openId) return;
@@ -1732,7 +2112,12 @@ function renderDrawer(force = false) {
   if (ui.pendingId === o.id) { ui.pendingId = null; force = true; }
   const keepScroll = force ? 0 : ($(".d-body", panel)?.scrollTop || 0);
   const typing = panel.contains(document.activeElement) && /input|textarea|select/i.test(document.activeElement.tagName);
-  if (!force && (typing || ui.editing === o.id)) { const sg = $(".seg", panel); if (sg) sg.outerHTML = segHTML(o); return; }
+  if (!force && (typing || ui.editing === o.id)) {
+    const sg = $(".seg", panel); if (sg) sg.outerHTML = segHTML(o);
+    const cl = $("#chatList", panel); if (cl) { const atEnd = cl.scrollHeight - cl.scrollTop - cl.clientHeight < 40; cl.innerHTML = chatBubbles(o); if (atEnd) cl.scrollTop = cl.scrollHeight; }
+    const dt = $(".dtabs", panel); if (dt) dt.outerHTML = dtabsHTML(o);
+    return;
+  }
 
   const c = o.client;
   const telRaw = c.tel.replace(/[^\d+]/g, "");
@@ -1767,9 +2152,10 @@ function renderDrawer(force = false) {
         <button data-quote><span>${I("file-text")}</span>Devis PDF</button>
         <button data-copy><span>${I("clipboard")}</span>Copier</button>
       </div>
+      ${dtabsHTML(o)}
     </div>
     <div class="d-body">
-
+      <div class="dpane" data-pane="projet" ${(ui.dtab || "projet") === "projet" ? "" : "hidden"}>
       <div class="box action-box ${a ? a.state : "none"}">
         <h4>${I("calendar")} Prochaine action ${a ? `<span class="act-state ${a.state}">${stateLabel[a.state]}</span>` : `<span class="act-state none">Rien de prévu</span>`}</h4>
         <input class="inp" id="actText" maxlength="140" placeholder="Ex : Rappeler pour valider les couleurs" value="${esc(o.action)}" />
@@ -1786,9 +2172,7 @@ function renderDrawer(force = false) {
         ${a ? `<button class="btn btn-ghost btn-sm btn-block act-done" data-act-done>${I("check")} C'est fait</button>` : ""}
       </div>
 
-      ${espaceBoxHTML(o)}
-
-      ${o.statut === "terminee" ? `<div class="box abo-box" id="aboBox">${aboHTML(o)}</div>` : ""}
+      ${livBoxHTML(o)}
 
       <div class="box">
         <h4>${I("circle-check")} Avancement du projet <span class="steps-count">${p.n}/${p.total}</span></h4>
@@ -1802,14 +2186,26 @@ function renderDrawer(force = false) {
         ${p.n === p.total && o.statut !== "terminee" ? `<button class="btn btn-primary btn-sm btn-block" data-seg="terminee" style="margin-top:12px">${I("party-popper")} Projet terminé : passer en « Terminée »</button>` : ""}
       </div>
 
-      <div class="box suivi-box" id="suiviBox">${suiviHTML(o)}</div>
-
       <div class="box" id="tagsBox">${tagsHTML(o)}</div>
 
-      <div class="box" id="msgBox">${messagesHTML(o)}</div>
-
-      <div class="box" id="formulaBox">${ui.editing === o.id ? editFormulaHTML(o) : formulaHTML(o)}</div>
-
+      <div class="box">
+        <h4>${I("pen-line")} Notes internes <span class="saved" id="savedFlag">Enregistré</span></h4>
+        <textarea class="notes" id="notes" placeholder="Visible seulement par toi : couleurs validées, acompte reçu…">${esc(o.notes)}</textarea>
+      </div>
+      <div class="box">
+        <h4>${I("clock")} Historique</h4>
+        <ul class="timeline">
+          ${[...o.historique].reverse().map((h) => `<li style="--c:${ST[h.statut]?.c || "#999"}"><span class="dot"></span><div><b>${h.note ? esc(h.note) : ST[h.statut]?.label || esc(h.statut)}</b><small>${fmtFull(new Date(h.at))}</small></div></li>`).join("") || `<li style="--c:${ST.nouvelle.c}"><span class="dot"></span><div><b>Commande reçue</b><small>${fmtFull(o.createdAt)}</small></div></li>`}
+        </ul>
+      </div>
+      <div class="box d-danger">
+        <span class="muted small">Mettre à la corbeille (restaurable pendant ${TRASH_DAYS} jours)</span>
+        <button class="btn btn-danger btn-sm" data-delete>${I("trash-2")} Supprimer</button>
+      </div>
+      </div>
+      <div class="dpane" data-pane="client" ${(ui.dtab || "projet") === "client" ? "" : "hidden"}>
+      ${chatHTML(o)}
+      ${espaceBoxHTML(o)}
       <div class="box">
         <h4>${I("user-plus")} Client</h4>
         <dl class="kv">
@@ -1829,23 +2225,24 @@ function renderDrawer(force = false) {
         <h4>${I("message-circle")} ${o.manuel ? "Infos / message" : "Message du client"}</h4>
         <div class="msg">${o.message ? esc(o.message) : '<span class="muted">Aucun détail supplémentaire.</span>'}</div>
       </div>
-      <div class="box">
-        <h4>${I("pen-line")} Notes internes <span class="saved" id="savedFlag">Enregistré</span></h4>
-        <textarea class="notes" id="notes" placeholder="Visible seulement par toi : couleurs validées, acompte reçu…">${esc(o.notes)}</textarea>
+      <div class="box" id="msgBox">${messagesHTML(o)}</div>
       </div>
-      <div class="box">
-        <h4>${I("clock")} Historique</h4>
-        <ul class="timeline">
-          ${[...o.historique].reverse().map((h) => `<li style="--c:${ST[h.statut]?.c || "#999"}"><span class="dot"></span><div><b>${h.note ? esc(h.note) : ST[h.statut]?.label || esc(h.statut)}</b><small>${fmtFull(new Date(h.at))}</small></div></li>`).join("") || `<li style="--c:${ST.nouvelle.c}"><span class="dot"></span><div><b>Commande reçue</b><small>${fmtFull(o.createdAt)}</small></div></li>`}
-        </ul>
+      <div class="dpane" data-pane="suivi" ${(ui.dtab || "projet") === "suivi" ? "" : "hidden"}>
+      <div class="box suivi-box" id="suiviBox">${suiviHTML(o)}</div>
       </div>
-      <div class="box d-danger">
-        <span class="muted small">Mettre à la corbeille (restaurable pendant ${TRASH_DAYS} jours)</span>
-        <button class="btn btn-danger btn-sm" data-delete>${I("trash-2")} Supprimer</button>
+      <div class="dpane" data-pane="argent" ${(ui.dtab || "projet") === "argent" ? "" : "hidden"}>
+      <div class="box" id="formulaBox">${ui.editing === o.id ? editFormulaHTML(o) : formulaHTML(o)}</div>
+      ${o.statut === "terminee" ? `<div class="box abo-box" id="aboBox">${aboHTML(o)}</div>` : ""}
+      ${o.statut !== "terminee" ? `<p class="muted small" style="padding:4px 6px">L'abonnement, les paiements mois par mois et les factures apparaîtront ici quand la commande passera en « Terminée ».</p>` : ""}
       </div>
     </div>`;
 
   $(".d-body", panel).scrollTop = keepScroll;
+  const chl = $("#chatList", panel); if (chl) chl.scrollTop = chl.scrollHeight;
+  if (ui.dtab === "client" && (o.retoursClient.some((r) => !r.lu) || o.messages.some((m) => !m.lu))) {
+    clearTimeout(ui.mrT);
+    ui.mrT = setTimeout(() => { const x = orders.find((y) => y.id === o.id); if (x && ui.openId === x.id && ui.dtab === "client") markRead(x); }, 1500);
+  }
   let t;
   $("#notes").addEventListener("input", (e) => {
     clearTimeout(t);
@@ -1970,7 +2367,7 @@ $("#drawerPanel").addEventListener("click", async (e) => {
         if ((ui.updType || "") === "launch") confetti();
         toast("Publié sur la page du client");
       } else if (act === "links") {
-        const suivi = { ...o.suivi, maquetteUrl: $("#svMaquette").value.trim(), siteUrl: $("#svSite").value.trim() };
+        const suivi = { ...o.suivi, siteUrl: $("#svSite").value.trim() };
         await api.update(o.id, { suivi }); syncSuivi(o, { suivi }); toast("Liens enregistrés");
       } else if (act === "off") {
         if (!sv.dataset.confirm) { sv.dataset.confirm = "1"; sv.textContent = "Confirmer : le lien ne marchera plus"; return; }
