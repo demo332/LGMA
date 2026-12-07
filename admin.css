@@ -669,3 +669,75 @@ html.is-app .sidebar { padding-bottom: max(env(safe-area-inset-bottom, 0px), 14p
   .side-nav button { padding: 7px 2px; }
 }
 body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner, body[data-view="settings"] .sec-banner { display: none !important; }
+
+/* =========================================================
+   V5 — Étiquettes, factures, page de suivi, chargement, confettis
+   ========================================================= */
+/* Étiquettes */
+.tag-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap;
+  color: hsl(var(--th) 90% 78%); background: hsl(var(--th) 70% 45% / .16); border: 1px solid hsl(var(--th) 70% 55% / .35); }
+.tag-chip.more { --th: 240; color: var(--muted); }
+.tag-line { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.card .tag-line { margin: -2px 0 8px; }
+.tag-edit { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 24px; align-items: center; }
+.tag-edit .tag-chip { font-size: 12.5px; padding: 4px 6px 4px 11px; }
+.tag-x { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1; color: inherit; opacity: .7; }
+.tag-x:hover { opacity: 1; background: rgba(255,255,255,.12); }
+.tag-add { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tag-sug { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: hsl(var(--th) 80% 75%); border: 1px dashed hsl(var(--th) 70% 55% / .45); transition: .15s; }
+.tag-sug:hover { border-style: solid; background: hsl(var(--th) 70% 45% / .14); }
+.tag-new { display: flex; gap: 8px; } .tag-new .inp { flex: 1; }
+
+/* Factures */
+.inv-list { display: grid; gap: 2px; }
+.inv-row { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-radius: 10px; }
+.inv-row + .inv-row { border-top: 1px solid var(--line); }
+.inv-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none; background: rgba(52,211,153,.12); color: #6ee7b7; }
+.inv-ic .ico { width: 16px; height: 16px; }
+.inv-main { flex: 1; min-width: 0; } .inv-main b { display: block; font-size: 13.5px; } .inv-main small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-amt { font-family: var(--font-d); font-size: 15px; white-space: nowrap; }
+.inv-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.inv-stats div { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.inv-stats small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; }
+.inv-stats b { font-family: var(--font-d); font-size: 22px; }
+#invoicesPanel .panel-head h3 > span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgba(52,211,153,.14); color: #6ee7b7; }
+.inp-inline { padding: 6px 10px; font-size: 13.5px; }
+
+/* Page de suivi (dans la fiche) */
+.suivi-box { border-color: rgba(34,211,238,.3); background: linear-gradient(180deg, rgba(34,211,238,.06), rgba(255,255,255,.015)); }
+.sv-link { display: flex; gap: 6px; } .sv-link .inp { flex: 1; font-size: 12.5px; color: #a5f3fc; }
+.sv-link a.icon-btn { color: var(--text); }
+.sv-send { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.sv-sub { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+.sv-types { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sv-type { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line2); transition: .15s; }
+.sv-type .ico { width: 13px; height: 13px; color: var(--c); }
+.sv-type.on { color: #0a0a0f; background: var(--c); border-color: var(--c); } .sv-type.on .ico { color: #0a0a0f; }
+.suivi-box .inp + .inp, .suivi-box textarea.inp { margin-top: 8px; }
+.suivi-box [data-suivi="post"] { margin-top: 8px; }
+.sv-field { display: grid; gap: 5px; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; color: #cfcfe0; }
+.sv-list { list-style: none; display: grid; gap: 8px; }
+.sv-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.sv-dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.sv-dot .ico { width: 15px; height: 15px; }
+.sv-list li > div { flex: 1; min-width: 0; } .sv-list b { font-size: 13.5px; } .sv-list p { font-size: 12.5px; color: #cfcfe0; margin-top: 2px; white-space: pre-wrap; } .sv-list small { font-size: 11.5px; color: var(--muted); }
+.sv-list .icon-btn { width: 30px; height: 30px; } .sv-list .icon-btn .ico { width: 14px; height: 14px; }
+.sv-danger { margin-top: 14px; text-align: right; }
+.link.danger { color: #fca5a5; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Squelettes de chargement */
+.sk { position: relative; overflow: hidden; border-radius: 14px; background: rgba(255,255,255,.05); }
+.sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent); animation: shimmer 1.3s infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+.sk-kpi { height: 118px; border-radius: 18px; }
+.sk-row { display: flex; align-items: center; gap: 12px; padding: 12px 10px; }
+.sk-ic { width: 38px; height: 38px; border-radius: 11px; flex: none; }
+.sk-lines { flex: 1; display: grid; gap: 7px; } .sk-l1 { height: 12px; width: 55%; border-radius: 6px; } .sk-l2 { height: 10px; width: 35%; border-radius: 6px; }
+.sk-chart { height: 150px; }
+.sk-card { height: 96px; }
+#rows .sk-row { border-top: 1px solid var(--line); padding: 16px 18px; }
+
+/* Confettis */
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 500; }
+
+@media (max-width: 700px) { .inv-stats { grid-template-columns: 1fr 1fr; } .inv-stats div:last-child { grid-column: 1 / -1; } }
