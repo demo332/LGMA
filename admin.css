@@ -609,3 +609,28 @@ a.btn-ghost { color: var(--text); }
     .drawer-panel { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
   }
 }
+
+/* Mode appli (écran d'accueil) : toujours laisser la place à la barre d'état */
+html.is-app .main { padding-top: max(env(safe-area-inset-top, 0px), 54px) !important; }
+html.is-app .drawer-panel { padding-top: max(env(safe-area-inset-top, 0px), 48px); }
+html.is-app .login { padding-top: max(env(safe-area-inset-top, 0px), 54px); }
+html.is-app .sidebar { padding-bottom: max(env(safe-area-inset-bottom, 0px), 14px) !important; }
+@media (min-width: 981px) { html.is-app .main { padding-top: 22px !important; } }
+
+/* Bas de la barre latérale (PC) : compte + sécurité + déconnexion */
+.side-foot { display: grid; gap: 10px; padding: 12px; }
+.side-foot .me { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.me-txt { min-width: 0; flex: 1; }
+.me-txt b { display: block; font-size: 13.5px; }
+.me-txt small { display: block; max-width: none !important; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-actions { display: flex; gap: 6px; }
+.me-sec { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+  color: #fca5a5; border: 1px solid rgba(248,113,113,.35); background: rgba(248,113,113,.06); transition: .2s; }
+.me-sec:hover { background: rgba(248,113,113,.12); }
+.me-sec.on { color: #6ee7b7; border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.06); }
+.me-sec.on:hover { background: rgba(52,211,153,.12); }
+.me-sec > span[data-ico] { display: flex; } .me-sec .ico { width: 15px; height: 15px; }
+.sec-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.me-sec { overflow: hidden; }
+.me-actions { min-width: 0; }
+.me-actions .icon-btn { width: 36px; height: auto; min-height: 34px; }
