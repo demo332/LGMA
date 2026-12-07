@@ -141,6 +141,8 @@ async function firebaseApi() {
       },
       finish: (secret, code) => auth.multiFactor(a.currentUser).enroll(auth.TotpMultiFactorGenerator.assertionForEnrollment(secret, code), "Téléphone"),
       remove: (f) => auth.multiFactor(a.currentUser).unenroll(f),
+      sendVerify: () => auth.sendEmailVerification(a.currentUser),
+      reload: () => a.currentUser.reload(),
     },
     logout: () => { unsub?.(); return auth.signOut(a); },
     listen(onData, onError) {
@@ -249,6 +251,7 @@ const LOGIN_ERRORS = {
   "auth/totp-challenge-timeout": "Le délai est dépassé. Reconnecte-toi.",
   "auth/requires-recent-login": "Par sécurité, reconnecte-toi puis recommence.",
   "need-code": "Entre aussi le code de ton appli d'authentification.",
+  "auth/unverified-email": "Ton adresse e-mail doit d'abord être vérifiée. Clique sur « Envoyer l'e-mail de vérification », ouvre le lien reçu, puis reviens ici.",
 };
 let pendingMfa = null;
 function showCodeStep(show) {
@@ -309,6 +312,7 @@ function startApp(user) {
       if (firstLoad && !api.demo) purgeTrash(list);
       firstLoad = false;
       knownIds = new Set(list.map((o) => o.id));
+      $("#accessBox").hidden = true;
       allOrders = list;
       orders = list.filter((o) => !o.supprime);
       trash = list.filter((o) => o.supprime).sort((a, b) => b.supprimeLe - a.supprimeLe);
@@ -319,7 +323,15 @@ function startApp(user) {
       console.error(err);
       $("#livePill").classList.add("off");
       if (err.code === "permission-denied") {
-        $("#view-overview").innerHTML = `<div class="panel empty-state"><span class="es-ic">${I("lock")}</span>Ce compte n'a pas accès aux commandes.<br/>Ajoute cet UID dans les règles Firestore (<code>firestore.rules</code>) :<br/><br/><code style="font-size:14px;user-select:all">${esc(user.uid)}</code></div>`;
+        // On vide les anciennes données et on explique quoi faire, sans casser l'accueil
+        allOrders = []; orders = []; trash = [];
+        const mfaAccount = api.mfa && api.mfa.factors().length;
+        $("#accessBox").hidden = false;
+        $("#accessBox").innerHTML = mfaAccount
+          ? `<span class="es-ic">${I("lock")}</span><div><b>Reconnecte-toi avec ton code</b><p>Ta session actuelle a été ouverte sans le code de ton appli d'authentification : par sécurité, la base de données la refuse.</p><button class="btn btn-primary btn-sm js-relogin">${I("log-out")} Se reconnecter</button></div>`
+          : `<span class="es-ic">${I("lock")}</span><div><b>Accès refusé par la base de données</b><p>Soit ce compte n'est pas dans les règles Firestore (UID : <code style="user-select:all">${esc(user.uid)}</code>), soit les règles exigent la double authentification : active-la avec le cadenas, puis reconnecte-toi.</p><button class="btn btn-primary btn-sm js-relogin">${I("log-out")} Se reconnecter</button></div>`;
+        $$("#accessBox .js-relogin").forEach((b) => b.addEventListener("click", () => api.logout()));
+        renderAll();
       } else toast("Erreur de connexion à la base : " + (err.code || err.message));
     }
   );
@@ -1433,7 +1445,7 @@ function loadQR() {
 }
 function openSecurity() {
   ui.openId = "__sec"; ui.editing = null;
-  sec.step = "home"; sec.err = ""; sec.secret = null;
+  sec.step = "home"; sec.err = ""; sec.secret = null; sec.needVerify = false; sec.info = "";
   $("#drawer").classList.add("open");
   $("#drawer").setAttribute("aria-hidden", "false");
   document.body.classList.add("lock");
@@ -1496,7 +1508,10 @@ function renderSecurity() {
       <p style="margin-top:10px"><b>Dernière étape :</b> mets à jour les règles Firestore avec le nouveau fichier <code>firestore.rules</code> que je t'ai envoyé, pour que la base refuse tout accès sans le code.</p>
       <button class="btn btn-primary btn-block" data-close style="margin-top:14px">Terminer</button></div>`;
   }
-  $("#drawerPanel").innerHTML = head + `<div class="d-body">${sec.err ? `<div class="sec-err">${esc(sec.err)}</div>` : ""}${body}
+  const verifyBox = sec.needVerify || sec.info ? `<div class="box sec-warn"><h4>${I("mail")} Vérifier ton adresse e-mail</h4>
+      ${sec.info ? `<p>${esc(sec.info)}</p>` : `<p>Firebase demande une adresse e-mail vérifiée avant d'activer le code.</p>`}
+      <div class="sec-form"><button class="btn btn-primary btn-sm" data-sec="sendverify">${I("send")} Envoyer l'e-mail de vérification</button><button class="btn btn-ghost btn-sm" data-sec="checkverify">${I("check")} J'ai vérifié mon e-mail</button></div></div>` : "";
+  $("#drawerPanel").innerHTML = head + `<div class="d-body">${sec.err ? `<div class="sec-err">${esc(sec.err)}</div>` : ""}${verifyBox}${body}
     <div class="box"><h4>${I("circle-alert")} Téléphone perdu ?</h4><p class="muted small">Va dans la console Firebase → Authentication → Utilisateurs → ton compte → « Désactiver l'authentification multifacteur ». Tu pourras te reconnecter avec ton seul mot de passe, puis la réactiver.</p></div>
   </div>`;
   if (sec.step === "scan") loadQR().then((qr) => { const q = qr(0, "M"); q.addData(sec.url); q.make(); $("#qrBox").innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); }).catch(() => { $("#qrBox").innerHTML = `<span class="muted small">QR code indisponible : utilise la clé ci-dessous.</span>`; });
@@ -1508,7 +1523,7 @@ $("#drawerPanel").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-sec]"); if (!b) return;
   const act = b.dataset.sec;
   const setBusy = (t) => { b.disabled = true; b.dataset.label = b.innerHTML; b.textContent = t; };
-  const fail = (err) => { sec.err = LOGIN_ERRORS[err.code] || (err.message ? "Erreur : " + err.message : "Une erreur est survenue."); renderSecurity(); };
+  const fail = (err) => { sec.err = LOGIN_ERRORS[err.code] || (err.message ? "Erreur : " + err.message : "Une erreur est survenue."); sec.needVerify = err.code === "auth/unverified-email"; renderSecurity(); };
   sec.err = "";
   try {
     if (act === "start") {
@@ -1524,6 +1539,8 @@ $("#drawerPanel").addEventListener("click", async (e) => {
       await api.mfa.finish(sec.secret, code);
       sec.step = "done"; sec.secret = null; updateSecurityBadge(); renderSecurity(); toast("Double authentification activée");
     } else if (act === "cancel") { sec.step = "home"; sec.secret = null; renderSecurity(); }
+    else if (act === "sendverify") { setBusy("Envoi…"); await api.mfa.sendVerify(); sec.err = ""; sec.info = "E-mail envoyé ! Ouvre le lien reçu (regarde aussi les spams), puis clique sur « J'ai vérifié mon e-mail »."; renderSecurity(); }
+    else if (act === "checkverify") { setBusy("Vérification…"); await api.mfa.reload(); sec.needVerify = false; sec.info = ""; sec.step = "home"; renderSecurity(); toast("Compte mis à jour : tu peux activer la double authentification"); }
     else if (act === "copykey") { navigator.clipboard?.writeText(sec.key).then(() => toast("Clé copiée")); }
     else if (act === "disable") {
       const pass = $("#secPass").value, code = $("#secCode").value.replace(/\D/g, "");
