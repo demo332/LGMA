@@ -97,6 +97,12 @@ function normalize(id, d) {
     tags: Array.isArray(d.tags) ? d.tags : [],
     factures: Array.isArray(d.factures) ? d.factures : [],
     suivi: d.suivi && typeof d.suivi === "object" ? { updates: [], maquetteUrl: "", siteUrl: "", ...d.suivi } : null,
+    retoursClient: Array.isArray(d.retoursClient) ? d.retoursClient : [],
+    tickets: Array.isArray(d.tickets) ? d.tickets : [],
+    contenus: d.contenus && typeof d.contenus === "object" ? d.contenus : null,
+    avis: d.avis && typeof d.avis === "object" ? d.avis : null,
+    validation: d.validation && typeof d.validation === "object" ? d.validation : null,
+    relances: Array.isArray(d.relances) ? d.relances : [],
   };
 }
 
@@ -111,7 +117,7 @@ async function firebaseApi() {
   const app = initializeApp(window.FIREBASE_CONFIG);
   const a = auth.getAuth(app);
   const db = fs.getFirestore(app);
-  let unsub = null;
+  let unsub = null, unsubR = null;
   return {
     demo: false,
     onUser: (cb) => auth.onAuthStateChanged(a, cb),
@@ -150,7 +156,7 @@ async function firebaseApi() {
       sendVerify: () => auth.sendEmailVerification(a.currentUser),
       reload: () => a.currentUser.reload(),
     },
-    logout: () => { unsub?.(); return auth.signOut(a); },
+    logout: () => { unsub?.(); unsubR?.(); return auth.signOut(a); },
     listen(onData, onError) {
       const q = fs.query(fs.collection(db, "commandes"), fs.orderBy("createdAt", "desc"));
       unsub = fs.onSnapshot(q, (snap) => onData(snap.docs.map((d) => normalize(d.id, d.data()))), onError);
@@ -160,6 +166,21 @@ async function firebaseApi() {
     create: async (data) => (await fs.addDoc(fs.collection(db, "commandes"), { ...data, createdAt: fs.serverTimestamp() })).id,
     setSuivi: (token, data) => fs.setDoc(fs.doc(db, "suivi", token), data),
     delSuivi: (token) => fs.deleteDoc(fs.doc(db, "suivi", token)),
+    // Retours envoyés par les clients depuis leur page de suivi
+    listenRetours(cb) {
+      unsubR = fs.onSnapshot(fs.collection(db, "retours"), (snap) => cb(snap.docs.map((d) => { const x = d.data(); return { ...x, id: d.id, createdAt: x.createdAt?.toMillis ? x.createdAt.toMillis() : Date.now() }; })), (err) => console.warn("retours :", err.code));
+    },
+    delRetour: (id) => fs.deleteDoc(fs.doc(db, "retours", id)),
+    async listFichiers(token) {
+      const snap = await fs.getDocs(fs.query(fs.collection(db, "fichiers"), fs.where("token", "==", token)));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.role === "logo" ? -1 : 0) - (b.role === "logo" ? -1 : 0));
+    },
+    async delFichiers(token) {
+      const snap = await fs.getDocs(fs.query(fs.collection(db, "fichiers"), fs.where("token", "==", token)));
+      await Promise.allSettled(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+    },
+    setAvis: (id, data) => fs.setDoc(fs.doc(db, "avis", id), data),
+    delAvis: (id) => fs.deleteDoc(fs.doc(db, "avis", id)),
   };
 }
 
@@ -194,6 +215,7 @@ function demoApi() {
       const cur = monthKey(new Date());
       while (k < cur) { paiements[k] = Date.now(); k = addMonths(k, 1); }
       if (i % 3 === 0) paiements[cur] = Date.now();
+      if (i === 12) { delete paiements[addMonths(cur, -1)]; delete paiements[cur]; }
       abo = { debut: toDateInput(debut), fin: "", paiements };
     }
     return normalize("demo" + i, {
@@ -212,7 +234,20 @@ function demoApi() {
       suivi: i === 13 ? { token: "demo-suivi-rayan", maquetteUrl: "https://exemple.fr/maquette", siteUrl: "", updates: [
         { id: "u1", type: "design", titre: "Maquette d'accueil terminée", texte: "On a finalisé la page d'accueil avec vos couleurs. Vous recevrez le lien de la maquette cette semaine.", at: Date.now() - 2 * D },
         { id: "u2", type: "action", titre: "On a besoin de vos photos", texte: "Pouvez-vous nous envoyer 5 à 10 photos de votre salon ?", at: Date.now() - 5 * 3600000 },
-      ] } : null,
+      ] } : i === 5 ? { token: "demo-suivi-mehdi", maquetteUrl: "", siteUrl: "https://exemple.fr", updates: [{ id: "u1", type: "launch", titre: "Votre site est en ligne 🎉", texte: "Merci pour votre confiance !", at: Date.now() - 60 * D }] } : null,
+      ...(i === 5 ? {
+        tickets: [
+          { id: "tk1", titre: "Changer les horaires du samedi", texte: "Le samedi on ouvre maintenant de 9h à 13h.", urgence: "normal", statut: "en_cours", at: Date.now() - 2 * D, majLe: Date.now() - D, reponse: "C'est noté, on le fait aujourd'hui !" },
+          { id: "tk2", titre: "Ajouter la nouvelle carte", texte: "Je vous ai envoyé le PDF par mail.", urgence: "normal", statut: "fait", at: Date.now() - 20 * D, majLe: Date.now() - 18 * D, reponse: "" },
+        ],
+        avis: { note: 5, texte: "Super travail, très réactifs et le site est magnifique. Je recommande !", nom: "Mehdi R.", publier: true, at: Date.now() - 50 * D, statut: "attente" },
+        retoursClient: [
+          { id: "r1", type: "avis", at: Date.now() - 50 * D, lu: true, note: 5, texte: "Super travail, très réactifs et le site est magnifique. Je recommande !", nom: "Mehdi R.", publier: true },
+          { id: "r2", type: "ticket", at: Date.now() - 2 * D, lu: true, titre: "Changer les horaires du samedi", texte: "Le samedi on ouvre maintenant de 9h à 13h.", urgence: "normal" },
+        ],
+        relances: [],
+      } : {}),
+      ...(i === 12 ? { relances: [{ at: Date.now() - 8 * D, niveau: 1, canal: "mail" }] } : {}),
     });
   });
   let cb = null;
@@ -229,6 +264,21 @@ function demoApi() {
     async create(data) { const id = "demo" + Date.now(); list.push(normalize(id, { ...data, createdAt: new Date() })); setTimeout(emit, 150); return id; },
     async setSuivi(token, data) { (window.__suivi ||= {})[token] = data; },
     async delSuivi(token) { delete (window.__suivi || {})[token]; },
+    listenRetours(f) {
+      // Simulation : deux retours clients arrivent quelques secondes après l'ouverture
+      setTimeout(() => f([
+        { id: "demoR1", token: "demo-suivi-rayan", type: "contenus", createdAt: Date.now() - 60000, nbFichiers: 3, champs: { horaires: "Mar–Sam : 10h–19h\nDimanche & lundi : fermé", prestations: "Piercing oreille : 25 €\nPiercing nez : 30 €\nBijou titane : dès 15 €", couleurs: "Noir, blanc et une touche de rose", reseaux: "Instagram : @rayan.piercing" } },
+        { id: "demoR2", token: "demo-suivi-mehdi", type: "ticket", createdAt: Date.now() - 30000, titre: "Mettre une promo de Noël", texte: "-20 % sur tous les menus du 15 au 31 décembre, avec une bannière en haut du site.", urgence: "urgent" },
+      ]), 2500);
+    },
+    async delRetour() {},
+    async listFichiers() {
+      const mk = (txt, c1, c2) => { const cv = document.createElement("canvas"); cv.width = 320; cv.height = 240; const x = cv.getContext("2d"); const g = x.createLinearGradient(0, 0, 320, 240); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, 0, 320, 240); x.fillStyle = "#fff"; x.font = "bold 28px sans-serif"; x.textAlign = "center"; x.fillText(txt, 160, 130); return cv.toDataURL("image/jpeg", .8); };
+      return [{ id: "f1", nom: "logo.png", role: "logo", data: mk("LOGO", "#111", "#e11d48") }, { id: "f2", nom: "salon-1.jpg", role: "photo", data: mk("Photo 1", "#7c3aed", "#22d3ee") }, { id: "f3", nom: "salon-2.jpg", role: "photo", data: mk("Photo 2", "#f59e0b", "#ef4444") }];
+    },
+    async delFichiers() {},
+    async setAvis(id, data) { (window.__avis ||= {})[id] = data; },
+    async delAvis(id) { delete (window.__avis || {})[id]; },
   };
 }
 
@@ -337,6 +387,8 @@ function startApp(user) {
       trash = list.filter((o) => o.supprime).sort((a, b) => b.supprimeLe - a.supprimeLe);
       $("#livePill").classList.remove("off");
       renderAll();
+      processRetours();
+      autoSyncSuivis();
     },
     (err) => {
       console.error(err);
@@ -355,13 +407,19 @@ function startApp(user) {
       } else toast("Erreur de connexion à la base : " + (err.code || err.message));
     }
   );
+  api.listenRetours?.(onRetours);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
   const limit = Date.now() - TRASH_DAYS * 86400000;
-  list.filter((o) => o.supprime && o.supprimeLe && o.supprimeLe < limit).forEach((o) => { if (o.suivi?.token) api.delSuivi(o.suivi.token).catch(() => {}); api.remove(o.id).catch(() => {}); });
+  list.filter((o) => o.supprime && o.supprimeLe && o.supprimeLe < limit).forEach((o) => { cleanupOrder(o); api.remove(o.id).catch(() => {}); });
 }
 
+// Efface tout ce qui est lié à une commande supprimée définitivement
+function cleanupOrder(o) {
+  if (o.suivi?.token) { api.delSuivi(o.suivi.token).catch(() => {}); api.delFichiers?.(o.suivi.token).catch(() => {}); }
+  if (o.avis?.statut === "publie") api.delAvis?.(o.id).catch(() => {});
+}
 function ding() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -379,12 +437,13 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "clients", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "clients", "requests", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
+  requests: ["Demandes clients", "Retours, modifications et avis envoyés depuis l'espace client"],
   stats: ["Statistiques", "Comment tourne ton activité"],
   trash: ["Corbeille", `Les commandes supprimées sont effacées définitivement après ${TRASH_DAYS} jours`],
   settings: ["Réglages", "Ton compte, la sécurité et l'appli"],
@@ -469,6 +528,8 @@ function renderSkeleton() {
   if ($("#clientKpis")) $("#clientKpis").innerHTML = sk(4, "sk-kpi");
   if ($("#clientRows")) $("#clientRows").innerHTML = rowSk(4);
   if ($("#statsKpis")) $("#statsKpis").innerHTML = sk(5, "sk-kpi");
+  if ($("#reqKpis")) $("#reqKpis").innerHTML = sk(4, "sk-kpi");
+  ["#feedList", "#avisList", "#ticketList"].forEach((id) => $(id) && ($(id).innerHTML = rowSk(3)));
 }
 function renderAll() {
   if (ui.loading) { renderSkeleton(); return; }
@@ -481,11 +542,14 @@ function renderAll() {
   const lateClients = clientRows().filter((r) => r.state === "retard").length;
   $("#badgeClients").textContent = lateClients || "";
   $("#badgeTrash").textContent = trash.length || "";
+  const unread = unreadCount();
+  $("#badgeReq").textContent = unread || "";
   document.title = (unseen ? `(${unseen}) ` : "") + "Admin · LGMA";
   if (ui.view === "overview") renderOverview(counts);
   if (ui.view === "list") renderList(counts);
   if (ui.view === "kanban") renderKanban();
   if (ui.view === "clients") renderClients();
+  if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
   if (ui.view === "stats") renderStats();
   if (ui.view === "trash") renderTrash();
   if (ui.view === "settings") renderSettings();
@@ -556,6 +620,7 @@ function renderOverview(counts) {
   const opt = {};
   orders.forEach((o) => o.options.forEach((x) => { opt[x.name] = (opt[x.name] || 0) + 1; }));
   $("#topOptions").innerHTML = hbars(Object.entries(opt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => [I("puzzle"), k, n]));
+  renderLatePanel();
 }
 function hbars(entries, fmt = (n) => n) {
   const m = Math.max(1, ...entries.map((e) => e[2]));
@@ -878,7 +943,7 @@ document.addEventListener("click", async (e) => {
   if (purge) {
     if (!purge.dataset.confirm) { purge.dataset.confirm = "1"; purge.textContent = "Confirmer ?"; setTimeout(() => { if (purge.isConnected) { delete purge.dataset.confirm; purge.innerHTML = `${I("trash-2")} Supprimer`; } }, 3500); return; }
     const po = trash.find((x) => x.id === purge.dataset.purge);
-    if (po?.suivi?.token) api.delSuivi(po.suivi.token).catch(() => {});
+    if (po) cleanupOrder(po);
     try { await api.remove(purge.dataset.purge); toast("Supprimée définitivement"); } catch { toast("Suppression impossible"); }
     return;
   }
@@ -887,7 +952,7 @@ document.addEventListener("click", async (e) => {
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = `Confirmer : supprimer ${trash.length} commande(s) ?`; setTimeout(() => { if (b.isConnected) { delete b.dataset.confirm; b.innerHTML = `${I("trash-2")} Vider la corbeille`; } }, 4000); return; }
     delete b.dataset.confirm; b.innerHTML = `${I("trash-2")} Vider la corbeille`;
     const n = trash.length;
-    trash.forEach((o) => o.suivi?.token && api.delSuivi(o.suivi.token).catch(() => {}));
+    trash.forEach(cleanupOrder);
     await Promise.allSettled(trash.map((o) => api.remove(o.id)));
     toast(`${n} commande(s) supprimée(s) définitivement`);
     return;
@@ -987,7 +1052,11 @@ const TEMPLATES = [
   { id: "enligne", label: "Site en ligne", icon: "party-popper", subject: "Votre site est en ligne !",
     body: "Bonjour {prenom},\n\nVotre site est officiellement en ligne :\n[ADRESSE DU SITE]\n\nN'hésitez pas à le partager sur vos réseaux et avec vos clients. Pour toute modification (horaires, tarifs, photos…), il suffit de nous écrire.\n\nMerci pour votre confiance,\n{signature}" },
   { id: "paiement", label: "Rappel de paiement", icon: "wallet", subject: "Votre abonnement LGMA",
-    body: "Bonjour {prenom},\n\nPetit rappel : le paiement de votre abonnement mensuel de {total} € n'a pas encore été reçu ce mois-ci.\n\nPourriez-vous vérifier de votre côté ? Si c'est déjà fait, merci d'ignorer ce message.\n\nBonne journée,\n{signature}" },
+    body: "Bonjour {prenom},\n\nPetit rappel : le paiement de votre abonnement mensuel ({mois_retard}) n'a pas encore été reçu. Montant : {montant_du} €.\n\nPourriez-vous vérifier de votre côté ? Si c'est déjà fait, merci d'ignorer ce message.\n\nBonne journée,\n{signature}" },
+  { id: "paiement2", label: "2e relance paiement", icon: "wallet", subject: "Relance : votre abonnement LGMA",
+    body: "Bonjour {prenom},\n\nSauf erreur de notre part, nous n'avons toujours pas reçu le paiement de votre abonnement ({mois_retard}), soit {montant_du} €.\n\nMerci de procéder au règlement dès que possible. Si vous rencontrez une difficulté, n'hésitez pas à nous en parler, on trouvera une solution ensemble.\n\nCordialement,\n{signature}" },
+  { id: "paiement3", label: "Dernière relance", icon: "circle-alert", subject: "Dernière relance avant suspension de votre site",
+    body: "Bonjour {prenom},\n\nMalgré nos précédents messages, le paiement de votre abonnement ({mois_retard}) reste impayé : {montant_du} €.\n\nSans règlement sous 7 jours, nous serons malheureusement obligés de suspendre votre site et son hébergement.\n\nNous préférerions évidemment l'éviter : contactez-nous si besoin pour trouver un arrangement.\n\nCordialement,\n{signature}" },
   { id: "suivi", label: "Lien de suivi", icon: "eye", subject: "Suivez la création de votre site en direct",
     body: "Bonjour {prenom},\n\nBonne nouvelle : vous pouvez maintenant suivre l'avancement de votre site en temps réel sur cette page :\n{lien_suivi}\n\nOn y publie chaque étape et chaque nouveauté. Gardez ce lien précieusement, il est personnel.\n\nÀ très vite,\n{signature}" },
   { id: "avis", label: "Demande d'avis", icon: "star", subject: "Votre avis compte pour nous",
@@ -996,7 +1065,9 @@ const TEMPLATES = [
 function fillTemplate(t, o) {
   const vars = {
     prenom: o.client.nom.split(/\s+/)[0] || "", nom: o.client.nom, entreprise: o.client.entreprise || o.client.nom,
-    activite: o.client.entreprise || o.business.name.toLowerCase(), total: euro(o.total), lien_suivi: o.suivi?.token ? suiviUrl(o.suivi.token) : "[crée d'abord la page de suivi dans la fiche]", signature: "L'équipe LGMA" + (COMPANY.site ? `\n${COMPANY.site}` : ""),
+    activite: o.client.entreprise || o.business.name.toLowerCase(), total: euro(o.total),
+    mois_retard: (() => { const l = o.statut === "terminee" ? lateMonthsOf(o) : []; return l.length ? l.map((k) => monthLabel(k, true)).join(", ") : monthLabel(monthKey(new Date()), true); })(),
+    montant_du: euro(o.statut === "terminee" ? Math.max(1, lateMonthsOf(o).length) * o.total : o.total), lien_suivi: o.suivi?.token ? suiviUrl(o.suivi.token) : "[crée d'abord la page de suivi dans la fiche]", signature: "L'équipe LGMA" + (COMPANY.site ? `\n${COMPANY.site}` : ""),
   };
   const r = (s) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   return { subject: r(t.subject), body: r(t.body) };
@@ -1239,6 +1310,17 @@ function buildSuivi(o) {
     maquetteUrl: sv.maquetteUrl || "", siteUrl: sv.siteUrl || "",
     debut: o.createdAt.getTime(), majLe: Date.now(),
     contact: { email: COMPANY.email || "", site: COMPANY.site || "" },
+    validation: o.validation || null,
+    contenus: o.contenus ? { at: o.contenus.at, envois: o.contenus.envois || 1 } : null,
+    avisDonne: !!o.avis,
+    tickets: [...o.tickets].sort((a, b) => b.at - a.at).slice(0, 30).map((t) => ({ id: t.id, titre: t.titre, texte: t.texte || "", urgence: t.urgence || "normal", statut: t.statut, at: t.at, majLe: t.majLe || t.at, reponse: t.reponse || "" })),
+    espace: o.statut === "terminee" ? (() => {
+      const r = clientRows().find((x) => x.o.id === o.id);
+      const late = lateMonthsOf(o);
+      return { formule: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total,
+        debut: r?.abo.debut || "", fin: r?.abo.fin || "", actif: !!r?.active, prochain: r?.next ? r.next.getTime() : null, retard: late.map((k) => monthLabel(k, true)) };
+    })() : null,
+    factures: [...o.factures].sort((a, b) => b.emiseLe - a.emiseLe).slice(0, 36),
   };
 }
 function syncSuivi(o, patch = {}) {
@@ -1296,18 +1378,313 @@ function confetti() {
 }
 
 /* =========================================================
+   ESPACE CLIENT : retours envoyés depuis la page de suivi
+   (validation de maquette, contenus, avis, demandes de modif)
+   ========================================================= */
+let rawRetours = [];
+const retoursEnCours = new Set();
+const RETOUR_LABEL = { validation: "Maquette", contenus: "Contenus", avis: "Avis", ticket: "Demande de modif" };
+const RETOUR_ICON = { validation: "palette", contenus: "inbox", avis: "star", ticket: "wrench" };
+const TICKET_ST = { recu: { label: "Reçue", c: "#c6ff3d", icon: "inbox" }, en_cours: { label: "En cours", c: "#a78bfa", icon: "hammer" }, fait: { label: "Faite", c: "#34d399", icon: "circle-check" } };
+const firstName = (o) => (o.client.nom || "").split(/\s+/)[0] || o.client.nom || "Le client";
+
+function onRetours(list) { rawRetours = list; processRetours(); }
+async function processRetours() {
+  if (firstLoad || !api || !rawRetours.length) return;
+  for (const r of [...rawRetours].sort((a, b) => a.createdAt - b.createdAt)) {
+    if (retoursEnCours.has(r.id)) continue;
+    retoursEnCours.add(r.id);
+    const o = allOrders.find((x) => x.suivi?.token === r.token);
+    try {
+      if (o && !o.retoursClient.some((x) => x.id === r.id)) await applyRetour(o, r);
+      await api.delRetour(r.id);
+    } catch (e) { console.error(e); retoursEnCours.delete(r.id); }
+  }
+}
+
+async function applyRetour(o, r) {
+  const at = r.createdAt || Date.now();
+  const p = firstName(o);
+  const item = { id: r.id, type: r.type, at, lu: false };
+  const data = {};
+  let upd = null, msg = "", hist = "";
+  if (r.type === "validation") {
+    const ok = r.decision === "ok";
+    Object.assign(item, { decision: ok ? "ok" : "modifs", texte: r.texte || "" });
+    data.validation = { decision: item.decision, texte: item.texte, at };
+    if (ok) {
+      data.etapes = { ...o.etapes, maquette: o.etapes.maquette || at, validee: at };
+      if (["nouvelle", "contacte"].includes(o.statut)) { data.statut = "en_cours"; }
+      upd = { type: "design", titre: "Maquette validée ✅", texte: "Merci pour votre validation ! On finalise maintenant votre site avant sa mise en ligne." };
+      msg = `🎉 ${p} a validé la maquette !`; hist = "Le client a validé la maquette";
+    } else {
+      if (!o.action) { const d = new Date(Date.now() + 86400000); d.setHours(10, 0, 0, 0); data.action = "Faire les modifs de maquette demandées"; data.actionDate = toInput(d); }
+      upd = { type: "info", titre: "Vos retours sur la maquette sont bien reçus", texte: "Merci ! On applique vos modifications et on vous prévient dès que la nouvelle version est prête." };
+      msg = `${p} demande des modifs sur la maquette`; hist = "Le client demande des modifications sur la maquette";
+    }
+  } else if (r.type === "contenus") {
+    const champs = Object.fromEntries(Object.entries(r.champs || {}).filter(([, v]) => String(v || "").trim()));
+    Object.assign(item, { champs, nbFichiers: r.nbFichiers || 0 });
+    const prev = o.contenus || {};
+    data.contenus = { champs: { ...(prev.champs || {}), ...champs }, nbFichiers: (prev.nbFichiers || 0) + (r.nbFichiers || 0), envois: (prev.envois || 0) + 1, at };
+    if (!o.etapes.contenus) {
+      data.etapes = { ...o.etapes, contenus: at };
+      if (["nouvelle", "contacte"].includes(o.statut)) data.statut = "en_cours";
+    }
+    upd = { type: "info", titre: "Contenus bien reçus 📥", texte: `Merci ! On a bien reçu vos éléments${r.nbFichiers ? ` (${r.nbFichiers} fichier${r.nbFichiers > 1 ? "s" : ""})` : ""}. On s'en sert pour créer votre site.` };
+    msg = `📥 ${p} a envoyé ses contenus`; hist = `Le client a envoyé ses contenus${r.nbFichiers ? ` (${r.nbFichiers} fichier(s))` : ""}`;
+  } else if (r.type === "avis") {
+    Object.assign(item, { note: r.note, texte: r.texte || "", nom: r.nom || "", publier: !!r.publier });
+    data.avis = { note: r.note, texte: r.texte || "", nom: r.nom || p, publier: !!r.publier, at, statut: "attente" };
+    upd = { type: "info", titre: "Merci pour votre avis 💚", texte: "Votre retour compte énormément pour nous." };
+    msg = `⭐ ${p} a laissé un avis ${r.note}/5`; hist = `Avis client : ${r.note}/5`;
+  } else if (r.type === "ticket") {
+    Object.assign(item, { titre: r.titre || "Demande", texte: r.texte || "", urgence: r.urgence === "urgent" ? "urgent" : "normal" });
+    data.tickets = [...o.tickets, { id: r.id, titre: item.titre, texte: item.texte, urgence: item.urgence, statut: "recu", at, majLe: at, reponse: "" }];
+    msg = `${item.urgence === "urgent" ? "🚨 Demande urgente" : "🔧 Nouvelle demande"} de ${p} : ${item.titre}`; hist = `Demande de modification : ${item.titre}`;
+  } else return;
+  data.retoursClient = [...o.retoursClient, item].slice(-120);
+  if (upd && o.suivi) data.suivi = { ...o.suivi, updates: [...o.suivi.updates, { id: "a" + r.id, ...upd, at: Date.now() }] };
+  data.historique = addHist(o, hist, data.statut || o.statut);
+  if (data.statut) data.historique.push({ statut: data.statut, at: Date.now() });
+  await api.update(o.id, data);
+  syncSuivi(o, data);
+  toast(msg); ding();
+  if (r.type === "validation" && r.decision === "ok") confetti();
+}
+
+/* ---------- Synchronisation automatique de la page de suivi ---------- */
+let svCache = {};
+try { svCache = JSON.parse(localStorage.getItem("lgma_sv_cache") || "{}"); } catch {}
+function svHash(o) {
+  const { majLe, ...rest } = buildSuivi(o);
+  const s = JSON.stringify(rest); let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return h + ":" + s.length;
+}
+function autoSyncSuivis() {
+  if (!api || !api.setSuivi) return;
+  let changed = false;
+  orders.forEach((o) => {
+    if (!o.suivi?.token) return;
+    const h = svHash(o);
+    if (svCache[o.suivi.token] === h) return;
+    svCache[o.suivi.token] = h; changed = true;
+    api.setSuivi(o.suivi.token, buildSuivi(o)).catch((e) => console.error(e));
+  });
+  if (changed) try { localStorage.setItem("lgma_sv_cache", JSON.stringify(svCache)); } catch {}
+}
+
+/* ---------- Relances de paiement ---------- */
+function lateMonthsOf(o) {
+  const abo = aboOf(o); const cur = monthKey(new Date()); const out = [];
+  let k = abo.debut.slice(0, 7);
+  while (k <= cur) { if (monthState(abo, k) === "retard") out.push(k); k = addMonths(k, 1); }
+  return out;
+}
+function relanceInfo(o) {
+  const late = lateMonthsOf(o);
+  if (!late.length) return null;
+  const since = dueDate(aboOf(o), late[0]).getTime();
+  const rel = o.relances.filter((r) => r.at >= since).sort((a, b) => a.at - b.at);
+  const last = rel[rel.length - 1] || null;
+  const niveau = Math.min(3, rel.length + 1);
+  const due = !last || Date.now() - last.at > 5 * 86400000;
+  return { late, montant: late.length * o.total, last, niveau, due, count: rel.length };
+}
+const RELANCE_TPL = { 1: "paiement", 2: "paiement2", 3: "paiement3" };
+const RELANCE_LABEL = { 1: "1re relance (douce)", 2: "2e relance", 3: "Dernière relance" };
+async function sendRelance(o, canal) {
+  const info = relanceInfo(o); if (!info) return;
+  const t = TEMPLATES.find((x) => x.id === RELANCE_TPL[info.niveau]);
+  const { subject, body } = fillTemplate(t, o);
+  if (canal === "mail") { if (!o.client.email) { toast("Pas d'e-mail pour ce client"); return; } location.href = `mailto:${o.client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; }
+  else { if (!o.client.tel) { toast("Pas de téléphone pour ce client"); return; } window.open(`https://wa.me/${o.client.tel.replace(/[^\d+]/g, "").replace(/^0/, "33").replace(/^\+/, "")}?text=${encodeURIComponent(body)}`, "_blank"); }
+  try {
+    await api.update(o.id, { relances: [...o.relances, { at: Date.now(), niveau: info.niveau, canal }].slice(-40), historique: addHist(o, `Relance de paiement n°${info.niveau} envoyée (${canal === "mail" ? "e-mail" : "WhatsApp"})`) });
+    toast(`${RELANCE_LABEL[info.niveau]} préparée pour ${firstName(o)}`);
+  } catch { toast("Relance non enregistrée"); }
+}
+function relanceRowHTML(o, info, compact = false) {
+  return `<div class="late-row ${info.due ? "due" : ""}" ${compact ? "" : `data-open="${o.id}"`}>
+    ${compact ? "" : avatar(o)}
+    <div class="prio-main"><b>${compact ? `${info.late.length} mois impayé${info.late.length > 1 ? "s" : ""} · ${euro(info.montant)} €` : esc(o.client.nom)}</b>
+      <small>${compact ? info.late.map((k) => monthLabel(k, true)).join(", ") : `${info.late.length} mois en retard · ${euro(info.montant)} € dus`} · ${info.last ? `relancé ${ago(new Date(info.last.at))} (${info.count}×)` : "jamais relancé"}</small></div>
+    <span class="lvl lvl${info.niveau}">${RELANCE_LABEL[info.niveau]}</span>
+    <div class="late-btns">
+      <button class="btn btn-${info.due ? "primary" : "ghost"} btn-sm" data-relance="${o.id}|mail" ${o.client.email ? "" : "disabled"}>${I("mail")} E-mail</button>
+      <button class="btn btn-ghost btn-sm" data-relance="${o.id}|wa" ${o.client.tel ? "" : "disabled"}>${I("message-circle")}<span class="hide-sm"> WhatsApp</span></button>
+      ${compact ? "" : `<button class="icon-btn" data-paynow="${o.id}" title="Marquer le mois en cours comme payé">${I("check")}</button>`}
+    </div>
+  </div>`;
+}
+function renderLatePanel() {
+  const box = $("#latePanel"); if (!box) return;
+  const list = clientRows().filter((r) => r.active).map((r) => ({ o: r.o, info: relanceInfo(r.o) })).filter((x) => x.info)
+    .sort((a, b) => b.info.due - a.info.due || b.info.montant - a.info.montant);
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const total = list.reduce((s, x) => s + x.info.montant, 0), nDue = list.filter((x) => x.info.due).length;
+  box.innerHTML = `<div class="panel-head"><h3><span>${I("wallet")}</span> Paiements en retard</h3><span class="muted small">${euro(total)} € à récupérer${nDue ? ` · <b class="warn-txt">${nDue} à relancer</b>` : ""}</span></div>
+    ${list.map((x) => relanceRowHTML(x.o, x.info)).join("")}
+    <p class="muted small" style="margin-top:10px">Le message s'adapte tout seul : 1re relance douce, puis plus ferme. On te propose de relancer au bout de 5 jours sans paiement.</p>`;
+}
+
+/* ---------- Vue « Demandes » ---------- */
+function allFeed() { return orders.flatMap((o) => o.retoursClient.map((r) => ({ ...r, o }))).sort((a, b) => b.at - a.at); }
+function allTickets() { return orders.flatMap((o) => o.tickets.map((t) => ({ ...t, o }))); }
+function unreadCount() { return orders.reduce((s, o) => s + o.retoursClient.filter((r) => !r.lu).length, 0); }
+function feedText(r) {
+  if (r.type === "validation") return r.decision === "ok" ? "A validé la maquette ✅" : `Demande des modifs sur la maquette${r.texte ? ` : « ${r.texte} »` : ""}`;
+  if (r.type === "contenus") return `A envoyé ses contenus${r.nbFichiers ? ` + ${r.nbFichiers} fichier(s)` : ""}${Object.keys(r.champs || {}).length ? ` (${Object.keys(r.champs).length} rubrique(s))` : ""}`;
+  if (r.type === "avis") return `A laissé un avis ${"★".repeat(r.note || 0)}${r.texte ? ` : « ${r.texte} »` : ""}`;
+  if (r.type === "ticket") return `${r.urgence === "urgent" ? "🚨 " : ""}${r.titre}${r.texte ? ` : ${r.texte}` : ""}`;
+  return "";
+}
+function stars(n) { return `<span class="stars">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}">★</i>`).join("")}</span>`; }
+function ticketHTML(t, o, withClient = true) {
+  const st = TICKET_ST[t.statut] || TICKET_ST.recu;
+  return `<div class="tk ${t.statut} ${t.urgence === "urgent" && t.statut !== "fait" ? "urgent" : ""}">
+    <div class="tk-top">
+      ${withClient ? `<button class="tk-client" data-open="${o.id}">${avatar(o)}<span><b>${esc(o.client.nom)}</b><small>${esc(o.business.name)}</small></span></button>` : ""}
+      <span class="tk-when">${t.urgence === "urgent" ? `<span class="urg">${I("zap")} Urgent</span>` : ""}${ago(new Date(t.at))}</span>
+    </div>
+    <b class="tk-title">${esc(t.titre)}</b>
+    ${t.texte ? `<p class="tk-txt">${esc(t.texte)}</p>` : ""}
+    <div class="tk-seg">${Object.entries(TICKET_ST).map(([k, s]) => `<button class="${t.statut === k ? "on" : ""}" style="--c:${s.c}" data-tk="${o.id}|${t.id}|${k}">${I(s.icon)} ${s.label}</button>`).join("")}</div>
+    <div class="tk-reply"><input class="inp" id="rep-${esc(t.id)}" maxlength="600" placeholder="Réponse visible par le client (facultatif)" value="${esc(t.reponse || "")}" /><button class="btn btn-ghost btn-sm" data-tk-reply="${o.id}|${t.id}">${I("send")}</button></div>
+  </div>`;
+}
+function avisHTML(o) {
+  const a = o.avis; if (!a) return "";
+  const stLab = { attente: ["À valider", "warn"], publie: ["Publié sur le site", "ok"], masque: ["Non publié", "none"] }[a.statut] || ["À valider", "warn"];
+  return `<div class="av">
+    <div class="av-top">${stars(a.note)}<span class="av-st ${stLab[1]}">${stLab[0]}</span></div>
+    ${a.texte ? `<p class="av-txt">« ${esc(a.texte)} »</p>` : `<p class="muted small">Pas de commentaire, juste une note.</p>`}
+    <small class="muted">${esc(a.nom || firstName(o))} · ${esc(o.business.name)} · ${new Date(a.at).toLocaleDateString("fr-FR")}${a.publier ? "" : " · ⚠️ le client n'a pas accepté la publication"}</small>
+    <div class="av-btns">
+      ${a.statut !== "publie" ? `<button class="btn btn-primary btn-sm" data-avis="${o.id}|publie" ${a.publier ? "" : "disabled title='Le client n’a pas donné son accord'"}>${I("globe")} Publier sur le site</button>` : `<button class="btn btn-ghost btn-sm" data-avis="${o.id}|masque">${I("eye")} Retirer du site</button>`}
+      ${a.statut === "attente" ? `<button class="btn btn-ghost btn-sm" data-avis="${o.id}|masque">Ne pas publier</button>` : ""}
+    </div>
+  </div>`;
+}
+function renderRequests() {
+  if (!$("#reqKpis")) return;
+  const tk = allTickets();
+  const open = tk.filter((t) => t.statut !== "fait");
+  const avisAtt = orders.filter((o) => o.avis?.statut === "attente");
+  const notes = orders.filter((o) => o.avis).map((o) => o.avis.note);
+  const moy = notes.length ? (notes.reduce((a, b) => a + b, 0) / notes.length).toFixed(1).replace(".", ",") : "—";
+  const urg = open.filter((t) => t.urgence === "urgent").length;
+  $("#reqKpis").innerHTML = [
+    { c: "#c6ff3d", ic: "bell-ring", l: "Non lus", v: unreadCount(), p: "Retours envoyés par tes clients" },
+    { c: "#a78bfa", ic: "wrench", l: "Modifs à faire", v: open.length, p: urg ? `dont ${urg} urgente(s)` : "Demandes en attente ou en cours", warn: urg > 0 },
+    { c: "#fbbf24", ic: "star", l: "Note moyenne", v: `${moy}<span>/5</span>`, p: `${notes.length} avis reçu(s)` },
+    { c: "#22d3ee", ic: "globe", l: "Avis à valider", v: avisAtt.length, p: "À publier sur ton site" },
+  ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p class="${x.warn ? "warn" : ""}">${x.p}</p></div>`).join("");
+
+  const feed = allFeed().slice(0, 30);
+  $("#markAllRead").hidden = !unreadCount();
+  $("#feedList").innerHTML = feed.length ? feed.map((r) => `<div class="feed-row ${r.lu ? "" : "unread"}" data-open="${r.o.id}">
+      <span class="feed-ic t-${r.type}">${I(RETOUR_ICON[r.type] || "inbox")}</span>
+      <div class="prio-main"><b>${!r.lu ? '<span class="new-dot" style="display:inline-block;margin-right:6px"></span>' : ""}${esc(r.o.client.nom)} <em class="feed-type">${RETOUR_LABEL[r.type] || ""}</em></b><small>${esc(feedText(r))}</small></div>
+      <span class="age">${ago(new Date(r.at))}</span>
+    </div>`).join("") : empty("bell-ring", "Aucun retour pour l'instant.", "Quand un client valide sa maquette, envoie ses contenus, laisse un avis ou demande une modification, ça arrive ici.");
+
+  const f = ui.tkFilter || "ouvertes";
+  const tkList = tk.filter((t) => (f === "ouvertes" ? t.statut !== "fait" : f === "faites" ? t.statut === "fait" : true))
+    .sort((a, b) => (a.statut === "fait") - (b.statut === "fait") || (b.urgence === "urgent") - (a.urgence === "urgent") || b.at - a.at);
+  $("#ticketTabs").innerHTML = [["ouvertes", "À faire", open.length], ["faites", "Faites", tk.length - open.length], ["toutes", "Toutes", tk.length]]
+    .map(([id, l, n]) => `<button class="tab ${f === id ? "on" : ""}" data-tkfilter="${id}">${l}<em>${n}</em></button>`).join("");
+  $("#ticketList").innerHTML = tkList.length ? `<div class="tk-grid">${tkList.map((t) => ticketHTML(t, t.o)).join("")}</div>` : empty("circle-check", f === "ouvertes" ? "Aucune modification en attente 👌" : "Rien ici.", "Tes clients peuvent demander une modification depuis leur espace (page de suivi).");
+
+  const avisList = orders.filter((o) => o.avis).sort((a, b) => (a.avis.statut !== "attente") - (b.avis.statut !== "attente") || b.avis.at - a.avis.at);
+  $("#avisCount").textContent = avisList.length ? `${avisList.filter((o) => o.avis.statut === "publie").length} publié(s) sur le site` : "";
+  $("#avisList").innerHTML = avisList.length ? avisList.map((o) => avisHTML(o)).join("") : empty("star", "Aucun avis pour l'instant.", "Dès qu'un site est en ligne, le client peut laisser un avis depuis son espace.");
+}
+
+/* ---------- Bloc « Espace client » dans la fiche ---------- */
+const CHAMP_LABELS = { horaires: "Horaires", prestations: "Prestations & tarifs", presentation: "Présentation", couleurs: "Couleurs / style", reseaux: "Réseaux sociaux", lien: "Lien vers d'autres fichiers", autre: "Autres infos" };
+function espaceBoxHTML(o) {
+  const has = o.retoursClient.length || o.contenus || o.tickets.length || o.avis || o.validation;
+  if (!has) return "";
+  const v = o.validation, c = o.contenus;
+  const files = ui.files && ui.files.token === o.suivi?.token ? ui.files.list : null;
+  return `<div class="box espace-box" id="espaceBox">
+    <h4>${I("messages-square")} Envoyé par le client ${o.retoursClient.some((r) => !r.lu) ? `<span class="act-state today">Nouveau</span>` : ""}</h4>
+    ${v ? `<div class="es-line ${v.decision}"><span class="es-ic">${I(v.decision === "ok" ? "thumbs-up" : "pen-line")}</span><div><b>${v.decision === "ok" ? "Maquette validée" : "Modifs demandées sur la maquette"}</b><small>${fmtFull(new Date(v.at))}</small>${v.texte ? `<p>${esc(v.texte)}</p>` : ""}</div></div>` : ""}
+    ${c ? `<div class="sv-sub">Contenus reçus${c.envois > 1 ? ` (${c.envois} envois)` : ""}</div>
+      <dl class="kv kv-wide">${Object.entries(c.champs || {}).map(([k, val]) => `<dt>${CHAMP_LABELS[k] || esc(k)}</dt><dd class="pre">${k === "lien" && /^https?:\/\//.test(val) ? `<a href="${esc(val)}" target="_blank" rel="noopener">${esc(val)}</a>` : esc(val)}</dd>`).join("") || `<dt>—</dt><dd>Seulement des fichiers.</dd>`}</dl>
+      ${c.nbFichiers ? (files ? (files.length ? `<div class="gal">${files.map((f) => `<a class="gal-it" href="${esc(f.data)}" download="${esc(f.nom || "image")}" title="Télécharger ${esc(f.nom || "")}"><img src="${esc(f.data)}" alt="" loading="lazy"/><span>${f.role === "logo" ? "Logo" : esc((f.nom || "").slice(0, 18))}</span></a>`).join("")}</div><p class="muted small">Clique sur une image pour la télécharger.</p>` : `<p class="muted small">Aucun fichier trouvé.</p>`) : `<button class="btn btn-ghost btn-sm" data-files>${I("image")} Voir les ${c.nbFichiers} fichier(s) envoyés</button>`) : ""}` : ""}
+    ${o.tickets.length ? `<div class="sv-sub">Demandes de modification (${o.tickets.filter((t) => t.statut !== "fait").length} à faire)</div>${[...o.tickets].sort((a, b) => (a.statut === "fait") - (b.statut === "fait") || b.at - a.at).map((t) => ticketHTML(t, o, false)).join("")}` : ""}
+    ${o.avis ? `<div class="sv-sub">Avis du client</div>${avisHTML(o)}` : ""}
+  </div>`;
+}
+
+/* ---------- Actions ---------- */
+async function setTicket(oid, tid, patch, msg) {
+  const o = orders.find((x) => x.id === oid); if (!o) return;
+  const tickets = o.tickets.map((t) => (t.id === tid ? { ...t, ...patch, majLe: Date.now() } : t));
+  const t = tickets.find((x) => x.id === tid);
+  const data = { tickets };
+  if (patch.statut && o.suivi) {
+    const lab = { en_cours: "On s'occupe de votre demande 🔧", fait: "Votre modification est faite ✅" }[patch.statut];
+    if (lab) data.suivi = { ...o.suivi, updates: [...o.suivi.updates.filter((u) => u.id !== "t" + tid + patch.statut), { id: "t" + tid + patch.statut, type: patch.statut === "fait" ? "launch" : "progress", titre: lab, texte: t.titre, at: Date.now() }] };
+  }
+  if (patch.statut) data.historique = addHist(o, `Demande « ${t.titre} » → ${TICKET_ST[patch.statut].label}`);
+  try { await api.update(oid, data); syncSuivi(o, data); toast(msg); } catch { toast("Impossible de mettre à jour la demande"); }
+}
+async function setAvisStatut(oid, statut) {
+  const o = orders.find((x) => x.id === oid); if (!o?.avis) return;
+  try {
+    if (statut === "publie") await api.setAvis(o.id, { nom: o.avis.nom || firstName(o), metier: o.business.name, ville: o.client.ville || "", note: o.avis.note, texte: o.avis.texte || "", at: o.avis.at });
+    else await api.delAvis(o.id).catch(() => {});
+    await api.update(oid, { avis: { ...o.avis, statut } });
+    toast(statut === "publie" ? "Avis publié sur ton site ⭐" : "Avis retiré du site");
+  } catch (e) { console.error(e); toast("Erreur : vérifie que les nouvelles règles Firestore sont publiées"); }
+}
+async function markRead(o) {
+  if (!o.retoursClient.some((r) => !r.lu)) return;
+  try { await api.update(o.id, { retoursClient: o.retoursClient.map((r) => ({ ...r, lu: true })) }); } catch {}
+}
+document.addEventListener("click", async (e) => {
+  const rl = e.target.closest("[data-relance]");
+  if (rl) { const [id, canal] = rl.dataset.relance.split("|"); const o = orders.find((x) => x.id === id); if (o) sendRelance(o, canal); return; }
+  const tkb = e.target.closest("[data-tk]");
+  if (tkb) { const [oid, tid, st] = tkb.dataset.tk.split("|"); setTicket(oid, tid, { statut: st }, `Demande → ${TICKET_ST[st].label}`); if (st === "fait") confetti(); return; }
+  const rep = e.target.closest("[data-tk-reply]");
+  if (rep) { const [oid, tid] = rep.dataset.tkReply.split("|"); const val = document.getElementById("rep-" + tid)?.value.trim() || ""; setTicket(oid, tid, { reponse: val }, val ? "Réponse envoyée sur la page du client" : "Réponse effacée"); return; }
+  const av = e.target.closest("[data-avis]");
+  if (av) { const [oid, st] = av.dataset.avis.split("|"); setAvisStatut(oid, st); return; }
+  const tf = e.target.closest("[data-tkfilter]");
+  if (tf) { ui.tkFilter = tf.dataset.tkfilter; renderRequests(); return; }
+  if (e.target.closest("#markAllRead")) { orders.filter((o) => o.retoursClient.some((r) => !r.lu)).forEach(markRead); toast("Tout est marqué comme lu"); return; }
+  if (e.target.closest("[data-files]")) {
+    const o = orders.find((x) => x.id === ui.openId); if (!o?.suivi?.token) return;
+    const b = e.target.closest("[data-files]"); b.disabled = true; b.innerHTML = `${I("loader-circle", "ico spin")} Chargement…`;
+    try { const list = await api.listFichiers(o.suivi.token); ui.files = { token: o.suivi.token, list: list.filter((f) => /^data:image\//.test(f.data || "")) }; renderDrawer(); }
+    catch (err) { console.error(err); toast("Impossible de charger les fichiers (règles Firestore ?)"); b.disabled = false; }
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id?.startsWith("rep-")) { e.preventDefault(); e.target.parentElement.querySelector("[data-tk-reply]")?.click(); }
+});
+
+/* =========================================================
    FICHE COMMANDE
    ========================================================= */
 function openDrawer(id) {
   ui.openId = id;
   ui.editing = null;
   ui.msgTpl = null;
+  ui.files = null;
   $("#drawer").classList.add("open");
   $("#drawer").setAttribute("aria-hidden", "false");
   document.body.classList.add("lock");
   renderDrawer(true);
   const o = orders.find((x) => x.id === id);
   if (o && !o.vu) api.update(id, { vu: true }).catch(() => {});
+  if (o) setTimeout(() => markRead(orders.find((x) => x.id === id) || o), 1500);
 }
 function closeDrawer() {
   if (!ui.openId) return;
@@ -1330,11 +1707,13 @@ function aboHTML(o) {
   const months = []; let k = first; while (k <= addMonths(cur, 1)) { months.push(k); k = addMonths(k, 1); }
   const today = toDateInput(new Date());
   const stopped = abo.fin && abo.fin < today;
+  const rel = !stopped ? relanceInfo(o) : null;
   return `<h4>${I("wallet")} Abonnement ${stopped ? `<span class="act-state none">Arrêté</span>` : `<span class="act-state paid">${euro(o.total)} €/mois</span>`}</h4>
     <div class="abo-row">
       <label class="abo-field"><span>Client depuis le</span><input class="inp" type="date" id="aboDebut" value="${abo.debut}" /></label>
       <div class="abo-next">${(() => { const r = clientRows().find((x) => x.o.id === o.id); return r && r.next ? `<span>Prochain paiement</span><b>${r.next.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</b>` : `<span>Prochain paiement</span><b>—</b>`; })()}</div>
     </div>
+    ${rel ? `<div class="late-box"><div class="late-box-t">${I("circle-alert")} Paiement en retard</div>${relanceRowHTML(o, rel, true)}</div>` : ""}
     <p class="muted small" style="margin:10px 0 8px">Clique sur un mois pour le marquer payé ou non payé :</p>
     <div class="months">${months.map((m) => { const s = monthState(abo, m); return `<button class="mchip ${s}" data-month="${m}" ${s === "na" ? "disabled" : ""} title="${monthLabel(m, true)}">${I(s === "paye" ? "check" : s === "retard" ? "circle-alert" : "clock")}<span>${monthLabel(m)} ${m.slice(2, 4)}</span></button>`; }).join("")}</div>
     ${o.factures.length ? `<div class="sv-sub">Factures (${o.factures.length})</div>${invoicesListHTML([...o.factures].sort((a, b) => b.emiseLe - a.emiseLe), false)}` : `<p class="muted small" style="margin-top:10px">Une facture est créée automatiquement à chaque mois marqué payé.</p>`}
@@ -1406,6 +1785,8 @@ function renderDrawer(force = false) {
         </div>
         ${a ? `<button class="btn btn-ghost btn-sm btn-block act-done" data-act-done>${I("check")} C'est fait</button>` : ""}
       </div>
+
+      ${espaceBoxHTML(o)}
 
       ${o.statut === "terminee" ? `<div class="box abo-box" id="aboBox">${aboHTML(o)}</div>` : ""}
 
