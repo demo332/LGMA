@@ -3,7 +3,7 @@
    ========================================================= */
 
 // 👉 Mets ici ton adresse e-mail : les commandes y seront envoyées
-const CONTACT_EMAIL = "contact@lgma.fr";
+const CONTACT_EMAIL = "lgmaservices76@gmail.com";
 
 // 👉 Mets ici ton "Website ID" Crisp (crisp.chat → Settings → Workspace Settings → Setup & Integrations)
 const CRISP_WEBSITE_ID = "3af31a98-8962-414f-b511-77184af3d1bb";
