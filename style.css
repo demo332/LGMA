@@ -736,3 +736,27 @@ body.lgma-online .lc-ht small i { background: #34d399; box-shadow: 0 0 0 3px rgb
 /* Numéro de téléphone (rubrique Contact) */
 #telLink { display: inline-flex; align-items: center; gap: 8px; }
 #telLink .tel-ic { display: inline-flex; } #telLink .ico { width: 18px; height: 18px; color: var(--lime); }
+
+/* ===== Choix mensuel / annuel (récap commande) ===== */
+.billing { margin-bottom: 18px; }
+.bill-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.bill-head b { font-family: var(--font-d); font-size: 17px; } .bill-head span { font-size: 13px; color: var(--muted); }
+.bill-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bill { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 18px; border-radius: 18px; border: 1.5px solid var(--line2); background: rgba(255,255,255,.025); color: var(--text); font: inherit; cursor: pointer; transition: .2s; }
+.bill:hover { border-color: rgba(255,255,255,.3); transform: translateY(-2px); }
+.bill.on { border-color: var(--lime); background: rgba(198,255,61,.06); box-shadow: 0 0 0 3px rgba(198,255,61,.12); }
+.bill.annual.on { background: linear-gradient(135deg, rgba(198,255,61,.1), rgba(139,92,246,.1)); }
+.bill-top { display: flex; align-items: center; gap: 10px; }
+.bill-radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line2); display: grid; place-items: center; flex: none; transition: .2s; }
+.bill.on .bill-radio { border-color: var(--lime); } .bill.on .bill-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); }
+.bill-name { font-weight: 800; font-size: 16px; }
+.bill-price { display: flex; align-items: baseline; gap: 3px; margin-top: 2px; }
+.bill-price b { font-family: var(--font-d); font-size: 30px; letter-spacing: -.03em; line-height: 1; } .bill-price small { color: var(--muted); font-weight: 700; }
+.bill-sub { font-size: 13px; color: var(--muted); line-height: 1.45; } .bill-sub b { color: var(--text); } .bill-sub s { opacity: .7; }
+.bill-save { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; font-weight: 800; color: #d9f99d; background: rgba(198,255,61,.1); border: 1px solid rgba(198,255,61,.3); padding: 5px 10px; border-radius: 999px; }
+.bill-save .ico { width: 14px; height: 14px; }
+.bill-badge { position: absolute; top: -11px; right: 14px; font-size: 12.5px; font-weight: 900; padding: 4px 11px; border-radius: 999px; color: #0a0a0f; background: linear-gradient(180deg, #d9ff6b, #b8f22c); box-shadow: 0 8px 20px -8px rgba(198,255,61,.8); }
+.rline.disc b { color: #86efac; }
+.rline.eq { font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) { .bill-opts { grid-template-columns: 1fr; } .bill.annual { order: -1; } }
+@media (max-width: 420px) { .modal-foot .mf-total strong { font-size: 24px; } .modal-foot #nextBtn { padding-left: 14px; padding-right: 14px; } }
