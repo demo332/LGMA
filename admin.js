@@ -14,6 +14,7 @@ const prixAnnuel = (o) => r2(o.total * 12 * (1 - ANNUAL_DISCOUNT));
 const mensuelEff = (o) => (isAnnual(o) ? r2(o.total * (1 - ANNUAL_DISCOUNT)) : o.total);
 const payAmount = (o) => (isAnnual(o) ? prixAnnuel(o) : o.total);
 const priceHTML = (o) => (isAnnual(o) ? `${euro(prixAnnuel(o))}€<small>/an</small>` : `${euro(o.total)}€<small>/mois</small>`);
+const factBadge = (o) => `<span class="fact-badge ${isAnnual(o) ? "an" : "mo"}" title="${isAnnual(o) ? `Paiement annuel −15 % : ${euro(prixAnnuel(o))} € par an` : `Paiement mensuel : ${euro(o.total)} € par mois`}">${isAnnual(o) ? "Annuel" : "Mensuel"}</span>`;
 const priceTxt = (o) => (isAnnual(o) ? `${euro(prixAnnuel(o))} €/an` : `${euro(o.total)} €/mois`);
 const I = (name, cls) => (typeof ico === "function" ? ico(name, cls) : "");
 const BI = (b, cls) => (typeof bizIco === "function" ? bizIco(b, cls) : esc(b?.icon || ""));
@@ -559,6 +560,7 @@ $("#fSector").addEventListener("change", (e) => { ui.sector = e.target.value; re
 $("#fSort").addEventListener("change", (e) => { ui.sort = e.target.value; renderAll(); });
 $("#fUnseen").addEventListener("change", (e) => { ui.unseen = e.target.checked; renderAll(); });
 $("#fTag").addEventListener("change", (e) => { ui.tag = e.target.value; renderAll(); });
+$("#fFact").addEventListener("change", (e) => { ui.fact = e.target.value; renderAll(); });
 $("#exportBtn").addEventListener("click", exportCSV);
 $("#newBtn").addEventListener("click", openNewOrder);
 addEventListener("keydown", (e) => {
@@ -591,6 +593,7 @@ function filtered({ ignoreTab = false } = {}) {
     if (ui.sector && o.business.cat !== ui.sector) return false;
     if (ui.unseen && o.vu) return false;
     if (ui.tag && !o.tags.includes(ui.tag)) return false;
+    if (ui.fact && o.facturation !== ui.fact) return false;
     return matchQuery(o);
   });
   const sorters = {
@@ -710,7 +713,7 @@ function renderList(counts) {
       <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}${livChip(o)}</div></div>
       <div class="cell-biz-wrap"><div class="cell-biz"><span class="biz-ic">${BI(o.business)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
-      <div class="total">${priceHTML(o)}</div>
+      <div class="total">${priceHTML(o)}${factBadge(o)}</div>
       <div class="date"><b>${ago(o.createdAt)}</b>${fmtDate(o.createdAt)}</div>
       <div>${statusSelect(o)}</div>
     </div>`).join("") : empty("search", "Aucune commande ne correspond.");
@@ -731,7 +734,7 @@ function renderKanban() {
           <div class="card-top">${avatar(o)}<b>${esc(o.client.nom)}</b>${o.vu ? "" : '<span class="new-dot"></span>'}</div>
           <div class="card-biz"><span class="biz-ic">${BI(o.business)}</span>${esc(o.business.name)}</div>
           ${tagsInline(o)}${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}${livChip(o)}
-          <div class="card-foot"><span class="total">${priceHTML(o)}</span><span>${ago(o.createdAt)}</span></div>
+          <div class="card-foot"><span class="total">${priceHTML(o)} ${factBadge(o)}</span><span>${ago(o.createdAt)}</span></div>
         </div>`).join("") || `<div class="col-empty">Glisse une carte ici</div>`}
       </div></div>`;
   }).join("");
@@ -836,7 +839,7 @@ function renderClients() {
     <div class="tr crow row" data-open="${r.o.id}">
       <div class="cell-client">${avatar(r.o)}<div style="min-width:0"><span class="cname">${esc(r.o.client.nom)}</span><span class="csub">${esc(r.o.client.entreprise || r.o.client.tel || r.o.client.email)}</span></div></div>
       <div class="cell-biz"><span class="biz-ic">${BI(r.o.business)}</span><span>${esc(r.o.business.name)}</span></div>
-      <div class="total">${priceHTML(r.o)}</div>
+      <div class="total">${priceHTML(r.o)}${factBadge(r.o)}</div>
       <div class="date"><b>${fmtDay(new Date(r.abo.debut))}</b>${r.abo.fin ? `Arrêté le ${fmtDay(new Date(r.abo.fin))}` : "Client depuis"}</div>
       <div class="date">${r.next ? `<b>${r.next.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</b>Prochain paiement` : "—"}</div>
       <div class="pay-cell">${payPill(r.state, r.lateMonths)}${r.active && !r.abo.paiements[cur] && monthState(r.abo, cur) !== "na" ? `<button class="btn btn-ghost btn-sm" data-paynow="${r.o.id}" title="Marquer le mois en cours comme payé">${I("check")} Payé</button>` : ""}</div>
@@ -2448,6 +2451,7 @@ function renderDrawer(force = false) {
         <div class="d-title">
           <h2>${esc(c.nom)}</h2>
           <p><span class="biz-ic">${BI(o.business)}</span> ${esc(o.business.name)}${c.entreprise ? ` · ${esc(c.entreprise)}` : ""}</p>
+          <p class="d-fact">${factBadge(o)} <span>${isAnnual(o) ? `${euro(prixAnnuel(o))} €/an · soit ${euro(mensuelEff(o))} €/mois` : `${euro(o.total)} €/mois`}</span></p>
         </div>
         <div class="d-nav">
           <button class="icon-btn" data-nav="${prev?.id || ""}" ${prev ? "" : "disabled style='opacity:.3'"} title="Précédente">${I("chevron-up")}</button>
