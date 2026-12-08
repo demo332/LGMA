@@ -585,6 +585,34 @@ function emailParams(orderId) {
     message: d.message.trim().slice(0, 3000) || "(aucun détail supplémentaire)",
     admin_url: typeof ADMIN_URL !== "undefined" ? ADMIN_URL : "",
     contact_email: CONTACT_EMAIL,
+    ...universalMail(d, opts),
+  };
+}
+// Champs du modèle client « universel » (le même modèle sert aussi pour « maquette prête » et « site en ligne »)
+function universalMail(d, opts) {
+  const h = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const first = d.nom.trim().split(/\s+/)[0];
+  const step = (n, color, t, txt) => `<tr><td width="34" valign="top" style="padding:6px 0;"><span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:${color};color:#fff;font-weight:bold;font-size:12px;">${n}</span></td><td style="padding:6px 0;"><b style="color:#1d1b2e;">${t}</b> ${txt}</td></tr>`;
+  const lines = opts.length ? opts.map((o) => `• ${h(o.name)} : +${euro(o.price)} €/mois`).join("<br>") : "Aucune option (formule de base)";
+  return {
+    sujet: "Votre demande de site est bien reçue ✔",
+    badge: "✓ Demande bien reçue",
+    titre: `Merci ${first}, on s'occupe de tout !`,
+    intro_html: `Nous avons bien reçu votre demande de site pour <b>${h(state.business.name)}</b>. On vous recontacte très vite${d.tel.trim() ? ` au <b>${h(d.tel.trim())}</b>` : ""} ou par e-mail pour en parler ensemble et valider chaque détail.`,
+    contenu_html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6fd;border:1px solid #e6e3f5;border-radius:14px;margin-top:20px;">
+      <tr><td style="padding:18px 20px 6px;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7b77a0;">Récapitulatif de votre formule</td></tr>
+      <tr><td style="padding:4px 20px;font-size:14px;color:#1d1b2e;">• Site professionnel (base) : ${BASE_PRICE} €/mois</td></tr>
+      <tr><td style="padding:4px 20px 12px;font-size:14px;line-height:1.7;color:#1d1b2e;">${lines}</td></tr>
+      <tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total mensuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro(total())} €/mois</span></td></tr>
+    </table>
+    <div style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7b77a0;margin:24px 0 10px;">La suite</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#4a4760;line-height:1.5;">
+      ${step(1, "#7c3aed", "On vous appelle", "pour caler vos couleurs, vos textes et vos photos.")}
+      ${step(2, "#4f46e5", "On crée votre site", "et on vous le montre avant la mise en ligne.")}
+      ${step(3, "#0891b2", "Votre site est en ligne", "et on reste là pour le faire évoluer.")}
+    </table>`,
+    bouton_html: "",
+    pied: `Vous recevez cet e-mail car vous avez fait une demande sur le site LGMA le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}. Si ce n'est pas vous, ignorez simplement ce message.`,
   };
 }
 async function sendEmails(orderId) {
