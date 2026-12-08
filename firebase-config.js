@@ -48,7 +48,7 @@ var COMPANY_INFO = {
   activite: "Création de sites internet",
   email: "lgmaservices76@gmail.com",
   site: "lgma-services.com",
-  telephone: "",
+  telephone: "07 82 09 81 64",
   adresse: "",
   siret: "",
   mentionTVA: "TVA non applicable, art. 293 B du CGI",
