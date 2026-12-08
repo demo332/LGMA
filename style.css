@@ -724,3 +724,11 @@ h2 { letter-spacing: -.035em; line-height: 1.02; }
   body.lchat-open .sticky-cta { display: none; }
   .lc-two { grid-template-columns: 1fr; }
 }
+
+/* Statut en ligne / hors ligne du chat */
+.sb-dot { background: #fb923c; animation: none; }
+body.lgma-online .sb-dot { background: var(--lime); animation: pulse 2s infinite; }
+.lc-ht small i { background: #fb923c; box-shadow: 0 0 0 3px rgba(251,146,60,.2); }
+body.lgma-online .lc-ht small i { background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.2); animation: pulse 2s infinite; }
+.lc-bub.auto { background: rgba(139,92,246,.12); border: 1px solid rgba(167,139,250,.25); }
+.lc-bub.auto small { font-style: italic; }
