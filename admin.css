@@ -1137,3 +1137,24 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .nfc-suivi-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; } .nfc-suivi-t .ico { width: 16px; height: 16px; color: #22d3ee; }
 .nfc-suivi > .btn { justify-self: start; }
 .nfc-row.off .nfc-detail { opacity: 1; }
+/* Recherche / filtres des cartes NFC */
+.nfc-tools { display: grid; grid-template-columns: 1fr 200px 180px; gap: 10px; margin-bottom: 10px; }
+.nfc-search { position: relative; }
+.nfc-search > .ico { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--muted); pointer-events: none; }
+.nfc-search .inp { width: 100%; padding-left: 40px; padding-right: 40px; height: 44px; }
+.nfc-search .icon-btn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; }
+.nfc-search input::-webkit-search-cancel-button { display: none; }
+.nfc-tools select { height: 44px; }
+.nfc-none { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 22px 10px; color: var(--muted); font-size: 14px; }
+.nfc-none .ico { width: 17px; height: 17px; }
+.nfc-main mark { background: rgba(198,255,61,.3); color: #fff; border-radius: 3px; padding: 0 1px; }
+.nfc-client { color: #cfcfe0; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.nfc-client .ico { width: 12px; height: 12px; }
+.nfc-prog[hidden] { display: none; }
+@media (max-width: 900px) { .nfc-tools { grid-template-columns: 1fr 1fr; } .nfc-search { grid-column: 1 / -1; } }
+.nfc-search > [data-ico] { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: grid; color: var(--muted); pointer-events: none; z-index: 1; }
+.nfc-search > [data-ico] .ico, .nfc-search > [data-ico] svg { width: 17px; height: 17px; }
+.nfc-create > summary { list-style: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; cursor: pointer; }
+.nfc-create > summary::-webkit-details-marker { display: none; }
+.nfc-create[open] > summary { margin-bottom: 16px; }
+.nfc-create[open] > summary .btn { background: rgba(255,255,255,.06); color: var(--text); box-shadow: none; }
