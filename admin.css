@@ -1057,3 +1057,35 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .total .fact-badge { font-size: 10px; }
 .d-fact { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 13px; color: var(--muted); }
 .d-fact .fact-badge { margin-left: 0; font-size: 11.5px; padding: 3px 10px; vertical-align: 0; }
+
+/* =========================================================
+   Codes promo
+   ========================================================= */
+.kpis-3 { grid-template-columns: repeat(3, 1fr); }
+.promo-new { margin-bottom: 16px; }
+.promo-form { display: grid; grid-template-columns: 1.3fr .7fr 1fr 1fr; gap: 12px; align-items: end; }
+.promo-form label { display: grid; gap: 6px; } .promo-form label > span { font-size: 12.5px; font-weight: 700; color: #cfcfe0; } .promo-form label i { font-style: normal; font-weight: 500; color: var(--muted); }
+.promo-form .pf-note { grid-column: 1 / 4; }
+.promo-form .pf-btn { height: 44px; justify-content: center; }
+#promoCodeIn { font-family: var(--font-d); letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.inp-suffix { position: relative; } .inp-suffix .inp { padding-right: 34px; width: 100%; }
+.inp-suffix em { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 800; color: var(--muted); }
+.promo-row { display: flex; align-items: center; gap: 14px; padding: 13px 10px; border-radius: 12px; }
+.promo-row + .promo-row { border-top: 1px solid var(--line); }
+.promo-row.off { opacity: .6; }
+.promo-code { font-family: var(--font-d); font-weight: 800; font-size: 15px; letter-spacing: .06em; padding: 8px 12px; border-radius: 10px; border: 1.5px dashed rgba(198,255,61,.5); color: #d9f99d; background: rgba(198,255,61,.06); white-space: nowrap; }
+.promo-pct { font-family: var(--font-d); font-weight: 800; font-size: 20px; color: #f9a8d4; white-space: nowrap; min-width: 70px; }
+.promo-row .prio-main { flex: 1; min-width: 0; }
+.promo-st { font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.promo-st.on { color: #6ee7b7; background: rgba(52,211,153,.14); } .promo-st.off { color: var(--muted); background: rgba(255,255,255,.06); }
+.promo-acts { display: flex; gap: 6px; align-items: center; }
+.promo-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: #fbcfe8; background: rgba(244,114,182,.15); border: 1px solid rgba(244,114,182,.35); vertical-align: 2px; white-space: nowrap; }
+.promo-badge .ico { width: 11px; height: 11px; }
+.d-fact .promo-badge { margin-left: 4px; font-size: 11px; padding: 3px 9px; vertical-align: 0; }
+.promo-line span { display: inline-flex; align-items: center; gap: 6px; color: #fbcfe8; } .promo-line b { color: #f9a8d4; }
+.promo-line.off span, .promo-line.off b { color: var(--muted); font-weight: 600; }
+@media (max-width: 900px) {
+  .kpis-3 { grid-template-columns: 1fr 1fr; } .kpis-3 .kpi:last-child { grid-column: 1 / -1; }
+  .promo-form { grid-template-columns: 1fr 1fr; } .promo-form .pf-note { grid-column: 1 / -1; } .promo-form .pf-btn { grid-column: 1 / -1; }
+  .promo-row { flex-wrap: wrap; } .promo-row .prio-main { flex-basis: calc(100% - 200px); } .promo-acts { width: 100%; justify-content: flex-end; }
+}
