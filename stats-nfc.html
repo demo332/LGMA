@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#07070c" />
+  <title>Statistiques de votre carte NFC · LGMA</title>
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="logo.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Manrope", system-ui, sans-serif; background: #07070c; color: #f2f2f7; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    .glow { position: fixed; z-index: -1; border-radius: 50%; filter: blur(130px); pointer-events: none; }
+    .g1 { width: 600px; height: 600px; background: #6d28d9; opacity: .3; top: -260px; left: -160px; } .g2 { width: 500px; height: 500px; background: #0891b2; opacity: .18; top: 30vh; right: -220px; }
+    .wrap { width: min(980px, 100% - 32px); margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom)); }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+    header img { height: 60px; margin: -10px 0 -10px -8px; }
+    .live { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; border: 1px solid rgba(52,211,153,.3); background: rgba(52,211,153,.07); }
+    .live i { width: 7px; height: 7px; border-radius: 50%; background: #34d399; }
+    .kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #d9f99d; background: rgba(198,255,61,.1); border: 1px solid rgba(198,255,61,.3); }
+    h1 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: clamp(30px, 6vw, 48px); letter-spacing: -.04em; line-height: 1.05; margin: 14px 0 8px; }
+    .sub { color: #9a9ab0; font-size: 16px; margin-bottom: 24px; } .sub b { color: #f2f2f7; }
+    .card { border-radius: 24px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.035); padding: 22px; backdrop-filter: blur(14px); }
+    .ns-k b { font-family: "Bricolage Grotesque", sans-serif; }
+    .info { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 16px 18px; border-radius: 18px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); font-size: 14px; color: #cfcfe0; line-height: 1.55; }
+    .info b { color: #fff; }
+    footer { text-align: center; color: #9a9ab0; font-size: 12.5px; margin-top: 30px; line-height: 1.7; }
+    footer a { color: #c6ff3d; font-weight: 700; text-decoration: none; }
+    .sk { height: 380px; border-radius: 24px; background: rgba(255,255,255,.05); animation: p 1.2s ease-in-out infinite alternate; } @keyframes p { to { opacity: .5; } }
+    .err { text-align: center; margin-top: 14vh; } .err h1 { font-size: 30px; } .err p { color: #9a9ab0; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="glow g1"></div><div class="glow g2"></div>
+  <div class="wrap">
+    <header><a href="index.html"><img data-logo alt="LGMA" /></a><span class="live" id="live" hidden><i></i>Mis à jour en direct</span></header>
+    <main id="app"><div class="sk"></div></main>
+    <footer>Statistiques fournies par <a href="index.html">LGMA</a> · lgma-services.com<br/>Un scan = une personne qui a approché son téléphone de votre carte.</footer>
+  </div>
+  <script src="firebase-config.js"></script>
+  <script src="nfc-stats.js"></script>
+  <script>
+  (function () {
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const token = (new URLSearchParams(location.search).get("t") || "").replace(/[^A-Za-z0-9]/g, "");
+    let period = localStorage.getItem("lgma_ns_period") || "jour", carte = null;
+    const val = (f) => (f == null ? null : f.stringValue ?? (f.integerValue != null ? +f.integerValue : f.booleanValue ?? (f.timestampValue ? Date.parse(f.timestampValue) : f.mapValue ? Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, v]) => [k, val(v)])) : null)));
+    const fields = (doc) => Object.fromEntries(Object.entries((doc && doc.fields) || {}).map(([k, v]) => [k, val(v)]));
+    const fail = (t, p) => { $("#live").hidden = true; $("#app").innerHTML = `<div class="err"><h1>${t}</h1><p>${p}</p></div>`; };
+    function ago(ms) { const s = (Date.now() - ms) / 1000; if (s < 60) return "à l'instant"; if (s < 3600) return `il y a ${Math.floor(s / 60)} min`; if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`; if (s < 172800) return "hier"; return `le ${new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`; }
+    function render() {
+      $("#app").innerHTML = `
+        <span class="kicker">📲 Carte NFC · Avis Google</span>
+        <h1>${esc(carte.nom || "Votre carte")}</h1>
+        <p class="sub">${carte.dernierScan ? `Dernier scan <b>${ago(carte.dernierScan)}</b> · ` : ""}<b>${carte.scans || 0}</b> scan${(carte.scans || 0) > 1 ? "s" : ""} depuis la mise en service${carte.actif === false ? " · <b style='color:#fca5a5'>carte actuellement désactivée</b>" : ""}</p>
+        <section class="card">${NfcStats.block(carte, period)}</section>
+        <div class="info">⭐ <span>Chaque scan, c'est un client qui arrive directement sur votre page d'avis Google. <b>Astuce :</b> invitez vos clients à la scanner au moment du paiement, quand ils sont satisfaits de leur visite.</span></div>`;
+    }
+    document.addEventListener("click", (e) => { const b = e.target.closest("[data-nsp]"); if (!b || !carte) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
+    if (token.length < 12 || typeof FIREBASE_CONFIG === "undefined") return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif.");
+    const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`, key = `?key=${FIREBASE_CONFIG.apiKey}`;
+    const get = (p) => fetch(`${base}/${p}${key}`, { cache: "no-store" }).then((r) => (r.status === 404 || r.status === 403 ? null : r.ok ? r.json() : Promise.reject(r.status)));
+    let carteId = null;
+    async function load(first) {
+      try {
+        const t = await get(`nfcsuivi/${token}`); if (!t) return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif."); carteId = fields(t).carteId;
+        const c = await get(`cartes/${carteId}`);
+        if (!c) return fail("Carte introuvable", "Cette carte n'existe plus.");
+        carte = fields(c); $("#live").hidden = false; render();
+      } catch (e) { if (first) fail("Connexion impossible", "Vérifiez votre connexion internet puis rechargez la page."); }
+    }
+    load(true);
+    setInterval(() => document.visibilityState === "visible" && load(false), 60000);
+  })();
+  </script>
+</body>
+</html>
