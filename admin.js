@@ -221,6 +221,12 @@ async function firebaseApi() {
       await Promise.allSettled(snap.docs.map((d) => fs.deleteDoc(d.ref)));
       await fs.deleteDoc(fs.doc(db, "chats", id));
     },
+    // Cartes NFC
+    listenCartes(cb) {
+      fs.onSnapshot(fs.collection(db, "cartes"), (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, dernierScan: x.dernierScan?.toMillis ? x.dernierScan.toMillis() : x.dernierScan || 0 }; })), (err) => console.warn("cartes :", err.code));
+    },
+    setCarte: (id, data, create) => (create ? fs.setDoc(fs.doc(db, "cartes", id), data) : fs.updateDoc(fs.doc(db, "cartes", id), data)),
+    delCarte: (id) => fs.deleteDoc(fs.doc(db, "cartes", id)),
     // Codes promo
     listenPromos(cb) { fs.onSnapshot(fs.collection(db, "promos"), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), code: d.id }))), (err) => console.warn("promos :", err.code)); },
     setPromo: (code, data, create) => (create ? fs.setDoc(fs.doc(db, "promos", code), data) : fs.updateDoc(fs.doc(db, "promos", code), data)),
@@ -335,6 +341,16 @@ function demoApi() {
       const st = (window.__promos = { list: [{ code: "BIENVENUE20", pct: 20, actif: true, expire: "", max: 0, note: "Lancement du site", createdAt: Date.now() - 9 * 864e5 }, { code: "NOEL15", pct: 15, actif: true, expire: toDateInput(new Date(Date.now() + 20 * 864e5)), max: 10, note: "", createdAt: Date.now() - 3 * 864e5 }, { code: "ETE10", pct: 10, actif: false, expire: "", max: 0, note: "", createdAt: Date.now() - 90 * 864e5 }], cb });
       setTimeout(() => cb(st.list.slice()), 100);
     },
+    listenCartes(cb) {
+      const st = (window.__cartes = { list: [
+        { id: "K7P4QXM2", nom: "Comptoir · Salon Studio Léa", url: "https://g.page/r/CbX-exemple/review", actif: true, scans: 47, dernierScan: Date.now() - 2 * 3600e3, orderId: "", createdAt: Date.now() - 20 * 864e5 },
+        { id: "H9WX2B7C", nom: "Table 4 · Pizzeria Haddad", url: "https://g.page/r/CaZ-exemple/review", actif: true, scans: 12, dernierScan: Date.now() - 864e5, orderId: "", createdAt: Date.now() - 6 * 864e5 },
+        { id: "M3TR8ZQA", nom: "Carte de test", url: "https://g.page/r/test/review", actif: false, scans: 0, orderId: "", createdAt: Date.now() - 864e5 },
+      ], cb });
+      setTimeout(() => cb(st.list.slice()), 100);
+    },
+    async setCarte(id, data) { const st = window.__cartes; const c = st.list.find((x) => x.id === id); if (c) Object.assign(c, data); else st.list.push({ id, ...data }); st.cb(st.list.map((x) => ({ ...x }))); },
+    async delCarte(id) { const st = window.__cartes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.slice()); },
     async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
     async delPromo(code) { const st = window.__promos; st.list = st.list.filter((x) => x.code !== code); st.cb(st.list.slice()); },
     // Chat du site (démo)
@@ -506,6 +522,7 @@ function startApp(user) {
   api.listenRetours?.(onRetours);
   api.listenChats?.(onChats);
   api.listenPromos?.(onPromos);
+  api.listenCartes?.(onCartes);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
@@ -535,12 +552,13 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "promos", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "promos", "nfc", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
+  nfc: ["Cartes NFC", "Un scan = le client arrive directement sur la page d'avis Google"],
   promos: ["Codes promo", "Une réduction sur le 1er mois, pour les clients au paiement mensuel"],
   chat: ["Chat du site", "Les questions des visiteurs de ton site, en direct"],
   agenda: ["Agenda", "Actions, mises en ligne et paiements au même endroit"],
@@ -657,6 +675,7 @@ function renderAll() {
   if (ui.view === "agenda") renderAgenda();
   if (ui.view === "chat") renderSiteChat();
   if (ui.view === "promos") renderPromos();
+  if (ui.view === "nfc" && !(document.activeElement && document.activeElement.closest?.("#view-nfc"))) renderNfc();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
   if (ui.view === "stats") renderStats();
@@ -2382,6 +2401,88 @@ document.addEventListener("change", (e) => {
   try { localStorage.setItem("lgma_mail_client", e.target.checked ? "1" : "0"); } catch {}
   toast(e.target.checked ? "Le client sera prévenu par e-mail" : "Plus d'e-mail automatique au client");
 });
+
+/* =========================================================
+   CARTES NFC — avis Google
+   ========================================================= */
+let cartes = [], cartesLoaded = false;
+const NFC_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const nfcId = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map((n) => NFC_ALPHA[n % NFC_ALPHA.length]).join(""); };
+const nfcUrl = (id) => new URL(`nfc.html?c=${id}`, typeof ADMIN_URL !== "undefined" && /^https:/.test(ADMIN_URL) ? ADMIN_URL : location.href).href;
+function onCartes(list) { cartes = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); cartesLoaded = true; if (ui.view === "nfc") renderNfc(); }
+function nfcClientOptions(sel) {
+  const list = allOrders.filter((o) => !o.supprime).sort((a, b) => a.client.nom.localeCompare(b.client.nom));
+  return `<option value="">— Aucun client lié —</option>` + list.map((o) => `<option value="${o.id}" ${sel === o.id ? "selected" : ""}>${esc(o.client.nom)}${o.client.entreprise ? " · " + esc(o.client.entreprise) : ""}</option>`).join("");
+}
+function renderNfc() {
+  if (!$("#nfcList")) return;
+  const act = cartes.filter((c) => c.actif !== false).length;
+  const scans = cartes.reduce((s, c) => s + (c.scans || 0), 0);
+  const top = [...cartes].sort((a, b) => (b.scans || 0) - (a.scans || 0))[0];
+  $("#nfcKpis").innerHTML = [
+    { c: "#c6ff3d", ic: "nfc", l: "Cartes actives", v: act, p: `${cartes.length} carte${cartes.length > 1 ? "s" : ""} au total` },
+    { c: "#fbbf24", ic: "star", l: "Scans au total", v: scans, p: "Clients envoyés vers les avis" },
+    { c: "#22d3ee", ic: "trophy", l: "Carte la plus scannée", v: top && top.scans ? `${top.scans}` : "—", p: top && top.scans ? esc(top.nom) : "Pas encore de scan" },
+  ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p>${x.p}</p></div>`).join("");
+  if (!$("#nfcClient").dataset.filled || $("#nfcClient").options.length !== allOrders.filter((o) => !o.supprime).length + 1) { const v = $("#nfcClient").value; $("#nfcClient").innerHTML = nfcClientOptions(v); $("#nfcClient").dataset.filled = "1"; }
+  $("#nfcList").innerHTML = !cartesLoaded ? rowSk(3) : cartes.length ? cartes.map((c) => {
+    const o = c.orderId ? allOrders.find((x) => x.id === c.orderId) : null;
+    const on = c.actif !== false;
+    const editing = ui.nfcEdit === c.id;
+    return `<div class="nfc-row ${on ? "" : "off"}">
+      <div class="nfc-card-ic">${I("nfc")}</div>
+      <div class="nfc-main">
+        <div class="nfc-title"><b>${esc(c.nom)}</b><span class="promo-st ${on ? "on" : "off"}">${on ? "Active" : "Désactivée"}</span></div>
+        <small>${o ? `${esc(o.client.nom)} · ` : ""}Carte <code>${esc(c.id)}</code> · ${c.scans || 0} scan${(c.scans || 0) > 1 ? "s" : ""}${c.dernierScan ? ` · dernier ${ago(new Date(c.dernierScan))}` : ""}</small>
+        ${editing ? `<div class="nfc-edit"><input class="inp" id="nfcEditUrl" value="${esc(c.url || "")}" placeholder="https://g.page/r/…/review" /><button class="btn btn-primary btn-sm" data-nfc-save="${c.id}">Enregistrer</button><button class="btn btn-ghost btn-sm" data-nfc-cancel>Annuler</button></div>`
+          : `<a class="nfc-dest" href="${esc(c.url || "#")}" target="_blank" rel="noopener">${I("star")} ${esc((c.url || "Aucune destination").replace(/^https?:\/\//, "").slice(0, 60))}</a>`}
+        <div class="nfc-prog"><span>Lien à écrire sur la carte :</span><input class="inp" readonly value="${esc(nfcUrl(c.id))}" /><button class="icon-btn" data-nfc-copy="${c.id}" title="Copier">${I("clipboard")}</button><a class="icon-btn" href="${esc(nfcUrl(c.id))}" target="_blank" rel="noopener" title="Tester la carte">${I("external-link")}</a></div>
+      </div>
+      <div class="promo-acts nfc-acts">
+        <button class="btn btn-ghost btn-sm" data-nfc-edit="${c.id}">${I("pencil")}<span class="hide-sm"> Destination</span></button>
+        <button class="btn btn-ghost btn-sm" data-nfc-toggle="${c.id}">${on ? "Désactiver" : "Activer"}</button>
+        <button class="icon-btn" data-nfc-del="${c.id}" title="Supprimer">${I("trash-2")}</button>
+      </div>
+    </div>`;
+  }).join("") : empty("nfc", "Aucune carte NFC pour l'instant.", "Crée ta première carte ci-dessus, puis écris son lien sur une carte NFC avec l'appli gratuite NFC Tools.");
+}
+const okUrl = (u) => /^https:\/\/\S+\.\S+/i.test(u);
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "nfcForm") return;
+  e.preventDefault();
+  const f = e.target;
+  const nom = f.nom.value.trim(), url = f.url.value.trim();
+  if (!nom) { toast("Donne un nom à la carte"); f.nom.focus(); return; }
+  if (!okUrl(url)) { toast("Colle le lien complet de la page d'avis (https://…)"); f.url.focus(); return; }
+  let id = nfcId(); while (cartes.some((c) => c.id === id)) id = nfcId();
+  try {
+    await api.setCarte(id, { nom: nom.slice(0, 80), url: url.slice(0, 600), actif: true, scans: 0, orderId: f.client.value || "", createdAt: Date.now() }, true);
+    f.reset(); toast("Carte créée ! Copie son lien et écris-le sur la carte NFC");
+    setTimeout(() => navigator.clipboard?.writeText(nfcUrl(id)).catch(() => {}), 50);
+  } catch (err) { console.error(err); toast("Impossible de créer la carte (règles Firestore ?)"); }
+});
+document.addEventListener("click", async (e) => {
+  const cp = e.target.closest("[data-nfc-copy]");
+  if (cp) { navigator.clipboard?.writeText(nfcUrl(cp.dataset.nfcCopy)).then(() => toast("Lien de la carte copié")); return; }
+  const ed = e.target.closest("[data-nfc-edit]");
+  if (ed) { ui.nfcEdit = ed.dataset.nfcEdit; renderNfc(); setTimeout(() => $("#nfcEditUrl")?.focus(), 30); return; }
+  if (e.target.closest("[data-nfc-cancel]")) { ui.nfcEdit = null; renderNfc(); return; }
+  const sv = e.target.closest("[data-nfc-save]");
+  if (sv) {
+    const url = $("#nfcEditUrl").value.trim();
+    if (!okUrl(url)) { toast("Colle un lien complet (https://…)"); return; }
+    try { await api.setCarte(sv.dataset.nfcSave, { url }); ui.nfcEdit = null; toast("Destination mise à jour : pas besoin de reprogrammer la carte"); } catch { toast("Impossible d'enregistrer"); }
+    return;
+  }
+  const tg = e.target.closest("[data-nfc-toggle]");
+  if (tg) { const c = cartes.find((x) => x.id === tg.dataset.nfcToggle); if (c) api.setCarte(c.id, { actif: c.actif === false }).then(() => toast(c.actif === false ? "Carte activée" : "Carte désactivée")).catch(() => toast("Action impossible")); return; }
+  const del = e.target.closest("[data-nfc-del]");
+  if (del) {
+    if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore pour supprimer : la carte ne fonctionnera plus"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
+    api.delCarte(del.dataset.nfcDel).then(() => toast("Carte supprimée")).catch(() => toast("Suppression impossible"));
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.target.id === "nfcEditUrl" && e.key === "Enter") { e.preventDefault(); $("[data-nfc-save]")?.click(); } });
 
 /* =========================================================
    CODES PROMO (réduction sur le 1er mois, paiement mensuel)
