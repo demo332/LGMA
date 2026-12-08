@@ -732,3 +732,7 @@ body.lgma-online .sb-dot { background: var(--lime); animation: pulse 2s infinite
 body.lgma-online .lc-ht small i { background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.2); animation: pulse 2s infinite; }
 .lc-bub.auto { background: rgba(139,92,246,.12); border: 1px solid rgba(167,139,250,.25); }
 .lc-bub.auto small { font-style: italic; }
+
+/* Numéro de téléphone (rubrique Contact) */
+#telLink { display: inline-flex; align-items: center; gap: 8px; }
+#telLink .tel-ic { display: inline-flex; } #telLink .ico { width: 18px; height: 18px; color: var(--lime); }
