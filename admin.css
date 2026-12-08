@@ -1158,3 +1158,5 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .nfc-create > summary::-webkit-details-marker { display: none; }
 .nfc-create[open] > summary { margin-bottom: 16px; }
 .nfc-create[open] > summary .btn { background: rgba(255,255,255,.06); color: var(--text); box-shadow: none; }
+.cv-av.nfc-av { background: linear-gradient(135deg, #c6ff3d, #22d3ee); color: #0a0a0f; }
+.cv-av.nfc-av .ico { width: 18px; height: 18px; }
