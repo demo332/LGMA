@@ -1039,3 +1039,13 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 }
 .bubble.b-auto { background: rgba(139,92,246,.14); border: 1px dashed rgba(167,139,250,.45); color: #ddd6fe; }
 .bubble.b-auto small { font-style: italic; }
+
+/* Paiement mensuel / annuel */
+.fact-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 12px 0 6px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.fact-seg button { padding: 8px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); transition: .15s; }
+.fact-seg button:hover { color: var(--text); }
+.fact-seg button.on { background: #c6ff3d; color: #0a0a0f; }
+.mchip.covered { opacity: .55; border-style: dashed; }
+.mchip.inclus { opacity: .45; }
+.pay.inclus { color: #a5f3fc; background: rgba(34,211,238,.1); }
+.total small { font-size: .72em; }
