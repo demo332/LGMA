@@ -228,6 +228,26 @@ async function firebaseApi() {
     setCarte: (id, data, create) => (create ? fs.setDoc(fs.doc(db, "cartes", id), data) : fs.updateDoc(fs.doc(db, "cartes", id), data)),
     delCarte: (id) => fs.deleteDoc(fs.doc(db, "cartes", id)),
     setNfcSuivi: (t, data) => fs.setDoc(fs.doc(db, "nfcsuivi", t), data),
+    // Support NFC
+    listenNfcChats(cb) {
+      fs.onSnapshot(fs.query(fs.collection(db, "chatsnfc"), fs.orderBy("majLe", "desc"), fs.limit(300)),
+        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, majLe: ms(x.majLe), createdAt: ms(x.createdAt) }; })), (err) => console.warn("support NFC :", err.code));
+    },
+    listenNfcChatMsgs(id, cb) {
+      return fs.onSnapshot(fs.query(fs.collection(db, "chatsnfc", id, "messages"), fs.orderBy("at")),
+        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, from: x.from, texte: x.texte, at: ms(x.at) }; })), (err) => console.warn("support NFC :", err.code));
+    },
+    async sendNfcChat(id, texte) {
+      await fs.addDoc(fs.collection(db, "chatsnfc", id, "messages"), { from: "lgma", texte, at: fs.serverTimestamp() });
+      await fs.updateDoc(fs.doc(db, "chatsnfc", id), { preview: texte.slice(0, 180), majLe: fs.serverTimestamp(), lastFrom: "lgma", nonLuAdmin: false });
+    },
+    markNfcChatRead: (id) => fs.updateDoc(fs.doc(db, "chatsnfc", id), { nonLuAdmin: false }),
+    setNfcChat: (id, data) => fs.updateDoc(fs.doc(db, "chatsnfc", id), data),
+    async delNfcChat(id) {
+      const snap = await fs.getDocs(fs.collection(db, "chatsnfc", id, "messages"));
+      await Promise.allSettled(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+      await fs.deleteDoc(fs.doc(db, "chatsnfc", id));
+    },
     delNfcSuivi: (t) => fs.deleteDoc(fs.doc(db, "nfcsuivi", t)),
     // Codes promo
     listenPromos(cb) { fs.onSnapshot(fs.collection(db, "promos"), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), code: d.id }))), (err) => console.warn("promos :", err.code)); },
@@ -357,6 +377,27 @@ function demoApi() {
     },
     async setCarte(id, data) { const st = window.__cartes; const c = st.list.find((x) => x.id === id); if (c) Object.assign(c, data); else st.list.push({ id, ...data }); st.cb(st.list.map((x) => ({ ...x }))); },
     async setNfcSuivi() {}, async delNfcSuivi() {},
+    listenNfcChats(f) {
+      const N = Date.now(), M = 60000;
+      const chats = [
+        { id: "demoStatsToken01", carteId: "K7P4QXM2", nom: "Comptoir · Salon Studio Léa", createdAt: N - 30 * M, majLe: N - 8 * M, lastFrom: "client", nonLuAdmin: true, preview: "Est-ce qu'on peut la faire pointer vers notre Instagram pendant les fêtes ?" },
+        { id: "demoTok3xxxxxxx", carteId: "DEMO0003", nom: "Table 2 · Bistrot du Port", createdAt: N - 3 * 1440 * M, majLe: N - 2 * 1440 * M, lastFrom: "lgma", nonLuAdmin: false, preview: "C'est fait, la carte est réactivée 👍" },
+      ];
+      const msgs = {
+        demoStatsToken01: [{ id: "1", from: "client", texte: "Bonjour ! Est-ce qu'on peut la faire pointer vers notre Instagram pendant les fêtes ?", at: N - 8 * M }],
+        demoTok3xxxxxxx: [{ id: "1", from: "client", texte: "La carte de la table 2 ne marche plus", at: N - 3 * 1440 * M }, { id: "2", from: "lgma", texte: "C'est fait, la carte est réactivée 👍", at: N - 2 * 1440 * M }],
+      };
+      const subs = {};
+      const emitC = () => f(chats.map((c) => ({ ...c })).sort((a, b) => b.majLe - a.majLe));
+      const emitM = (id) => (subs[id] || []).forEach((cb) => cb((msgs[id] || []).slice()));
+      window.__demoNfcChat = { chats, msgs, subs, emitC, emitM };
+      setTimeout(emitC, 120);
+    },
+    listenNfcChatMsgs(id, cb) { const d = window.__demoNfcChat; (d.subs[id] ||= []).push(cb); setTimeout(() => cb((d.msgs[id] || []).slice()), 120); return () => { d.subs[id] = d.subs[id].filter((x) => x !== cb); }; },
+    async sendNfcChat(id, texte) { const d = window.__demoNfcChat; (d.msgs[id] ||= []).push({ id: "x" + Date.now(), from: "lgma", texte, at: Date.now() }); Object.assign(d.chats.find((c) => c.id === id), { majLe: Date.now(), preview: texte, lastFrom: "lgma", nonLuAdmin: false }); d.emitC(); d.emitM(id); },
+    async markNfcChatRead(id) { const d = window.__demoNfcChat; const c = d.chats.find((x) => x.id === id); if (c && c.nonLuAdmin) { c.nonLuAdmin = false; d.emitC(); } },
+    async setNfcChat(id, data) { const d = window.__demoNfcChat; Object.assign(d.chats.find((c) => c.id === id), data); d.emitC(); },
+    async delNfcChat(id) { const d = window.__demoNfcChat; d.chats.splice(d.chats.findIndex((c) => c.id === id), 1); d.emitC(); },
     async delCarte(id) { const st = window.__cartes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.slice()); },
     async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
     async delPromo(code) { const st = window.__promos; st.list = st.list.filter((x) => x.code !== code); st.cb(st.list.slice()); },
@@ -530,6 +571,7 @@ function startApp(user) {
   api.listenChats?.(onChats);
   api.listenPromos?.(onPromos);
   api.listenCartes?.(onCartes);
+  api.listenNfcChats?.(onNfcChats);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
@@ -559,12 +601,13 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "promos", "nfc", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "nfcchat", "promos", "nfc", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
+  nfcchat: ["Support NFC", "Les demandes de tes clients à propos de leurs cartes NFC"],
   nfc: ["Cartes NFC", "Un scan = le client arrive directement sur la page d'avis Google"],
   promos: ["Codes promo", "Une réduction sur le 1er mois, pour les clients au paiement mensuel"],
   chat: ["Chat du site", "Les questions des visiteurs de ton site, en direct"],
@@ -682,6 +725,7 @@ function renderAll() {
   if (ui.view === "agenda") renderAgenda();
   if (ui.view === "chat") renderSiteChat();
   if (ui.view === "promos") renderPromos();
+  if (ui.view === "nfcchat") renderNfcChat();
   if (ui.view === "nfc" && !(document.activeElement && document.activeElement.closest?.("#view-nfc") && document.activeElement.id !== "nfcSearch")) renderNfc();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
@@ -2007,10 +2051,11 @@ function inboxItems(all = false) {
     if (o.statut === "terminee") { const ri = relanceInfo(o); if (ri && ri.due) out.push({ key: `pay:${o.id}:${ri.count}:${ri.late.length}`, p: 1, ic: "wallet", c: "#f87171", t: `Paiement en retard : ${name}`, s: `${euro(ri.montant)} € dus · ${RELANCE_LABEL[ri.niveau]} à envoyer`, o, tab: "argent", relance: true }); }
   });
   if (typeof chatInboxItems === "function") out.push(...chatInboxItems());
+  if (typeof nfcChatInboxItems === "function") out.push(...nfcChatInboxItems());
   return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
 }
 function inboxRowHTML(x) {
-  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
+  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
     <span class="ibx-ic" style="--c:${x.c}">${I(x.ic)}</span>
     <div class="prio-main"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
     <div class="ibx-btns">
@@ -2410,6 +2455,113 @@ document.addEventListener("change", (e) => {
 });
 
 /* =========================================================
+   SUPPORT NFC — conversations avec les commerçants (séparé du chat du site)
+   ========================================================= */
+let nfcChats = [], nfcChatsLoaded = false, nfcMsgs = [];
+const nfcChatSeen = {};
+function onNfcChats(list) {
+  if (nfcChatsLoaded) list.forEach((c) => { const b = nfcChatSeen[c.id]; if (c.lastFrom === "client" && c.nonLuAdmin && (!b || c.majLe > b) && ui.ncId !== c.id) { toast(`📲 Support NFC · ${c.nom} : ${(c.preview || "").slice(0, 60)}`); ding(); } });
+  list.forEach((c) => (nfcChatSeen[c.id] = c.majLe));
+  nfcChats = list; nfcChatsLoaded = true;
+  const n = list.filter((c) => c.nonLuAdmin && !c.archive).length;
+  if ($("#badgeNfcChat")) $("#badgeNfcChat").textContent = n || "";
+  if ($("#setNfcChatState")) $("#setNfcChatState").textContent = n ? `${n} demande${n > 1 ? "s" : ""} non lue${n > 1 ? "s" : ""}` : "Demandes de tes clients NFC";
+  renderInbox();
+  if (ui.view === "overview") renderToday();
+  if (ui.view === "nfcchat") renderNfcChat();
+}
+function nfcChatInboxItems() {
+  return nfcChats.filter((c) => c.nonLuAdmin && !c.archive).map((c) => ({ key: `nchat:${c.id}:${c.majLe}`, p: 1, ic: "nfc", c: "#c6ff3d", t: `Support NFC : ${c.nom}`, s: `« ${(c.preview || "").slice(0, 100)} »`, nchat: c.id }));
+}
+function selectNfcChat(id) {
+  ui.ncUnsub?.(); ui.ncUnsub = null;
+  ui.ncId = id; nfcMsgs = []; ui.ncRendered = null;
+  if (id) {
+    ui.ncUnsub = api.listenNfcChatMsgs(id, (m) => { nfcMsgs = m; if (ui.view === "nfcchat" && ui.ncId === id) { renderNfcChatMsgs(); markNfcRead(id); } });
+    markNfcRead(id);
+  }
+  renderNfcChat();
+}
+function markNfcRead(id) { const c = nfcChats.find((x) => x.id === id); if (c && c.nonLuAdmin) api.markNfcChatRead(id).catch(() => {}); }
+function renderNfcChat() {
+  if (!$("#ncvList")) return;
+  const f = ui.ncFilter || "actives";
+  const list = nfcChats.filter((c) => (f === "archives" ? c.archive : !c.archive));
+  const nAct = nfcChats.filter((c) => !c.archive).length;
+  $("#ncvTabs").innerHTML = [["actives", "Conversations", nAct], ["archives", "Archivées", nfcChats.length - nAct]].map(([id, l, n]) => `<button class="tab ${f === id ? "on" : ""}" data-ncfilter="${id}">${l}<em>${n}</em></button>`).join("");
+  $("#ncvList").innerHTML = !nfcChatsLoaded ? rowSk(3) : list.length ? list.map((c) => {
+    const carte = cartes.find((x) => x.id === c.carteId);
+    const o = carte?.orderId ? allOrders.find((x) => x.id === carte.orderId) : null;
+    return `<button class="cv-row ${ui.ncId === c.id ? "on" : ""} ${c.nonLuAdmin ? "unread" : ""}" data-ncsel="${c.id}">
+      <span class="cv-av nfc-av">${I("nfc")}</span>
+      <span class="cv-main"><b>${esc(c.nom)}</b><small>${o ? `${esc(o.client.nom)} · ` : ""}${c.lastFrom === "lgma" ? "Vous : " : ""}${esc(c.preview || "")}</small></span>
+      <span class="cv-side"><small>${c.majLe ? ago(new Date(c.majLe)) : ""}</small>${c.nonLuAdmin ? `<i class="cv-dot"></i>` : ""}</span>
+    </button>`;
+  }).join("") : empty("nfc", f === "archives" ? "Aucune conversation archivée." : "Aucune demande pour l'instant.", "Tes clients NFC t'écrivent depuis leur page de statistiques (bouton « Support NFC »).");
+  $("#nfcChatWrap").classList.toggle("has-sel", !!ui.ncId);
+  const c = nfcChats.find((x) => x.id === ui.ncId);
+  const th = $("#ncvThread");
+  if (!c) { th.innerHTML = `<div class="cv-empty">${I("nfc")}<b>Choisis une conversation</b><span>Ici, uniquement les demandes liées aux cartes NFC.</span></div>`; ui.ncRendered = null; return; }
+  if (ui.ncRendered !== c.id) {
+    th.innerHTML = `<div class="cv-head" id="ncvHead"></div><div class="cv-msgs" id="ncvMsgs"></div>
+      <div class="cv-in"><textarea class="inp" id="ncvInput" rows="1" maxlength="1900" placeholder="Répondre… (Entrée pour envoyer)"></textarea><button class="btn btn-primary btn-sm" data-ncsend title="Envoyer">${I("send")}</button></div>
+      <p class="muted small cv-hint">${I("info")} Ta réponse s'affiche en direct sur la page de statistiques de sa carte.</p>`;
+    ui.ncRendered = c.id; renderNfcChatMsgs();
+  }
+  const carte = cartes.find((x) => x.id === c.carteId);
+  const o = carte?.orderId ? allOrders.find((x) => x.id === carte.orderId) : null;
+  $("#ncvHead").innerHTML = `
+    <button class="icon-btn cv-back" data-ncback title="Retour">${I("chevron-left")}</button>
+    <span class="cv-av big nfc-av">${I("nfc")}</span>
+    <div class="cv-who"><b>${esc(c.nom)}</b>
+      <small>${o ? `${esc(o.client.nom)}${o.client.tel ? ` · <a href="tel:${esc(o.client.tel.replace(/[^\d+]/g, ""))}">${esc(o.client.tel)}</a>` : ""}${o.client.email ? ` · <a href="mailto:${esc(o.client.email)}">${esc(o.client.email)}</a>` : ""}` : "Aucun client lié à cette carte"}</small>
+      <small class="muted">${carte ? `Carte ${esc(carte.id)} · ${carte.actif === false ? "désactivée" : "active"} · ${carte.scans || 0} scans` : "Carte supprimée"}</small></div>
+    <div class="cv-acts">
+      ${carte ? `<button class="btn btn-ghost btn-sm" data-ncgo="${carte.id}">${I("nfc")}<span class="hide-sm"> Voir la carte</span></button>` : ""}
+      <button class="icon-btn" data-ncarchive title="${c.archive ? "Désarchiver" : "Archiver"}">${I(c.archive ? "inbox" : "archive")}</button>
+      <button class="icon-btn" data-ncdel title="Supprimer">${I("trash-2")}</button>
+    </div>`;
+}
+function renderNfcChatMsgs() {
+  const box = $("#ncvMsgs"); if (!box) return;
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const firstIdx = nfcMsgs.findIndex((m) => m.from === "client");
+  let lastDay = "";
+  box.innerHTML = nfcMsgs.length ? nfcMsgs.map((m, i) => {
+    const d = new Date(m.at), k = toDateInput(d);
+    const sep = k !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
+    lastDay = k;
+    return `${sep}<div class="bubble ${m.from === "client" ? "b-them" : "b-me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>${i === firstIdx ? `<div class="bubble b-me b-auto"><p>Merci d'avoir contacté le support NFC LGMA 👋 Votre message est bien reçu, on vous répond très rapidement ici, sur cette page.</p><small>${pad(d.getHours())}:${pad(d.getMinutes())} · Message automatique</small></div>` : ""}`;
+  }).join("") : `<div class="chat-empty">${I("loader-circle", "ico spin")}<span>Chargement…</span></div>`;
+  if (atEnd || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+async function sendNfcChat() {
+  const inp = $("#ncvInput"); const texte = inp.value.trim(); const id = ui.ncId;
+  if (!texte || !id) return;
+  inp.value = ""; inp.style.height = "";
+  try { await api.sendNfcChat(id, texte); } catch (e) { console.error(e); inp.value = texte; toast("Message non envoyé (règles Firestore ?)"); }
+}
+document.addEventListener("click", async (e) => {
+  const sel = e.target.closest("[data-ncsel]"); if (sel) { selectNfcChat(sel.dataset.ncsel); return; }
+  const go = e.target.closest("[data-nchat]");
+  if (go && !e.target.closest("button:not([data-nchat])")) { if ($("#inboxPop") && !$("#inboxPop").hidden) toggleInbox(false); setView("nfcchat"); selectNfcChat(go.dataset.nchat); return; }
+  const fl = e.target.closest("[data-ncfilter]"); if (fl) { ui.ncFilter = fl.dataset.ncfilter; renderNfcChat(); return; }
+  if (e.target.closest("[data-ncback]")) { selectNfcChat(null); return; }
+  if (e.target.closest("[data-ncsend]")) { sendNfcChat(); return; }
+  const gc = e.target.closest("[data-ncgo]"); if (gc) { ui.nfcOpen = gc.dataset.ncgo; ui.nfcQ = ""; setView("nfc"); setTimeout(() => document.querySelector(".nfc-row.open")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); return; }
+  const c = nfcChats.find((x) => x.id === ui.ncId); if (!c) return;
+  if (e.target.closest("[data-ncarchive]")) { try { await api.setNfcChat(c.id, { archive: !c.archive }); toast(c.archive ? "Conversation désarchivée" : "Conversation archivée"); if (!c.archive) selectNfcChat(null); } catch { toast("Action impossible"); } return; }
+  const del = e.target.closest("[data-ncdel]");
+  if (del) {
+    if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore sur la corbeille pour supprimer définitivement"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
+    const id = c.id; selectNfcChat(null);
+    try { await api.delNfcChat(id); toast("Conversation supprimée"); } catch { toast("Suppression impossible"); }
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.target.id === "ncvInput" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendNfcChat(); } });
+document.addEventListener("input", (e) => { if (e.target.id === "ncvInput") { e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; } });
+
+/* =========================================================
    CARTES NFC — avis Google
    ========================================================= */
 let cartes = [], cartesLoaded = false;
@@ -2554,7 +2706,7 @@ document.addEventListener("click", async (e) => {
   if (del) {
     if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore pour supprimer : la carte ne fonctionnera plus"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
     const dc = cartes.find((x) => x.id === del.dataset.nfcDel);
-    if (dc?.suiviToken) api.delNfcSuivi(dc.suiviToken).catch(() => {});
+    if (dc?.suiviToken) { api.delNfcSuivi(dc.suiviToken).catch(() => {}); }
     api.delCarte(del.dataset.nfcDel).then(() => toast("Carte supprimée")).catch(() => toast("Suppression impossible"));
   }
 });
