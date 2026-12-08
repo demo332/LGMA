@@ -94,6 +94,7 @@ function normalize(id, d) {
     vu: !!d.vu,
     business: d.business || { name: "—", cat: "autre", icon: "✨" },
     options: Array.isArray(d.options) ? d.options : [],
+    promo: d.promo && d.promo.code ? { code: String(d.promo.code), pct: +d.promo.pct || 0 } : null,
     base: d.base ?? 50, total: d.total ?? 0, facturation: d.facturation === "annuel" ? "annuel" : "mensuel",
     client: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "", adresse: "", ...(d.client || {}) },
     message: d.message || "", notes: d.notes || "",
@@ -220,6 +221,10 @@ async function firebaseApi() {
       await Promise.allSettled(snap.docs.map((d) => fs.deleteDoc(d.ref)));
       await fs.deleteDoc(fs.doc(db, "chats", id));
     },
+    // Codes promo
+    listenPromos(cb) { fs.onSnapshot(fs.collection(db, "promos"), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), code: d.id }))), (err) => console.warn("promos :", err.code)); },
+    setPromo: (code, data, create) => (create ? fs.setDoc(fs.doc(db, "promos", code), data) : fs.updateDoc(fs.doc(db, "promos", code), data)),
+    delPromo: (code) => fs.deleteDoc(fs.doc(db, "promos", code)),
     setAvis: (id, data) => fs.setDoc(fs.doc(db, "avis", id), data),
     delAvis: (id) => fs.deleteDoc(fs.doc(db, "avis", id)),
   };
@@ -273,6 +278,7 @@ function demoApi() {
       tags: [["VIP"], [], ["Urgent"], ["À relancer"], ["Recommandé"], ["VIP", "Partenaire"], [], ["Prospect chaud"]][i % 8],
       factures: abo ? Object.keys(abo.paiements).sort().map((k, j) => ({ num: `FAC-${k.slice(0, 4)}-${String(i * 10 + j + 1).padStart(3, "0")}`, mois: k, montant: total, base: 50, options: opts.map((o) => ({ name: o.name, price: o.price })), remise: 0, emiseLe: abo.paiements[k], payeeLe: abo.paiements[k], client: { nom, entreprise: "", adresse: "", ville: "Lyon", email: "" } })) : [],
       facturation: [2, 5].includes(i) ? "annuel" : "mensuel",
+      promo: [0, 7].includes(i) ? { code: "BIENVENUE20", pct: 20 } : null,
       livraison: ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] !== undefined ? toDateInput(new Date(Date.now() + ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] * D)) : "",
       messages: i === 13 ? [
         { id: "m1", from: "lgma", texte: "Bonjour Rayan ! La première version de la maquette est en ligne, dites-moi ce que vous en pensez 🙂", at: Date.now() - 2 * D, lu: true },
@@ -325,6 +331,12 @@ function demoApi() {
     },
     async delFichiers() {},
     async setAvis(id, data) { (window.__avis ||= {})[id] = data; },
+    listenPromos(cb) {
+      const st = (window.__promos = { list: [{ code: "BIENVENUE20", pct: 20, actif: true, expire: "", max: 0, note: "Lancement du site", createdAt: Date.now() - 9 * 864e5 }, { code: "NOEL15", pct: 15, actif: true, expire: toDateInput(new Date(Date.now() + 20 * 864e5)), max: 10, note: "", createdAt: Date.now() - 3 * 864e5 }, { code: "ETE10", pct: 10, actif: false, expire: "", max: 0, note: "", createdAt: Date.now() - 90 * 864e5 }], cb });
+      setTimeout(() => cb(st.list.slice()), 100);
+    },
+    async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
+    async delPromo(code) { const st = window.__promos; st.list = st.list.filter((x) => x.code !== code); st.cb(st.list.slice()); },
     // Chat du site (démo)
     listenChats(f) {
       const N = Date.now(), M = 60000;
@@ -493,6 +505,7 @@ function startApp(user) {
   );
   api.listenRetours?.(onRetours);
   api.listenChats?.(onChats);
+  api.listenPromos?.(onPromos);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
@@ -522,12 +535,13 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "promos", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
+  promos: ["Codes promo", "Une réduction sur le 1er mois, pour les clients au paiement mensuel"],
   chat: ["Chat du site", "Les questions des visiteurs de ton site, en direct"],
   agenda: ["Agenda", "Actions, mises en ligne et paiements au même endroit"],
   requests: ["Demandes clients", "Retours, modifications et avis envoyés depuis l'espace client"],
@@ -636,11 +650,13 @@ function renderAll() {
   $("#badgeReq").textContent = unread || "";
   document.title = (unseen ? `(${unseen}) ` : "") + "Admin · LGMA";
   renderInbox();
+  promos.filter((p) => p.actif && promoFull(p) && !ui["pf" + p.code]).forEach((p) => { ui["pf" + p.code] = 1; api.setPromo(p.code, { actif: false }).catch(() => {}); });
   if (ui.view === "overview") renderOverview(counts);
   if (ui.view === "list") renderList(counts);
   if (ui.view === "kanban") renderKanban();
   if (ui.view === "agenda") renderAgenda();
   if (ui.view === "chat") renderSiteChat();
+  if (ui.view === "promos") renderPromos();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
   if (ui.view === "stats") renderStats();
@@ -713,7 +729,7 @@ function renderList(counts) {
       <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}${livChip(o)}</div></div>
       <div class="cell-biz-wrap"><div class="cell-biz"><span class="biz-ic">${BI(o.business)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
-      <div class="total">${priceHTML(o)}${factBadge(o)}</div>
+      <div class="total">${priceHTML(o)}${factBadge(o)}${promoBadge(o)}</div>
       <div class="date"><b>${ago(o.createdAt)}</b>${fmtDate(o.createdAt)}</div>
       <div>${statusSelect(o)}</div>
     </div>`).join("") : empty("search", "Aucune commande ne correspond.");
@@ -1277,8 +1293,12 @@ function nextInvoiceNum() {
 }
 function makeInvoice(o, key) {
   const an = isAnnual(o), q = an ? 12 : 1;
+  // Code promo : appliqué une seule fois, sur la 1re facture d'un client au mensuel
+  const promo = !an && o.promo?.pct && !o.factures.length ? o.promo : null;
+  const promoAmt = promo ? r2(o.total * promo.pct / 100) : 0;
   return {
-    num: nextInvoiceNum(), mois: key, montant: payAmount(o), base: o.base * q, annuel: an,
+    promo: promo ? { code: promo.code, pct: promo.pct, montant: promoAmt } : null,
+    num: nextInvoiceNum(), mois: key, montant: r2(payAmount(o) - promoAmt), base: o.base * q, annuel: an,
     periode: an ? `${monthLabel(key, true)} → ${monthLabel(addMonths(key, 11), true)}` : "",
     options: o.options.map((x) => ({ name: x.name, price: (+x.price || 0) * q })),
     remise: an ? r2((o.remise || 0) * 12 + o.total * 12 * ANNUAL_DISCOUNT) : o.remise || 0,
@@ -1311,6 +1331,7 @@ function printInvoice(f) {
   <div class="totals">
     <div><span>Sous-total</span><span>${euro(sub)} €</span></div>
     ${f.remise ? `<div class="remise"><span>${f.annuel ? "Remise (paiement annuel −15 %)" : "Remise"}</span><span>− ${euro(f.remise)} €</span></div>` : ""}
+    ${f.promo ? `<div class="remise"><span>Code promo ${esc(f.promo.code)} (−${f.promo.pct} %, 1er mois)</span><span>− ${euro(f.promo.montant)} €</span></div>` : ""}
     <div class="grand"><span>Total payé</span><span>${euro(f.montant)} €</span></div>
     ${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}
   </div>
@@ -2363,6 +2384,73 @@ document.addEventListener("change", (e) => {
 });
 
 /* =========================================================
+   CODES PROMO (réduction sur le 1er mois, paiement mensuel)
+   ========================================================= */
+let promos = [], promosLoaded = false;
+const promoUses = (code) => allOrders.filter((o) => o.promo?.code === code && !o.supprime).length;
+const promoExpired = (p) => p.expire && p.expire < toDateInput(new Date());
+const promoFull = (p) => p.max && promoUses(p.code) >= p.max;
+const promoLive = (p) => p.actif && !promoExpired(p) && !promoFull(p);
+const promoBadge = (o) => (o.promo?.code ? `<span class="promo-badge" title="Code promo ${esc(o.promo.code)} : −${o.promo.pct} % sur le 1er mois">${I("ticket-percent")} ${esc(o.promo.code)} −${o.promo.pct}%</span>` : "");
+function onPromos(list) {
+  promos = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); promosLoaded = true;
+  // Désactive automatiquement un code arrivé à son nombre max d'utilisations
+  promos.filter((p) => p.actif && promoFull(p)).forEach((p) => api.setPromo(p.code, { actif: false }).catch(() => {}));
+  if (ui.view === "promos") renderPromos();
+}
+function renderPromos() {
+  if (!$("#promoList")) return;
+  const live = promos.filter(promoLive).length;
+  const used = allOrders.filter((o) => o.promo?.code && !o.supprime);
+  const saved = used.reduce((s, o) => s + r2(o.total * o.promo.pct / 100), 0);
+  $("#promoKpis").innerHTML = [
+    { c: "#c6ff3d", ic: "ticket-percent", l: "Codes actifs", v: live, p: `${promos.length} code${promos.length > 1 ? "s" : ""} au total` },
+    { c: "#a78bfa", ic: "inbox", l: "Commandes avec code", v: used.length, p: "Toutes périodes" },
+    { c: "#f472b6", ic: "wallet", l: "Réductions accordées", v: `${euro(saved)}<span>€</span>`, p: "Sur les 1ers mois" },
+  ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p>${x.p}</p></div>`).join("");
+  $("#promoList").innerHTML = !promosLoaded ? rowSk(3) : promos.length ? promos.map((p) => {
+    const n = promoUses(p.code);
+    const st = !p.actif ? ["Désactivé", "off"] : promoExpired(p) ? ["Expiré", "off"] : promoFull(p) ? ["Épuisé", "off"] : ["Actif", "on"];
+    return `<div class="promo-row ${st[1]}">
+      <span class="promo-code">${esc(p.code)}</span>
+      <span class="promo-pct">−${p.pct} %</span>
+      <div class="prio-main"><b>${n} utilisation${n > 1 ? "s" : ""}${p.max ? ` / ${p.max}` : ""}</b><small>${p.expire ? `Valable jusqu'au ${fmtDay(new Date(p.expire + "T12:00"))}` : "Sans date de fin"}${p.note ? ` · ${esc(p.note)}` : ""}</small></div>
+      <span class="promo-st ${st[1]}">${st[0]}</span>
+      <div class="promo-acts">
+        <button class="icon-btn" data-promo-copy="${esc(p.code)}" title="Copier le code">${I("clipboard")}</button>
+        <button class="btn btn-ghost btn-sm" data-promo-toggle="${esc(p.code)}">${p.actif ? "Désactiver" : "Activer"}</button>
+        <button class="icon-btn" data-promo-del="${esc(p.code)}" title="Supprimer">${I("trash-2")}</button>
+      </div>
+    </div>`;
+  }).join("") : empty("ticket-percent", "Aucun code promo pour l'instant.", "Crée ton premier code ci-dessus : tes clients pourront le saisir au moment de commander.");
+}
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "promoForm") return;
+  e.preventDefault();
+  const f = e.target;
+  const code = f.code.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const pct = Math.round(+f.pct.value);
+  if (code.length < 3 || code.length > 20) { toast("Le code doit faire entre 3 et 20 lettres ou chiffres"); f.code.focus(); return; }
+  if (!(pct >= 1 && pct <= 90)) { toast("La réduction doit être entre 1 et 90 %"); f.pct.focus(); return; }
+  if (promos.some((p) => p.code === code)) { toast(`Le code ${code} existe déjà`); return; }
+  const data = { pct, actif: true, expire: f.expire.value || "", max: f.max.value ? Math.max(1, Math.round(+f.max.value)) : 0, note: f.note.value.trim().slice(0, 80), createdAt: Date.now() };
+  try { await api.setPromo(code, data, true); f.reset(); toast(`Code ${code} créé : −${pct} % sur le 1er mois`); confetti(); }
+  catch (err) { console.error(err); toast("Impossible de créer le code (règles Firestore ?)"); }
+});
+document.addEventListener("input", (e) => { if (e.target.id === "promoCodeIn") { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); try { e.target.setSelectionRange(p, p); } catch {} } });
+document.addEventListener("click", async (e) => {
+  const cp = e.target.closest("[data-promo-copy]");
+  if (cp) { navigator.clipboard?.writeText(cp.dataset.promoCopy).then(() => toast("Code copié")); return; }
+  const tg = e.target.closest("[data-promo-toggle]");
+  if (tg) { const p = promos.find((x) => x.code === tg.dataset.promoToggle); if (p) api.setPromo(p.code, { actif: !p.actif }).then(() => toast(p.actif ? `Code ${p.code} désactivé` : `Code ${p.code} activé`)).catch(() => toast("Action impossible")); return; }
+  const del = e.target.closest("[data-promo-del]");
+  if (del) {
+    if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore sur la corbeille pour supprimer le code"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
+    api.delPromo(del.dataset.promoDel).then(() => toast("Code supprimé")).catch(() => toast("Suppression impossible"));
+  }
+});
+
+/* =========================================================
    FICHE COMMANDE
    ========================================================= */
 function openDrawer(id, tab) {
@@ -2451,7 +2539,7 @@ function renderDrawer(force = false) {
         <div class="d-title">
           <h2>${esc(c.nom)}</h2>
           <p><span class="biz-ic">${BI(o.business)}</span> ${esc(o.business.name)}${c.entreprise ? ` · ${esc(c.entreprise)}` : ""}</p>
-          <p class="d-fact">${factBadge(o)} <span>${isAnnual(o) ? `${euro(prixAnnuel(o))} €/an · soit ${euro(mensuelEff(o))} €/mois` : `${euro(o.total)} €/mois`}</span></p>
+          <p class="d-fact">${factBadge(o)}${promoBadge(o)} <span>${isAnnual(o) ? `${euro(prixAnnuel(o))} €/an · soit ${euro(mensuelEff(o))} €/mois` : `${euro(o.total)} €/mois`}</span></p>
         </div>
         <div class="d-nav">
           <button class="icon-btn" data-nav="${prev?.id || ""}" ${prev ? "" : "disabled style='opacity:.3'"} title="Précédente">${I("chevron-up")}</button>
@@ -2574,6 +2662,7 @@ function formulaHTML(o) {
     <div class="line"><span>Site professionnel (base)</span><b>${euro(o.base)} €</b></div>
     ${o.options.map((x) => `<div class="line"><span>${esc(x.name)}</span><b>+${euro(x.price)} €</b></div>`).join("") || `<div class="line"><span class="muted">Aucune option</span><b></b></div>`}
     ${o.remise ? `<div class="line remise"><span>Remise</span><b>−${euro(o.remise)} €</b></div>` : ""}
+    ${o.promo?.code ? (isAnnual(o) ? `<div class="line promo-line off"><span>${I("ticket-percent")} Code ${esc(o.promo.code)} (−${o.promo.pct} %)</span><b>non appliqué en annuel</b></div>` : `<div class="line promo-line"><span>${I("ticket-percent")} Code ${esc(o.promo.code)} · 1er mois −${o.promo.pct} %</span><b>${euro(r2(o.total * (1 - o.promo.pct / 100)))} € le 1er mois</b></div>`) : ""}
     <div class="fact-seg" role="radiogroup" aria-label="Mode de paiement"><button class="${isAnnual(o) ? "" : "on"}" data-fact="mensuel">Mensuel</button><button class="${isAnnual(o) ? "on" : ""}" data-fact="annuel">Annuel −15 %</button></div>
     ${isAnnual(o) ? `<div class="line"><span>Sous-total</span><b>${euro(o.total)} €/mois</b></div>
     <div class="line remise"><span>Paiement annuel (−15 %)</span><b>−${euro(r2(o.total * 12 * ANNUAL_DISCOUNT))} €/an</b></div>
