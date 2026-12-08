@@ -31,6 +31,21 @@
     .info b { color: #fff; }
     footer { text-align: center; color: #9a9ab0; font-size: 12.5px; margin-top: 30px; line-height: 1.7; }
     footer a { color: #c6ff3d; font-weight: 700; text-decoration: none; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .fact { padding: 16px 18px; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.035); }
+    .fact small { display: block; font-size: 12px; font-weight: 700; color: #9a9ab0; }
+    .fact b { display: flex; align-items: center; gap: 9px; font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; letter-spacing: -.02em; margin: 3px 0 2px; }
+    .fact span { font-size: 13px; color: #9a9ab0; }
+    .fact b i { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+    .fact.on { border-color: rgba(52,211,153,.35); } .fact.on b { color: #6ee7b7; } .fact.on b i { background: #34d399; box-shadow: 0 0 0 4px rgba(52,211,153,.18); }
+    .fact.off { border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.06); } .fact.off b { color: #fca5a5; } .fact.off b i { background: #f87171; }
+    .help-card { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; margin-bottom: 16px; padding: 16px 18px; border-radius: 18px; border: 1px solid rgba(139,92,246,.4); background: linear-gradient(120deg, rgba(139,92,246,.14), rgba(34,211,238,.06)); color: inherit; font: inherit; cursor: pointer; transition: .2s; }
+    .help-card:hover { transform: translateY(-2px); border-color: rgba(167,139,250,.7); }
+    .hc-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: rgba(139,92,246,.25); font-size: 20px; flex: none; }
+    .help-card b { display: block; font-size: 15.5px; } .help-card small { display: block; font-size: 13.5px; color: #cfcfe0; margin-top: 2px; }
+    .hc-go { margin-left: auto; font-size: 22px; color: #c4b5fd; }
+    @media (max-width: 600px) { .facts { grid-template-columns: 1fr 1fr; gap: 8px; } .fact { padding: 13px 14px; } .fact b { font-size: 17px; } .fact span { font-size: 12px; } }
+    footer { padding-bottom: 70px; }
     .sk { height: 380px; border-radius: 24px; background: rgba(255,255,255,.05); animation: p 1.2s ease-in-out infinite alternate; } @keyframes p { to { opacity: .5; } }
     .err { text-align: center; margin-top: 14vh; } .err h1 { font-size: 30px; } .err p { color: #9a9ab0; margin-top: 8px; }
   </style>
@@ -44,6 +59,8 @@
   </div>
   <script src="firebase-config.js"></script>
   <script src="nfc-stats.js"></script>
+  <script src="icons.js"></script>
+  <script src="nfc-chat.js"></script>
   <script>
   (function () {
     const $ = (s) => document.querySelector(s);
@@ -58,11 +75,20 @@
       $("#app").innerHTML = `
         <span class="kicker">📲 Carte NFC · Avis Google</span>
         <h1>${esc(carte.nom || "Votre carte")}</h1>
-        <p class="sub">${carte.dernierScan ? `Dernier scan <b>${ago(carte.dernierScan)}</b> · ` : ""}<b>${carte.scans || 0}</b> scan${(carte.scans || 0) > 1 ? "s" : ""} depuis la mise en service${carte.actif === false ? " · <b style='color:#fca5a5'>carte actuellement désactivée</b>" : ""}</p>
+        <p class="sub">${carte.dernierScan ? `Dernier scan <b>${ago(carte.dernierScan)}</b> · ` : ""}<b>${carte.scans || 0}</b> scan${(carte.scans || 0) > 1 ? "s" : ""} depuis la mise en service</p>
+        <div class="facts">
+          <div class="fact ${carte.actif === false ? "off" : "on"}"><small>Statut de la carte</small><b><i></i>${carte.actif === false ? "Désactivée" : "Activée"}</b><span>${carte.actif === false ? "La carte ne redirige plus vers vos avis" : "Elle envoie vos clients vers vos avis Google"}</span></div>
+          <div class="fact"><small>Mise en service</small><b>${carte.createdAt ? new Date(carte.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—"}</b><span>${carte.createdAt ? `il y a ${Math.max(1, Math.round((Date.now() - carte.createdAt) / 864e5))} jour${Math.round((Date.now() - carte.createdAt) / 864e5) > 1 ? "s" : ""}` : ""}</span></div>
+        </div>
+        <button class="help-card" data-chat-open>
+          <span class="hc-ic">💬</span>
+          <span><b>Un problème avec votre carte ou une demande de modification ?</b><small>Cliquez ici pour écrire au support NFC LGMA, on vous répond directement sur cette page.</small></span>
+          <span class="hc-go">→</span>
+        </button>
         <section class="card">${NfcStats.block(carte, period)}</section>
         <div class="info">⭐ <span>Chaque scan, c'est un client qui arrive directement sur votre page d'avis Google. <b>Astuce :</b> invitez vos clients à la scanner au moment du paiement, quand ils sont satisfaits de leur visite.</span></div>`;
     }
-    document.addEventListener("click", (e) => { const b = e.target.closest("[data-nsp]"); if (!b || !carte) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
+    document.addEventListener("click", (e) => { if (e.target.closest("[data-chat-open]")) { window.openNfcChat?.(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !carte) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
     if (token.length < 12 || typeof FIREBASE_CONFIG === "undefined") return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif.");
     const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`, key = `?key=${FIREBASE_CONFIG.apiKey}`;
     const get = (p) => fetch(`${base}/${p}${key}`, { cache: "no-store" }).then((r) => (r.status === 404 || r.status === 403 ? null : r.ok ? r.json() : Promise.reject(r.status)));
@@ -72,7 +98,7 @@
         const t = await get(`nfcsuivi/${token}`); if (!t) return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif."); carteId = fields(t).carteId;
         const c = await get(`cartes/${carteId}`);
         if (!c) return fail("Carte introuvable", "Cette carte n'existe plus.");
-        carte = fields(c); $("#live").hidden = false; render();
+        carte = fields(c); $("#live").hidden = false; render(); window.nfcChatReady?.(token, carteId, carte);
       } catch (e) { if (first) fail("Connexion impossible", "Vérifiez votre connexion internet puis rechargez la page."); }
     }
     load(true);
