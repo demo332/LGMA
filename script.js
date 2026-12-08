@@ -24,6 +24,8 @@ $$("[data-ico]").forEach((el) => (el.innerHTML = ico(el.dataset.ico)));
 $("#year").textContent = new Date().getFullYear();
 $("#mailLink").href = `mailto:${CONTACT_EMAIL}`;
 $("#mailLink").textContent = CONTACT_EMAIL;
+// Icône téléphone devant le numéro (rubrique Contact)
+if ($("#telLink .tel-ic") && typeof ico === "function") $("#telLink .tel-ic").innerHTML = ico("phone");
 
 const nav = $("#nav");
 addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 20), { passive: true });
