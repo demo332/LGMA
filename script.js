@@ -219,6 +219,7 @@ const state = {
   query: "",
   details: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "Dès que possible", message: "", website: "" },
   billing: "mensuel",   // "mensuel" ou "annuel" (-15 %)
+  promo: null,          // { code, pct } — seulement en mensuel, sur le 1er mois
   sent: false,
 };
 // 👉 Réduction pour le paiement annuel (0.15 = -15 %)
@@ -244,14 +245,29 @@ function total() {
 }
 function annualPrice() { return r2(total() * 12 * (1 - ANNUAL_DISCOUNT)); }
 function annualMonthly() { return r2(total() * (1 - ANNUAL_DISCOUNT)); }
+const promoOn = () => state.promo && state.billing === "mensuel";
+const firstMonth = () => (promoOn() ? r2(total() * (1 - state.promo.pct / 100)) : total());
 function annualSaving() { return r2(total() * 12 - annualPrice()); }
+// Vérifie un code promo dans Firebase (collection « promos », créée depuis le panel)
+async function checkPromo(code) {
+  if (!window.FIREBASE_READY) return code === "DEMO20" ? { pct: 20 } : null; // mode démo
+  const { initializeApp, getApps } = await import(FIREBASE_SDK + "firebase-app.js");
+  const { getFirestore, doc, getDoc } = await import(FIREBASE_SDK + "firebase-firestore.js");
+  const app = getApps()[0] || initializeApp(FIREBASE_CONFIG);
+  const snap = await getDoc(doc(getFirestore(app), "promos", code));
+  if (!snap.exists()) return null;
+  const p = snap.data();
+  const today = new Date().toISOString().slice(0, 10);
+  if (!p.actif || (p.expire && p.expire < today) || !(p.pct >= 1 && p.pct <= 90)) return null;
+  return { pct: p.pct };
+}
 function refreshTotal() {
   const annual = state.billing === "annuel";
   const box = $(".mf-total");
-  box.querySelector("small").textContent = annual ? "Annuel −15 %" : "Total";
   box.querySelector("span").textContent = annual ? "/an" : "/mois";
   if (annual) { cancelAnimationFrame($("#orderTotal")._raf); $("#orderTotal").textContent = euro2(annualPrice()); }
   else animateNumber($("#orderTotal"), total());
+  box.querySelector("small").textContent = annual ? "Annuel −15 %" : promoOn() ? `1er mois : ${euro2(firstMonth())} €` : "Total";
   box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
 }
 
@@ -512,12 +528,21 @@ function renderStep4() {
         </button>
       </div>
     </div>
+    <div class="promo-box ${annual ? "dis" : ""} ${promoOn() ? "ok" : ""}">
+      ${annual ? `<p class="promo-off">${ico("ticket-percent")}<span>Les codes promo sont réservés au paiement <b>mensuel</b> : l'annuel profite déjà de −15 %.</span></p>`
+        : promoOn() ? `<div class="promo-ok"><span class="promo-tag">${ico("ticket-percent")} ${esc(state.promo.code)}</span><span><b>−${state.promo.pct} % sur votre 1er mois</b> : ${euro2(firstMonth())} € au lieu de ${euro2(total())} €</span><button type="button" class="promo-rm" id="promoRm">Retirer</button></div>`
+        : `<label for="promoIn">${ico("ticket-percent")} Avez-vous un code promo ?</label>
+           <div class="promo-in"><input id="promoIn" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Votre code" /><button type="button" class="btn btn-ghost" id="promoApply">Appliquer</button></div>
+           <p class="promo-err" id="promoErr"></p>`}
+    </div>
     <div class="recap">
       <div class="rc">
         <h4>${bizIco(b)} Site pour : ${esc(b.name)}</h4>
         <div class="rline"><span>Site professionnel (base)</span><b>${BASE_PRICE}€</b></div>
         ${opts.map((o) => `<div class="rline"><span>${esc(o.name)}</span><b>+${euro(o.price)}€</b></div>`).join("")}
-        ${annual ? `<div class="rline"><span>Sous-total</span><b>${euro2(total())}€/mois</b></div>
+        ${promoOn() ? `<div class="rline tot"><span>Total mensuel</span><b>${euro(total())}€/mois</b></div>
+        <div class="rline disc"><span>Code ${esc(state.promo.code)} (−${state.promo.pct} %, 1er mois)</span><b>−${euro2(total() - firstMonth())}€</b></div>
+        <div class="rline eq first"><span>Votre 1er mois</span><b>${euro2(firstMonth())}€</b></div>` : annual ? `<div class="rline"><span>Sous-total</span><b>${euro2(total())}€/mois</b></div>
         <div class="rline disc"><span>Paiement annuel (−15 %)</span><b>−${euro2(annualSaving())}€/an</b></div>
         <div class="rline tot"><span>Total annuel</span><b>${euro2(annualPrice())}€/an</b></div>
         <div class="rline eq"><span>Soit, par mois</span><b>${euro2(annualMonthly())}€/mois</b></div>` : `<div class="rline tot"><span>Total mensuel</span><b>${euro(total())}€/mois</b></div>`}
@@ -538,10 +563,27 @@ function renderStep4() {
       <button class="btn btn-ghost" id="copyBtn">${ico("clipboard")} Copier le récap</button>
       <button class="btn btn-ghost" id="editBtn">${ico("pencil")} Modifier les options</button>
     </div>`;
+  const redraw = () => { const st = body.scrollTop; renderStep4(); body.scrollTop = st; refreshTotal(); };
+  const apply = async () => {
+    const inp = $("#promoIn"), btn = $("#promoApply"), err = $("#promoErr");
+    const code = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length < 3) { err.textContent = "Entrez votre code promo."; return; }
+    btn.disabled = true; btn.textContent = "Vérification…"; err.textContent = "";
+    try {
+      const p = await checkPromo(code);
+      if (!p) { btn.disabled = false; btn.textContent = "Appliquer"; err.textContent = "Ce code n'existe pas ou n'est plus valable."; return; }
+      state.promo = { code, pct: p.pct }; redraw(); toast(`Code ${code} appliqué : −${p.pct} % sur le 1er mois 🎉`);
+    } catch (e2) { console.error(e2); btn.disabled = false; btn.textContent = "Appliquer"; err.textContent = "Vérification impossible, réessayez."; }
+  };
+  $("#promoApply")?.addEventListener("click", apply);
+  $("#promoIn")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } });
+  $("#promoIn")?.addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); $("#promoErr").textContent = ""; });
+  $("#promoRm")?.addEventListener("click", () => { state.promo = null; redraw(); });
   $$("[data-bill]", body).forEach((b) => b.addEventListener("click", () => {
     if (state.billing === b.dataset.bill) return;
     state.billing = b.dataset.bill;
-    const st = body.scrollTop; renderStep4(); body.scrollTop = st; refreshTotal();
+    if (state.billing === "annuel" && state.promo) toast("Le code promo ne s'applique pas au paiement annuel");
+    redraw();
   }));
   $("#copyBtn").addEventListener("click", () => {
     navigator.clipboard?.writeText(buildSummary()).then(() => toast("Récap copié !"), () => toast("Copie impossible"));
@@ -561,7 +603,7 @@ function buildSummary() {
     ...[...state.selected.values()].map((o) => `- ${o.name} : +${euro(o.price)}€/mois`),
     state.billing === "annuel"
       ? `PAIEMENT ANNUEL (−15 %) : ${euro2(annualPrice())}€/an (soit ${euro2(annualMonthly())}€/mois au lieu de ${euro(total())}€)`
-      : `TOTAL : ${euro(total())}€/mois (paiement mensuel)`,
+      : `TOTAL : ${euro(total())}€/mois (paiement mensuel)${promoOn() ? ` · CODE PROMO ${state.promo.code} (−${state.promo.pct} %) : 1er mois à ${euro2(firstMonth())}€` : ""}`,
     ``,
     `CLIENT`,
     `Nom : ${d.nom}`,
@@ -623,6 +665,7 @@ function emailParams(orderId) {
     options_text: opts.length ? opts.map((o) => `• ${o.name} : +${euro(o.price)} €/mois`).join("\n") : "Aucune option (formule de base)",
     total: state.billing === "annuel" ? `${euro2(annualPrice())} €/an (paiement annuel −15 %, soit ${euro2(annualMonthly())} €/mois)` : `${euro(total())} €/mois`,
     facturation: state.billing === "annuel" ? "Annuel (−15 %)" : "Mensuel",
+    promo: promoOn() ? `${state.promo.code} (−${state.promo.pct} % sur le 1er mois : ${euro2(firstMonth())} €)` : "—",
     message: d.message.trim().slice(0, 3000) || "(aucun détail supplémentaire)",
     admin_url: typeof ADMIN_URL !== "undefined" ? ADMIN_URL : "",
     contact_email: CONTACT_EMAIL,
@@ -647,7 +690,7 @@ function universalMail(d, opts) {
       ${state.billing === "annuel"
         ? `<tr><td style="padding:4px 20px 12px;font-size:14px;color:#15803d;font-weight:bold;">• Paiement annuel : −15 % (vous économisez ${euro2(annualSaving())} € par an)</td></tr>
       <tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total annuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro2(annualPrice())} €/an</span><br><span style="font-size:13px;color:#7b77a0;">soit ${euro2(annualMonthly())} €/mois au lieu de ${euro(total())} €</span></td></tr>`
-        : `<tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total mensuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro(total())} €/mois</span></td></tr>`}
+        : `${promoOn() ? `<tr><td style="padding:4px 20px 12px;font-size:14px;color:#be185d;font-weight:bold;">• Code promo ${h(state.promo.code)} : −${state.promo.pct} % sur votre 1er mois</td></tr>` : ""}<tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total mensuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro(total())} €/mois</span>${promoOn() ? `<br><span style="font-size:13px;color:#be185d;font-weight:bold;">Votre 1er mois : ${euro2(firstMonth())} € seulement</span>` : ""}</td></tr>`}
     </table>
     <div style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7b77a0;margin:24px 0 10px;">La suite</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#4a4760;line-height:1.5;">
@@ -706,6 +749,7 @@ async function sendOrder() {
         base: BASE_PRICE,
         total: total(),
         facturation: state.billing === "annuel" ? "annuel" : "mensuel",
+        ...(promoOn() ? { promo: { code: state.promo.code, pct: state.promo.pct } } : {}),
         client: {
           nom: d.nom.trim(), entreprise: d.entreprise.trim(), email: d.email.trim(), tel: d.tel.trim(),
           ville: d.ville.trim(), siteActuel: d.siteActuel.trim(), delai: d.delai,
