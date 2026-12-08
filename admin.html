@@ -67,6 +67,7 @@
         <button data-m="Agenda" data-view="agenda" class="nav-desktop-only"><span class="ni" data-ico="calendar-days"></span><span>Agenda</span></button>
         <button data-m="Demandes" data-view="requests"><span class="ni" data-ico="messages-square"></span><span>Demandes</span><em class="nav-badge" id="badgeReq" title="Retours clients non lus"></em></button>
         <button data-m="Chat" data-view="chat"><span class="ni" data-ico="message-circle"></span><span>Chat site</span><em class="nav-badge" id="badgeChat" title="Conversations non lues"></em></button>
+        <button data-m="Promos" data-view="promos" class="nav-desktop-only"><span class="ni" data-ico="ticket-percent"></span><span>Codes promo</span></button>
         <button data-m="Stats" data-view="stats" class="nav-desktop-only"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
         <button data-m="Corbeille" data-view="trash" class="nav-desktop-only"><span class="ni" data-ico="trash-2"></span><span>Corbeille</span><em class="nav-badge grey" id="badgeTrash"></em></button>
         <button data-m="Réglages" data-view="settings" class="nav-mobile-only"><span class="ni" data-ico="settings"></span><span>Réglages</span><em class="nav-badge red" id="badgeSettings"></em></button>
@@ -128,6 +129,27 @@
         <div class="panel">
           <div class="panel-head"><h3><span data-ico="calendar-range"></span> Les 7 prochains jours</h3><button class="link" data-goto="agenda">Agenda →</button></div>
           <div class="week-strip" id="weekStrip"></div>
+        </div>
+      </section>
+
+      <!-- CODES PROMO -->
+      <section class="view" id="view-promos" hidden>
+        <div class="kpis kpis-3" id="promoKpis"></div>
+        <div class="panel promo-new">
+          <div class="panel-head"><h3><span data-ico="plus"></span> Créer un code promo</h3></div>
+          <form id="promoForm" class="promo-form" autocomplete="off">
+            <label class="pf-code"><span>Code</span><input class="inp" id="promoCodeIn" name="code" required maxlength="20" placeholder="Ex : BIENVENUE20" /></label>
+            <label class="pf-pct"><span>Réduction</span><div class="inp-suffix"><input class="inp" name="pct" type="number" min="1" max="90" step="1" required placeholder="20" /><em>%</em></div></label>
+            <label><span>Valable jusqu'au <i>(facultatif)</i></span><input class="inp" name="expire" type="date" /></label>
+            <label><span>Utilisations max <i>(facultatif)</i></span><input class="inp" name="max" type="number" min="1" step="1" placeholder="Illimité" /></label>
+            <label class="pf-note"><span>Note pour toi <i>(facultatif)</i></span><input class="inp" name="note" maxlength="80" placeholder="Ex : flyers du salon de l'auto" /></label>
+            <button class="btn btn-primary pf-btn" type="submit"><span data-ico="plus"></span> Créer le code</button>
+          </form>
+          <p class="muted small" style="margin-top:12px">La réduction s'applique <b>uniquement au 1er mois</b> et <b>seulement en paiement mensuel</b> (l'annuel a déjà −15 %). Exemple : site à 100 €/mois + code −20 % → 1er mois à 80 €, puis 100 €/mois.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3><span data-ico="ticket-percent"></span> Mes codes</h3></div>
+          <div id="promoList"></div>
         </div>
       </section>
 
@@ -257,6 +279,7 @@
           <button class="set-row install-trigger" hidden><span class="set-ic" data-ico="smartphone"></span><span class="set-main"><b>Installer l'appli</b><small>Ajouter « LGMA Admin » à l'écran d'accueil</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="kanban"><span class="set-ic" data-ico="square-kanban"></span><span class="set-main"><b>Suivi des projets</b><small>Tableau des commandes par étape</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="agenda"><span class="set-ic" data-ico="calendar-days"></span><span class="set-main"><b>Agenda</b><small>Actions, mises en ligne et paiements</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="promos"><span class="set-ic" data-ico="ticket-percent"></span><span class="set-main"><b>Codes promo</b><small>Créer et gérer tes réductions</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="stats"><span class="set-ic" data-ico="chart-column"></span><span class="set-main"><b>Statistiques</b><small>Comment tourne ton activité</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="trash"><span class="set-ic" data-ico="trash-2"></span><span class="set-main"><b>Corbeille</b><small id="setTrashState">Vide</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" id="setExport"><span class="set-ic" data-ico="download"></span><span class="set-main"><b>Exporter les commandes</b><small>Fichier Excel (CSV)</small></span><span class="set-go" data-ico="chevron-right"></span></button>
