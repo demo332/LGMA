@@ -160,7 +160,12 @@ async function firebaseApi() {
       sendVerify: () => auth.sendEmailVerification(a.currentUser),
       reload: () => a.currentUser.reload(),
     },
-    logout: () => { unsub?.(); unsubR?.(); unsubC?.(); return auth.signOut(a); },
+    async logout() {
+      stopPresence();
+      try { await fs.setDoc(fs.doc(db, "presence", "admin"), { enLigne: false, vu: fs.serverTimestamp() }); } catch {}
+      unsub?.(); unsubR?.(); unsubC?.(); return auth.signOut(a);
+    },
+    setPresence: (on) => fs.setDoc(fs.doc(db, "presence", "admin"), { enLigne: on, vu: fs.serverTimestamp() }),
     listen(onData, onError) {
       const q = fs.query(fs.collection(db, "commandes"), fs.orderBy("createdAt", "desc"));
       unsub = fs.onSnapshot(q, (snap) => onData(snap.docs.map((d) => normalize(d.id, d.data()))), onError);
@@ -414,8 +419,20 @@ $("#codeBack").addEventListener("click", () => { pendingMfa = null; showCodeStep
 $("#demoBtn").addEventListener("click", () => { api = demoApi(); startApp({ email: "demo@lgma-services.com", uid: "demo" }); });
 $$(".js-logout").forEach((b) => b.addEventListener("click", () => api.logout()));
 
+/* ---------- Statut « en ligne » affiché sur le site ---------- */
+let presTimer = null;
+function beat() { if (api?.setPresence && document.visibilityState === "visible") api.setPresence(true).catch(() => {}); }
+function startPresence() {
+  if (!api?.setPresence || presTimer) return;
+  beat();
+  presTimer = setInterval(beat, 60000);
+}
+function stopPresence() { clearInterval(presTimer); presTimer = null; }
+document.addEventListener("visibilitychange", () => { if (presTimer && document.visibilityState === "visible") beat(); });
+
 function startApp(user) {
   showCodeStep(false);
+  startPresence();
   $("#loginView").hidden = true;
   updateSecurityBadge();
   $("#appView").hidden = false;
@@ -2183,11 +2200,12 @@ function renderChatMsgs() {
   const box = $("#cvMsgs"); if (!box) return;
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   let lastDay = "";
-  box.innerHTML = chatMsgs.length ? chatMsgs.map((m) => {
+  const firstIdx = chatMsgs.findIndex((m) => m.from === "visiteur");
+  box.innerHTML = chatMsgs.length ? chatMsgs.map((m, i) => {
     const d = new Date(m.at), k = toDateInput(d);
     const sep = k !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
     lastDay = k;
-    return `${sep}<div class="bubble ${m.from === "visiteur" ? "b-them" : "b-me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>`;
+    return `${sep}<div class="bubble ${m.from === "visiteur" ? "b-them" : "b-me"}"><p>${esc(m.texte)}</p><small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>${i === firstIdx ? `<div class="bubble b-me b-auto"><p>Merci d'avoir contacté l'assistance LGMA 👋 Votre message est bien reçu, on vous répond très rapidement ici.</p><small>${pad(d.getHours())}:${pad(d.getMinutes())} · Message automatique</small></div>` : ""}`;
   }).join("") : `<div class="chat-empty">${I("loader-circle", "ico spin")}<span>Chargement…</span></div>`;
   if (atEnd || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
 }
