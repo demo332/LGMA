@@ -67,6 +67,7 @@
         <button data-m="Agenda" data-view="agenda" class="nav-desktop-only"><span class="ni" data-ico="calendar-days"></span><span>Agenda</span></button>
         <button data-m="Demandes" data-view="requests"><span class="ni" data-ico="messages-square"></span><span>Demandes</span><em class="nav-badge" id="badgeReq" title="Retours clients non lus"></em></button>
         <button data-m="Chat" data-view="chat"><span class="ni" data-ico="message-circle"></span><span>Chat site</span><em class="nav-badge" id="badgeChat" title="Conversations non lues"></em></button>
+        <button data-m="Support NFC" data-view="nfcchat" class="nav-desktop-only"><span class="ni" data-ico="messages-square"></span><span>Support NFC</span><em class="nav-badge" id="badgeNfcChat" title="Demandes NFC non lues"></em></button>
         <button data-m="NFC" data-view="nfc" class="nav-desktop-only"><span class="ni" data-ico="nfc"></span><span>Cartes NFC</span></button>
         <button data-m="Promos" data-view="promos" class="nav-desktop-only"><span class="ni" data-ico="ticket-percent"></span><span>Codes promo</span></button>
         <button data-m="Stats" data-view="stats" class="nav-desktop-only"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
@@ -130,6 +131,14 @@
         <div class="panel">
           <div class="panel-head"><h3><span data-ico="calendar-range"></span> Les 7 prochains jours</h3><button class="link" data-goto="agenda">Agenda →</button></div>
           <div class="week-strip" id="weekStrip"></div>
+        </div>
+      </section>
+
+      <!-- SUPPORT NFC -->
+      <section class="view" id="view-nfcchat" hidden>
+        <div class="chat-wrap" id="nfcChatWrap">
+          <aside class="panel cv-list"><div class="tabs mini" id="ncvTabs"></div><div id="ncvList"></div></aside>
+          <div class="panel cv-thread" id="ncvThread"></div>
         </div>
       </section>
 
@@ -313,6 +322,7 @@
           <button class="set-row install-trigger" hidden><span class="set-ic" data-ico="smartphone"></span><span class="set-main"><b>Installer l'appli</b><small>Ajouter « LGMA Admin » à l'écran d'accueil</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="kanban"><span class="set-ic" data-ico="square-kanban"></span><span class="set-main"><b>Suivi des projets</b><small>Tableau des commandes par étape</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="agenda"><span class="set-ic" data-ico="calendar-days"></span><span class="set-main"><b>Agenda</b><small>Actions, mises en ligne et paiements</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="nfcchat"><span class="set-ic" data-ico="messages-square"></span><span class="set-main"><b>Support NFC</b><small id="setNfcChatState">Demandes de tes clients NFC</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="nfc"><span class="set-ic" data-ico="nfc"></span><span class="set-main"><b>Cartes NFC</b><small>Cartes avis Google de tes clients</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="promos"><span class="set-ic" data-ico="ticket-percent"></span><span class="set-main"><b>Codes promo</b><small>Créer et gérer tes réductions</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="stats"><span class="set-ic" data-ico="chart-column"></span><span class="set-main"><b>Statistiques</b><small>Comment tourne ton activité</small></span><span class="set-go" data-ico="chevron-right"></span></button>
