@@ -1122,3 +1122,18 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
   .nfc-row { flex-wrap: wrap; } .nfc-acts { width: 100%; justify-content: flex-end; }
 }
 .nfc-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .nfc-title b { font-size: 15px; }
+/* Détail des stats d'une carte NFC */
+.nfc-row { cursor: pointer; flex-wrap: wrap; border-radius: 14px; transition: background .15s; }
+.nfc-row:hover { background: rgba(255,255,255,.02); }
+.nfc-row.open { background: rgba(198,255,61,.03); box-shadow: inset 0 0 0 1px rgba(198,255,61,.25); }
+.nfc-today { font-size: 12px; font-weight: 700; color: #cfcfe0; }
+.nfc-today .ns-trend { vertical-align: 0; margin-left: 2px; font-size: 11px; padding: 2px 7px; }
+.nfc-has-suivi { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: #a5f3fc; background: rgba(34,211,238,.12); padding: 2px 8px; border-radius: 999px; }
+.nfc-has-suivi .ico { width: 12px; height: 12px; }
+.nfc-more { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: #c6ff3d; }
+.nfc-more .ico { width: 14px; height: 14px; }
+.nfc-detail { flex-basis: 100%; margin-top: 8px; padding: 16px; border-radius: 16px; background: rgba(10,10,16,.6); border: 1px solid var(--line); cursor: default; }
+.nfc-suivi { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.nfc-suivi-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; } .nfc-suivi-t .ico { width: 16px; height: 16px; color: #22d3ee; }
+.nfc-suivi > .btn { justify-self: start; }
+.nfc-row.off .nfc-detail { opacity: 1; }
