@@ -136,8 +136,8 @@
       <!-- CARTES NFC -->
       <section class="view" id="view-nfc" hidden>
         <div class="kpis kpis-3" id="nfcKpis"></div>
-        <div class="panel promo-new">
-          <div class="panel-head"><h3><span data-ico="plus"></span> Créer une carte</h3></div>
+        <details class="panel promo-new nfc-create" id="nfcCreate">
+          <summary class="nfc-create-sum"><span class="btn btn-primary btn-sm"><span data-ico="plus"></span> Nouvelle carte</span><span class="muted small">Créer une carte, puis écrire son lien dessus avec NFC Tools</span></summary>
           <form id="nfcForm" class="nfc-form" autocomplete="off">
             <label><span>Nom de la carte</span><input class="inp" name="nom" required maxlength="80" placeholder="Ex : Comptoir · Salon Studio Léa" /></label>
             <label><span>Client <i>(facultatif)</i></span><select class="inp" name="client" id="nfcClient"></select></label>
@@ -154,9 +154,14 @@
             </ol>
             <p>Le lien écrit sur la carte ne change jamais : tu peux changer sa destination ici quand tu veux, sans reprogrammer la carte. Cartes conseillées : <b>NTAG213</b> ou <b>NTAG215</b>. Astuce : dans NFC Tools, tu peux aussi <b>verrouiller</b> la carte pour que personne ne la réécrive (attention, c'est définitif).</p>
           </details>
-        </div>
+        </details>
         <div class="panel">
-          <div class="panel-head"><h3><span data-ico="nfc"></span> Mes cartes</h3></div>
+          <div class="panel-head"><h3><span data-ico="nfc"></span> Mes cartes</h3><span class="muted small" id="nfcCount"></span></div>
+          <div class="nfc-tools">
+            <div class="nfc-search"><span data-ico="search"></span><input class="inp" id="nfcSearch" type="search" autocomplete="off" placeholder="Rechercher un commerce, un client, un code de carte…" /><button class="icon-btn" id="nfcSearchX" hidden title="Effacer"><span data-ico="x"></span></button></div>
+            <select class="inp" id="nfcFilter"><option value="toutes">Toutes les cartes</option><option value="actives">Actives</option><option value="off">Désactivées</option><option value="suivi">Avec suivi client</option><option value="dormantes">Sans scan depuis 30 jours</option></select>
+            <select class="inp" id="nfcSort"><option value="recentes">Plus récentes</option><option value="scans">Plus scannées</option><option value="aujourdhui">Actives aujourd'hui</option><option value="dernier">Dernier scan</option><option value="nom">Nom (A → Z)</option></select>
+          </div>
           <div id="nfcList"></div>
         </div>
       </section>
