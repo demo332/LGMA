@@ -763,7 +763,7 @@ let openSiteChat;
   box.innerHTML = `
     <div class="lc-head">
       <img data-logo alt="LGMA" class="lc-logo" />
-      <div class="lc-ht"><b>Une question ?</b><small><i></i>On répond en général dans la journée</small></div>
+      <div class="lc-ht"><b>Une question ?</b><small id="lcStatus"><i></i><span>On vous répond dans la journée</span></small></div>
       <button class="lc-x" data-lc="close" aria-label="Fermer">${ic("x") || "×"}</button>
     </div>
     <div class="lc-body" id="lcBody"></div>`;
@@ -802,16 +802,17 @@ let openSiteChat;
       setTimeout(() => b.querySelector("input")?.focus(), 60);
     } else {
       let lastDay = "";
+      const firstIdx = msgs.findIndex((m) => m.from !== "lgma");
+      const autoMsg = (at) => `<div class="lc-bub them auto"><p>Merci d'avoir contacté l'assistance LGMA 👋 Votre message est bien reçu, on vous répond très rapidement ici.${chat?.email ? `\nSi vous quittez le site, pas d'inquiétude : on vous répondra aussi par e-mail (${esc(chat.email)}).` : ""}</p><small>${hhmm(new Date(at))} · Message automatique</small></div>`;
       b.innerHTML = `
         <div class="lc-code"><span>${ic("lock")} Votre code : <b>${fmtCode(code)}</b></span><button data-lc="copy">Copier</button></div>
         <p class="lc-codehint">Gardez ce code pour reprendre la discussion sur un autre appareil.</p>
-        <div class="lc-msgs" id="lcMsgs">${msgs.map((m) => {
+        <div class="lc-msgs" id="lcMsgs">${msgs.map((m, i) => {
           const d = m.at ? new Date(m.at) : new Date(); const k = d.toDateString();
           const sep = k !== lastDay ? `<div class="lc-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
           lastDay = k;
-          return `${sep}<div class="lc-bub ${m.from === "lgma" ? "them" : "me"}"><p>${esc(m.texte)}</p><small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>`;
-        }).join("")}
-        ${msgs.length && msgs[msgs.length - 1].from !== "lgma" ? `<div class="lc-note">${ic("clock")} Message bien reçu ! On vous répond ici dès que possible, et par e-mail${chat?.email ? ` (${esc(chat.email)})` : ""} si vous avez quitté le site.</div>` : ""}</div>
+          return `${sep}<div class="lc-bub ${m.from === "lgma" ? "them" : "me"}"><p>${esc(m.texte)}</p><small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>${i === firstIdx ? autoMsg(m.at || Date.now()) : ""}`;
+        }).join("")}</div>
         <form class="lc-send" id="lcSend"><textarea name="texte" rows="1" maxlength="1900" placeholder="Votre message…" required></textarea><button ${busy ? "disabled" : ""} aria-label="Envoyer">${ic("send") || "➤"}</button></form>
         <p class="lc-err" id="lcErr"></p>
         <button class="lc-link lc-new" data-lc="forget">Ce n'est pas vous ? Nouvelle conversation</button>`;
@@ -860,7 +861,7 @@ let openSiteChat;
     const preview = texte.slice(0, 180);
     if (DEMO) {
       demoStore[code].msgs.push({ from: "visiteur", texte, at: Date.now() }); msgs = demoStore[code].msgs; afterMsgs();
-      setTimeout(() => { demoStore[code].msgs.push({ from: "lgma", texte: "Merci pour votre message 🙂 (démo : dans la vraie version, c'est toi qui réponds depuis le panel admin)", at: Date.now() }); afterMsgs(); }, 2200);
+      if (!demoStore[code].msgs.some((m) => m.from === "lgma")) setTimeout(() => { demoStore[code].msgs.push({ from: "lgma", texte: "Merci pour votre message 🙂 (démo : dans la vraie version, c'est toi qui réponds depuis le panel admin)", at: Date.now() }); afterMsgs(); }, 2200);
       return;
     }
     const { fs, db } = fb;
@@ -961,6 +962,29 @@ let openSiteChat;
       catch (e2) { console.error(e2); busy = false; f.querySelector("button").disabled = false; err("Message non envoyé, réessayez."); }
     }
   });
+
+  // ----- Statut « en ligne » : vert quand le panel admin est ouvert, orange sinon -----
+  let presOn = false, presVu = 0;
+  function applyPresence() {
+    const online = presOn && Date.now() - presVu < 180000;
+    document.body.classList.toggle("lgma-online", online);
+    const st = document.getElementById("lcStatus");
+    if (st) st.querySelector("span").textContent = online ? "En ligne · réponse rapide" : "Hors ligne · réponse dans la journée";
+    const sb = document.getElementById("supportBtn");
+    if (sb) sb.title = online ? "Support : on est en ligne" : "Support : laissez-nous un message";
+  }
+  applyPresence();
+  setInterval(applyPresence, 30000);
+  if (DEMO) { presOn = true; presVu = Date.now() + 1e12; applyPresence(); }
+  else {
+    const watchPresence = () => initFb().then(({ fs, db }) => {
+      fs.onSnapshot(fs.doc(db, "presence", "admin"), (snap) => {
+        const x = snap.exists() ? snap.data({ serverTimestamps: "estimate" }) : {};
+        presOn = !!x.enLigne; presVu = x.vu?.toMillis ? x.vu.toMillis() : 0; applyPresence();
+      }, () => {});
+    }).catch(() => {});
+    ("requestIdleCallback" in window) ? requestIdleCallback(watchPresence, { timeout: 3000 }) : setTimeout(watchPresence, 1500);
+  }
 
   // Conversation existante : on écoute les réponses en arrière-plan pour afficher la pastille
   if (code && !DEMO) {
