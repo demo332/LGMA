@@ -1037,3 +1037,5 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
   .cv-msgs .bubble { max-width: 88%; }
   .cv-head { padding: 10px 12px; gap: 10px; } .cv-acts { width: 100%; }
 }
+.bubble.b-auto { background: rgba(139,92,246,.14); border: 1px dashed rgba(167,139,250,.45); color: #ddd6fe; }
+.bubble.b-auto small { font-style: italic; }
