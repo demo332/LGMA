@@ -316,6 +316,37 @@
     .mq-st { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
     .mq-st.ok { color: #6ee7b7; background: rgba(52,211,153,.14); } .mq-st.modifs { color: #f9a8d4; background: rgba(244,114,182,.14); } .mq-st.wait { color: #fde68a; background: rgba(250,204,21,.1); }
     .mq .go { color: var(--muted); } .mq .go .ico { width: 18px; height: 18px; }
+
+    .pane > section, .pane > .card { scroll-margin-top: 96px; }
+    @media (max-width: 860px) { .pane > section, .pane > .card { scroll-margin-top: 16px; } }
+    /* Fenêtre « Votre site est en ligne » */
+    body.lm-open { overflow: hidden; }
+    .lm { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(5,5,10,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 0; transition: opacity .3s; }
+    .lm.on { opacity: 1; }
+    .lm-card { position: relative; width: min(540px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; text-align: center; padding: 36px 30px 24px; border-radius: 30px;
+      border: 1px solid rgba(198,255,61,.4); background: radial-gradient(circle at 50% 0%, rgba(198,255,61,.2), transparent 55%), radial-gradient(circle at 0% 100%, rgba(139,92,246,.25), transparent 50%), #0e0e18;
+      box-shadow: 0 40px 120px -20px rgba(0,0,0,.9), 0 0 80px -20px rgba(198,255,61,.35); transform: translateY(26px) scale(.94); transition: transform .45s cubic-bezier(.2,1.2,.3,1); }
+    .lm.on .lm-card { transform: none; }
+    .lm-x { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
+    .lm-x:hover { color: var(--text); background: rgba(255,255,255,.06); } .lm-x .ico { width: 18px; height: 18px; }
+    .lm-burst { display: grid; place-items: center; margin: 0 auto 16px; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle, rgba(198,255,61,.35), transparent 70%); }
+    .lm-ic { display: grid; place-items: center; width: 70px; height: 70px; border-radius: 22px; background: var(--lime); color: #0a0a0f; box-shadow: 0 16px 40px -10px rgba(198,255,61,.8); animation: lmFloat 2.4s ease-in-out infinite; }
+    .lm-ic .ico { width: 34px; height: 34px; }
+    @keyframes lmFloat { 50% { transform: translateY(-6px) rotate(-6deg); } }
+    .lm-kicker { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .04em; color: #d9f99d; padding: 6px 14px; border-radius: 999px; background: rgba(198,255,61,.1); border: 1px solid rgba(198,255,61,.3); }
+    .lm-card h2 { font-family: var(--font-d); font-weight: 800; font-size: clamp(28px, 6vw, 40px); line-height: 1.08; letter-spacing: -.035em; margin: 16px 0 12px; }
+    .lm-txt { font-size: 16.5px; line-height: 1.6; color: #d5d5e3; white-space: pre-wrap; max-width: 440px; margin: 0 auto; }
+    .lm-url { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 9px 16px; border-radius: 12px; font-weight: 700; font-size: 15px; color: #a5f3fc; background: rgba(34,211,238,.08); border: 1px solid rgba(34,211,238,.3); word-break: break-all; }
+    .lm-url .ico { width: 16px; height: 16px; flex: none; }
+    .lm-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+    .lm-btns .btn { padding: 15px 22px; font-size: 15.5px; }
+    .lm-later { margin-top: 14px; font-size: 14px; font-weight: 700; color: var(--muted); padding: 6px 12px; }
+    .lm-later:hover { color: var(--text); }
+    @media (max-width: 560px) {
+      .lm { place-items: end center; padding: 0; }
+      .lm-card { border-radius: 28px 28px 0 0; padding: 32px 20px calc(20px + env(safe-area-inset-bottom)); max-height: 92vh; }
+      .lm-btns .btn { width: 100%; justify-content: center; }
+    }
     @media (max-width: 860px) {
       body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
       .tabs { position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line2); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: rgba(10,10,16,.94); }
@@ -672,6 +703,9 @@
 
     // 37 — Onglets
     const TABS = [["accueil", "Accueil", "house"], ["afaire", "À faire", "list-checks"], ["messages", "Messages", "message-circle"], ["fichiers", "Fichiers", "folder-open"], ["factures", "Factures", "receipt"]];
+    // Mises à jour « Mise en ligne » publiées depuis le panel (hors demandes de modif terminées)
+    const launchUpdates = (d) => (d.updates || []).filter((u) => u.type === "launch" && !String(u.id || "").startsWith("t")).sort((a, b) => b.at - a.at);
+    const isLaunched = (d) => d.statut === "terminee" || !!((d.etapes || []).find((s) => s.id === "enligne") || {}).at || launchUpdates(d).length > 0;
     function todoList(d) {
       const espace = d.statut === "terminee";
       const steps = d.etapes || [];
@@ -681,6 +715,7 @@
         const recu = at("contenus") || d.contenus || local.contenus;
         out.push({ id: "contenus", t: "Envoyer vos contenus", s: recu ? "Bien reçus, merci !" : "Logo, photos, horaires, tarifs…", done: !!recu });
         const vs = validationState(d), { last } = latestMaq(d);
+        if (isLaunched(d)) out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
         out.push({ id: "valid", t: "Valider la maquette", s: at("validee") ? "Validée, merci !" : !last ? "Dès qu'elle sera prête" : vs?.answered ? (vs.answered.decision === "ok" ? "Validée, merci !" : "Retours envoyés, nouvelle version en préparation") : "Elle vous attend !", done: !!(at("validee") || vs?.answered), wait: !last });
       } else {
         out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
@@ -753,7 +788,7 @@
           ${newsHTML(d, 4)}`;
       } else if (ui.tab === "afaire") {
         content = espace ? `${checklistHTML(d)}${avisHTML(d)}${ticketsHTML(d)}`
-          : `${checklistHTML(d)}${validationHTML(d)}${contenusHTML(d)}${(d.tickets || []).length ? ticketsHTML(d) : ""}`;
+          : `${checklistHTML(d)}${isLaunched(d) ? avisHTML(d) : ""}${validationHTML(d)}${contenusHTML(d)}${(d.tickets || []).length ? ticketsHTML(d) : ""}`;
       } else if (ui.tab === "messages") {
         content = `${chatHTML(d)}${contactHTML(d, nom)}`;
       } else if (ui.tab === "fichiers") {
@@ -787,12 +822,51 @@
           (function tick(t) { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(from + (pct - from) * (1 - Math.pow(1 - p, 3))) + "%"; if (p < 1) requestAnimationFrame(tick); })(t0);
         }, firstRender ? 120 : 0));
       }
+      const shownModal = maybeLaunchModal(d);
       if (firstRender) {
         setTimeout(() => localStorage.setItem("lgma_suivi_seen_" + token, String(Date.now())), 4000);
         const celebrated = localStorage.getItem("lgma_suivi_party_" + token);
-        if ((espace || (steps.find((s) => s.id === "enligne") || {}).at) && !celebrated) { setTimeout(confetti, 900); localStorage.setItem("lgma_suivi_party_" + token, "1"); }
+        if (!shownModal && (espace || (steps.find((s) => s.id === "enligne") || {}).at) && !celebrated) { setTimeout(confetti, 900); localStorage.setItem("lgma_suivi_party_" + token, "1"); }
       }
       firstRender = false;
+    }
+    // Grande fenêtre « Votre site est en ligne » : une seule fois par mise à jour « Mise en ligne »
+    function maybeLaunchModal(d) {
+      const u = launchUpdates(d)[0];
+      if (!u || document.getElementById("launchModal")) return false;
+      const key = "lgma_launch_seen_" + (token || "demo") + "_" + u.id;
+      try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, "1"); localStorage.setItem("lgma_suivi_party_" + token, "1"); } catch {}
+      const site = safeUrl(d.siteUrl);
+      const avisOk = !(d.avisDonne || local.avis);
+      const m = document.createElement("div");
+      m.className = "lm"; m.id = "launchModal";
+      m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-labelledby", "lmTitle");
+      m.innerHTML = `<div class="lm-card">
+        <button class="lm-x" data-lm="close" aria-label="Fermer">${I("x")}</button>
+        <div class="lm-burst"><span class="lm-ic">${I("rocket")}</span></div>
+        <span class="lm-kicker">🎉 Grande nouvelle${d.prenom ? `, ${esc(d.prenom)}` : ""} !</span>
+        <h2 id="lmTitle">${esc(u.titre || "Votre site est en ligne !")}</h2>
+        ${u.texte ? `<p class="lm-txt">${esc(u.texte)}</p>` : ""}
+        ${site ? `<a class="lm-url" href="${esc(site)}" target="_blank" rel="noopener">${I("globe")} ${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a>` : ""}
+        <div class="lm-btns">
+          ${site ? `<a class="btn btn-primary" href="${esc(site)}" target="_blank" rel="noopener">${I("globe")} Voir votre site</a>` : ""}
+          ${avisOk ? `<button class="btn ${site ? "btn-ghost" : "btn-primary"}" data-lm="avis">${I("star")} Laisser un avis</button>` : ""}
+        </div>
+        <button class="lm-later" data-lm="close">${site || avisOk ? "Plus tard" : "Fermer"}</button>
+      </div>`;
+      document.body.appendChild(m);
+      document.body.classList.add("lm-open");
+      requestAnimationFrame(() => m.classList.add("on"));
+      setTimeout(confetti, 350);
+      setTimeout(() => m.querySelector(".lm-btns .btn, .lm-later")?.focus({ preventScroll: true }), 400);
+      const close = () => { m.classList.remove("on"); document.body.classList.remove("lm-open"); setTimeout(() => m.remove(), 300); };
+      m.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-lm]");
+        if (e.target === m || b?.dataset.lm === "close") close();
+        else if (b?.dataset.lm === "avis") { close(); setTimeout(() => setTab("afaire", "avis"), 250); }
+      });
+      m.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+      return true;
     }
     function quickHelpHTML(d) {
       return `<section class="card">
@@ -1021,7 +1095,7 @@
         const opts = [{ name: "Hébergement mensuel", price: 10 }, { name: "Nom de domaine personnalisé", price: 3 }, { name: "Prise de rendez-vous en ligne", price: 15 }];
         return { ...base, statut: "terminee", siteUrl: "https://studio-lea.fr",
           etapes: ["appel", "contenus", "maquette", "validee", "enligne"].map((id, i) => ({ id, label: id, at: N - (40 - i * 5) * J })),
-          updates: [{ id: "1", type: "launch", titre: "Votre site est en ligne 🎉", texte: "Merci pour votre confiance ! N'hésitez pas à le partager.", at: N - 20 * J }, { id: "2", type: "launch", titre: "Votre modification est faite ✅", texte: "Ajouter la photo de l'équipe", at: N - 5 * J }],
+          updates: [{ id: "1", type: "launch", titre: "Votre site est en ligne 🎉", texte: "Après quelques semaines de travail ensemble, votre site est enfin en ligne ! Merci pour votre confiance. N'hésitez pas à le partager à vos clients et sur vos réseaux.", at: N - 20 * J }, { id: "tt2fait", type: "launch", titre: "Votre modification est faite ✅", texte: "Ajouter la photo de l'équipe", at: N - 5 * J }],
           tickets: [{ id: "t1", titre: "Horaires des fêtes", texte: "Fermé le 25 décembre et le 1er janvier.", urgence: "normal", statut: "en_cours", at: N - 1 * J, majLe: N - 3 * 3600e3, reponse: "C'est noté Sarah, ce sera en ligne ce soir 👍" }, { id: "t2", titre: "Ajouter la photo de l'équipe", texte: "", urgence: "normal", statut: "fait", at: N - 7 * J, majLe: N - 5 * J, reponse: "" }],
           espace: { formule: [{ name: "Site internet professionnel", price: 50 }, ...opts], remise: 0, total: 78, debut: new Date(N - 20 * J).toISOString().slice(0, 10), actif: true, prochain: N + 10 * J, retard: [] },
           factures: [1, 0].map((n, i) => ({ num: `FAC-2026-00${i + 1}`, mois: mois(n), montant: 78, base: 50, options: opts, remise: 0, emiseLe: N - n * 30 * J, payeeLe: N - n * 30 * J, client: { nom: "Sarah Benali", entreprise: "Studio Léa", ville: "Lyon" }, activite: "Salon de coiffure" })).reverse(),
