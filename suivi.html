@@ -318,6 +318,8 @@
     .mq .go { color: var(--muted); } .mq .go .ico { width: 18px; height: 18px; }
 
     .pane > section, .pane > .card { scroll-margin-top: 96px; }
+    .an-badge { display: inline-block; margin-left: 6px; font-family: var(--font-b); font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: #0a0a0f; background: var(--lime); vertical-align: 3px; letter-spacing: 0; }
+    .an-eq { margin: -8px 0 14px; color: var(--muted); font-size: 14px; } .an-eq s { opacity: .7; }
     @media (max-width: 860px) { .pane > section, .pane > .card { scroll-margin-top: 16px; } }
     /* Fenêtre « Votre site est en ligne » */
     body.lm-open { overflow: hidden; }
@@ -561,19 +563,19 @@
       if (!e) {
         const f = d.formule; if (!f) return "";
         return `<section class="card">
-          <h2><span class="hic green">${I("wallet")}</span>Votre formule</h2>
-          <div class="abo-total"><b>${euro(f.total)} €</b><span>/ mois</span></div>
+          <h2><span class="hic green">${I("wallet")}</span>Votre formule${f.annuel ? ` <span class="an-badge">Annuel −15 %</span>` : ""}</h2>
+          ${f.annuel ? `<div class="abo-total"><b>${euro(f.prixAnnuel)} €</b><span>/ an</span></div><p class="an-eq">soit ${euro(f.mensuelEff)} €/mois au lieu de <s>${euro(f.total)} €</s></p>` : `<div class="abo-total"><b>${euro(f.total)} €</b><span>/ mois</span></div>`}
           <ul class="lines">${f.lignes.map((l) => `<li><span>${esc(l.name)}</span><span>${euro(l.price)} €</span></li>`).join("")}${f.remise ? `<li><span>Remise</span><span>− ${euro(f.remise)} €</span></li>` : ""}</ul>
-          <div class="pay-ok" style="color:var(--muted)">${I("clock")} L'abonnement démarre à la mise en ligne de votre site.</div>
+          <div class="pay-ok" style="color:var(--muted)">${I("clock")} ${f.annuel ? "Le paiement annuel démarre" : "L'abonnement démarre"} à la mise en ligne de votre site.</div>
         </section>`;
       }
       return `<section class="card">
-        <h2><span class="hic green">${I("wallet")}</span>Mon abonnement</h2>
-        <div class="abo-total"><b>${euro(e.total)} €</b><span>/ mois</span></div>
+        <h2><span class="hic green">${I("wallet")}</span>Mon abonnement${e.annuel ? ` <span class="an-badge">Annuel −15 %</span>` : ""}</h2>
+        ${e.annuel ? `<div class="abo-total"><b>${euro(e.prixAnnuel)} €</b><span>/ an</span></div><p class="an-eq">soit ${euro(e.mensuelEff)} €/mois au lieu de <s>${euro(e.total)} €</s></p>` : `<div class="abo-total"><b>${euro(e.total)} €</b><span>/ mois</span></div>`}
         <ul class="lines">${e.formule.map((l) => `<li><span>${esc(l.name)}</span><span>${euro(l.price)} €</span></li>`).join("")}${e.remise ? `<li><span>Remise</span><span>− ${euro(e.remise)} €</span></li>` : ""}</ul>
         <div class="facts">
           <div><small>Client depuis</small><b>${e.debut ? fullDay(new Date(e.debut).getTime()) : "—"}</b></div>
-          <div><small>${e.actif ? "Prochain paiement" : "Abonnement"}</small><b>${e.actif ? (e.prochain ? day(e.prochain) : "—") : "Arrêté"}</b></div>
+          <div><small>${e.actif ? (e.annuel ? "Prochain paiement annuel" : "Prochain paiement") : "Abonnement"}</small><b>${e.actif ? (e.prochain ? day(e.prochain) : "—") : "Arrêté"}</b></div>
         </div>
         ${e.actif ? (e.retard && e.retard.length ? `<div class="pay-warn">${I("circle-alert")}<span>Paiement en attente pour <b>${e.retard.map(esc).join(", ")}</b>. Si c'est déjà réglé, merci de ne pas tenir compte de ce message.</span></div>` : `<div class="pay-ok">${I("circle-check")} Vous êtes à jour de vos paiements</div>`) : ""}
       </section>`;
@@ -583,7 +585,7 @@
       const shown = ui.allInv ? list : list.slice(0, 5);
       return `<section class="card">
         <h2><span class="hic green">${I("receipt")}</span>Mes factures</h2>
-        ${list.length ? shown.map((f) => `<div class="inv"><span class="iic">${I("receipt")}</span><div><b>${esc(monthLabel(f.mois).replace(/^./, (c) => c.toUpperCase()))}</b><small>N° ${esc(f.num)} · payée le ${new Date(f.payeeLe).toLocaleDateString("fr-FR")}</small></div><span class="amt">${euro(f.montant)} €</span><button class="ibtn" data-act="invoice" data-num="${esc(f.num)}" title="Télécharger la facture">${I("download")}</button></div>`).join("")
+        ${list.length ? shown.map((f) => `<div class="inv"><span class="iic">${I("receipt")}</span><div><b>${f.annuel ? "Année " + esc(f.periode || monthLabel(f.mois)) : esc(monthLabel(f.mois).replace(/^./, (c) => c.toUpperCase()))}</b><small>N° ${esc(f.num)} · payée le ${new Date(f.payeeLe).toLocaleDateString("fr-FR")}</small></div><span class="amt">${euro(f.montant)} €</span><button class="ibtn" data-act="invoice" data-num="${esc(f.num)}" title="Télécharger la facture">${I("download")}</button></div>`).join("")
           + (list.length > shown.length ? `<button class="more" data-act="allinv">Voir les ${list.length - shown.length} autres factures</button>` : "")
           : `<div class="empty">Vos factures apparaîtront ici après chaque paiement.</div>`}
       </section>`;
@@ -1037,11 +1039,11 @@
         .foot{margin-top:34px;padding-top:14px;border-top:1px solid #e4e2ef;text-align:center;font-size:11px;color:#7a7696}@media print{.bar{display:none}body{background:#fff}.page{margin:0;padding:0;border-radius:0}}
       </style></head><body><div class="bar"><button onclick="print()">Enregistrer en PDF / Imprimer</button><button class="sec" onclick="close()">Fermer</button></div>
       <div class="page"><div class="top"><div>${logo}<div class="me"><b>${esc(COMPANY.nom)}</b> — ${esc(COMPANY.activite)}<br>${[COMPANY.adresse, COMPANY.telephone, COMPANY.email, COMPANY.site].filter(Boolean).map(esc).join("<br>")}${COMPANY.siret ? `<br>SIRET : ${esc(COMPANY.siret)}` : ""}</div></div>
-      <div><h1>FACTURE</h1><div class="r">N° <b>${esc(f.num)}</b><br>Émise le <b>${fullDay(f.emiseLe)}</b><br>Période : <b>${esc(monthLabel(f.mois))}</b><br><span class="stamp">PAYÉE LE ${fullDay(f.payeeLe).toUpperCase()}</span></div></div></div>
+      <div><h1>FACTURE</h1><div class="r">N° <b>${esc(f.num)}</b><br>Émise le <b>${fullDay(f.emiseLe)}</b><br>Période : <b>${esc(f.periode || monthLabel(f.mois))}</b><br><span class="stamp">PAYÉE LE ${fullDay(f.payeeLe).toUpperCase()}</span></div></div></div>
       <div class="boxes"><div class="box"><h3>FACTURÉ À</h3><b>${esc(c.nom)}</b>${c.entreprise ? `<br>${esc(c.entreprise)}` : ""}${c.adresse ? `<br>${esc(c.adresse)}` : ""}${c.ville ? `<br>${esc(c.ville)}` : ""}</div>
       <div class="box"><h3>OBJET</h3><b>Abonnement site internet${f.activite ? ` — ${esc(f.activite)}` : ""}</b><br>Création, hébergement et suivi du site · ${esc(monthLabel(f.mois))}</div></div>
-      <table><thead><tr><th>DÉSIGNATION</th><th>QUANTITÉ</th><th>MONTANT</th></tr></thead><tbody>${lines.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>1 mois</td><td>${euro(l.price)} €</td></tr>`).join("")}</tbody></table>
-      <div class="tot"><div><span>Sous-total</span><span>${euro(sub)} €</span></div>${f.remise ? `<div><span>Remise</span><span>− ${euro(f.remise)} €</span></div>` : ""}<div class="grand"><span>Total payé</span><span>${euro(f.montant)} €</span></div>${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}</div>
+      <table><thead><tr><th>DÉSIGNATION</th><th>QUANTITÉ</th><th>MONTANT</th></tr></thead><tbody>${lines.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>${f.annuel ? "12 mois" : "1 mois"}</td><td>${euro(l.price)} €</td></tr>`).join("")}</tbody></table>
+      <div class="tot"><div><span>Sous-total</span><span>${euro(sub)} €</span></div>${f.remise ? `<div><span>${f.annuel ? "Remise (paiement annuel −15 %)" : "Remise"}</span><span>− ${euro(f.remise)} €</span></div>` : ""}<div class="grand"><span>Total payé</span><span>${euro(f.montant)} €</span></div>${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}</div>
       <div class="foot">${esc(COMPANY.nom)} · ${esc(COMPANY.activite)}${COMPANY.siret ? ` · SIRET ${esc(COMPANY.siret)}` : ""}${COMPANY.mentionTVA ? ` · ${esc(COMPANY.mentionTVA)}` : ""}</div></div></body></html>`);
       w.document.close();
     }
