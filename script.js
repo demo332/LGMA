@@ -218,8 +218,13 @@ const state = {
   filterCat: "all",
   query: "",
   details: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "Dès que possible", message: "", website: "" },
+  billing: "mensuel",   // "mensuel" ou "annuel" (-15 %)
   sent: false,
 };
+// 👉 Réduction pour le paiement annuel (0.15 = -15 %)
+const ANNUAL_DISCOUNT = 0.15;
+const r2 = (n) => Math.round(n * 100) / 100;
+const euro2 = (n) => (Number.isInteger(r2(n)) ? String(r2(n)) : r2(n).toFixed(2).replace(".", ","));
 
 const modal = $("#orderModal");
 const body = $("#modalBody");
@@ -237,9 +242,16 @@ function total() {
   state.selected.forEach((o) => (t += o.price));
   return t;
 }
+function annualPrice() { return r2(total() * 12 * (1 - ANNUAL_DISCOUNT)); }
+function annualMonthly() { return r2(total() * (1 - ANNUAL_DISCOUNT)); }
+function annualSaving() { return r2(total() * 12 - annualPrice()); }
 function refreshTotal() {
-  animateNumber($("#orderTotal"), total());
+  const annual = state.billing === "annuel";
   const box = $(".mf-total");
+  box.querySelector("small").textContent = annual ? "Annuel −15 %" : "Total";
+  box.querySelector("span").textContent = annual ? "/an" : "/mois";
+  if (annual) { cancelAnimationFrame($("#orderTotal")._raf); $("#orderTotal").textContent = euro2(annualPrice()); }
+  else animateNumber($("#orderTotal"), total());
   box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
 }
 
@@ -290,7 +302,7 @@ function render() {
   $("#progressBar").style.width = `${state.step * 25}%`;
   $("#modalFoot").style.display = state.sent ? "none" : "";
   prevBtn.style.visibility = state.step === 1 ? "hidden" : "visible";
-  nextBtn.innerHTML = state.step === 4 ? "Envoyer ma demande ✓" : "Continuer →";
+  nextBtn.innerHTML = state.step === 4 ? (innerWidth < 420 ? "Envoyer ✓" : "Envoyer ma demande ✓") : "Continuer →";
   nextBtn.disabled = state.step === 1 && !state.business;
 
   if (state.sent) return renderSuccess();
@@ -479,15 +491,36 @@ function renderStep4() {
   const d = state.details;
   const b = state.business;
   const opts = [...state.selected.values()];
+  const annual = state.billing === "annuel";
   body.innerHTML = `
     <h3 class="step-title">Récapitulatif de votre demande</h3>
-    <p class="step-sub">Vérifiez tout, puis envoyez : on vous recontacte rapidement pour valider ensemble.</p>
+    <p class="step-sub">Choisissez comment payer, vérifiez tout, puis envoyez : on vous recontacte rapidement pour valider ensemble.</p>
+    <div class="billing">
+      <div class="bill-head"><b>Comment souhaitez-vous payer ?</b><span>Même site, mêmes options : seul le mode de paiement change.</span></div>
+      <div class="bill-opts" role="radiogroup" aria-label="Mode de paiement">
+        <button type="button" class="bill ${annual ? "" : "on"}" data-bill="mensuel" role="radio" aria-checked="${!annual}">
+          <span class="bill-top"><span class="bill-radio"></span><span class="bill-name">Mensuel</span></span>
+          <span class="bill-price"><b>${euro2(total())} €</b><small>/mois</small></span>
+          <span class="bill-sub">Payé chaque mois, soit ${euro2(total() * 12)} € sur un an</span>
+        </button>
+        <button type="button" class="bill annual ${annual ? "on" : ""}" data-bill="annuel" role="radio" aria-checked="${annual}">
+          <span class="bill-badge">−15 %</span>
+          <span class="bill-top"><span class="bill-radio"></span><span class="bill-name">Annuel</span></span>
+          <span class="bill-price"><b>${euro2(annualMonthly())} €</b><small>/mois</small></span>
+          <span class="bill-sub">Un seul paiement de <b>${euro2(annualPrice())} €/an</b> au lieu de <s>${euro2(total() * 12)} €</s></span>
+          <span class="bill-save">${ico("party-popper")} Vous économisez ${euro2(annualSaving())} € par an</span>
+        </button>
+      </div>
+    </div>
     <div class="recap">
       <div class="rc">
         <h4>${bizIco(b)} Site pour : ${esc(b.name)}</h4>
         <div class="rline"><span>Site professionnel (base)</span><b>${BASE_PRICE}€</b></div>
         ${opts.map((o) => `<div class="rline"><span>${esc(o.name)}</span><b>+${euro(o.price)}€</b></div>`).join("")}
-        <div class="rline tot"><span>Total mensuel</span><b>${euro(total())}€/mois</b></div>
+        ${annual ? `<div class="rline"><span>Sous-total</span><b>${euro2(total())}€/mois</b></div>
+        <div class="rline disc"><span>Paiement annuel (−15 %)</span><b>−${euro2(annualSaving())}€/an</b></div>
+        <div class="rline tot"><span>Total annuel</span><b>${euro2(annualPrice())}€/an</b></div>
+        <div class="rline eq"><span>Soit, par mois</span><b>${euro2(annualMonthly())}€/mois</b></div>` : `<div class="rline tot"><span>Total mensuel</span><b>${euro(total())}€/mois</b></div>`}
       </div>
       <div class="rc">
         <h4>Vos coordonnées</h4>
@@ -505,6 +538,11 @@ function renderStep4() {
       <button class="btn btn-ghost" id="copyBtn">${ico("clipboard")} Copier le récap</button>
       <button class="btn btn-ghost" id="editBtn">${ico("pencil")} Modifier les options</button>
     </div>`;
+  $$("[data-bill]", body).forEach((b) => b.addEventListener("click", () => {
+    if (state.billing === b.dataset.bill) return;
+    state.billing = b.dataset.bill;
+    const st = body.scrollTop; renderStep4(); body.scrollTop = st; refreshTotal();
+  }));
   $("#copyBtn").addEventListener("click", () => {
     navigator.clipboard?.writeText(buildSummary()).then(() => toast("Récap copié !"), () => toast("Copie impossible"));
   });
@@ -521,7 +559,9 @@ function buildSummary() {
     `FORMULE`,
     `- Site professionnel (base) : ${BASE_PRICE}€/mois`,
     ...[...state.selected.values()].map((o) => `- ${o.name} : +${euro(o.price)}€/mois`),
-    `TOTAL : ${euro(total())}€/mois`,
+    state.billing === "annuel"
+      ? `PAIEMENT ANNUEL (−15 %) : ${euro2(annualPrice())}€/an (soit ${euro2(annualMonthly())}€/mois au lieu de ${euro(total())}€)`
+      : `TOTAL : ${euro(total())}€/mois (paiement mensuel)`,
     ``,
     `CLIENT`,
     `Nom : ${d.nom}`,
@@ -581,7 +621,8 @@ function emailParams(orderId) {
     delay: d.delai,
     base_price: `${BASE_PRICE} €/mois`,
     options_text: opts.length ? opts.map((o) => `• ${o.name} : +${euro(o.price)} €/mois`).join("\n") : "Aucune option (formule de base)",
-    total: `${euro(total())} €/mois`,
+    total: state.billing === "annuel" ? `${euro2(annualPrice())} €/an (paiement annuel −15 %, soit ${euro2(annualMonthly())} €/mois)` : `${euro(total())} €/mois`,
+    facturation: state.billing === "annuel" ? "Annuel (−15 %)" : "Mensuel",
     message: d.message.trim().slice(0, 3000) || "(aucun détail supplémentaire)",
     admin_url: typeof ADMIN_URL !== "undefined" ? ADMIN_URL : "",
     contact_email: CONTACT_EMAIL,
@@ -603,7 +644,10 @@ function universalMail(d, opts) {
       <tr><td style="padding:18px 20px 6px;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7b77a0;">Récapitulatif de votre formule</td></tr>
       <tr><td style="padding:4px 20px;font-size:14px;color:#1d1b2e;">• Site professionnel (base) : ${BASE_PRICE} €/mois</td></tr>
       <tr><td style="padding:4px 20px 12px;font-size:14px;line-height:1.7;color:#1d1b2e;">${lines}</td></tr>
-      <tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total mensuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro(total())} €/mois</span></td></tr>
+      ${state.billing === "annuel"
+        ? `<tr><td style="padding:4px 20px 12px;font-size:14px;color:#15803d;font-weight:bold;">• Paiement annuel : −15 % (vous économisez ${euro2(annualSaving())} € par an)</td></tr>
+      <tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total annuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro2(annualPrice())} €/an</span><br><span style="font-size:13px;color:#7b77a0;">soit ${euro2(annualMonthly())} €/mois au lieu de ${euro(total())} €</span></td></tr>`
+        : `<tr><td style="padding:14px 20px 18px;border-top:1px solid #e6e3f5;font-size:15px;color:#1d1b2e;">Total mensuel : <span style="font-size:22px;font-weight:900;color:#5b21b6;">${euro(total())} €/mois</span></td></tr>`}
     </table>
     <div style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7b77a0;margin:24px 0 10px;">La suite</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#4a4760;line-height:1.5;">
@@ -661,6 +705,7 @@ async function sendOrder() {
         options: [...state.selected.values()].map((o) => ({ id: o.id, name: o.name, price: o.price })),
         base: BASE_PRICE,
         total: total(),
+        facturation: state.billing === "annuel" ? "annuel" : "mensuel",
         client: {
           nom: d.nom.trim(), entreprise: d.entreprise.trim(), email: d.email.trim(), tel: d.tel.trim(),
           ville: d.ville.trim(), siteActuel: d.siteActuel.trim(), delai: d.delai,
