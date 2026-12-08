@@ -6,6 +6,15 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const euro = (n) => (Math.round((+n || 0) * 100) / 100).toLocaleString("fr-FR");
+// Paiement annuel : -15 % (même valeur que sur le site, dans script.js)
+const ANNUAL_DISCOUNT = 0.15;
+const r2 = (n) => Math.round(n * 100) / 100;
+const isAnnual = (o) => o.facturation === "annuel";
+const prixAnnuel = (o) => r2(o.total * 12 * (1 - ANNUAL_DISCOUNT));
+const mensuelEff = (o) => (isAnnual(o) ? r2(o.total * (1 - ANNUAL_DISCOUNT)) : o.total);
+const payAmount = (o) => (isAnnual(o) ? prixAnnuel(o) : o.total);
+const priceHTML = (o) => (isAnnual(o) ? `${euro(prixAnnuel(o))}€<small>/an</small>` : `${euro(o.total)}€<small>/mois</small>`);
+const priceTxt = (o) => (isAnnual(o) ? `${euro(prixAnnuel(o))} €/an` : `${euro(o.total)} €/mois`);
 const I = (name, cls) => (typeof ico === "function" ? ico(name, cls) : "");
 const BI = (b, cls) => (typeof bizIco === "function" ? bizIco(b, cls) : esc(b?.icon || ""));
 const CI = (cat, cls) => (typeof catIco === "function" ? catIco(cat, cls) : "");
@@ -84,7 +93,7 @@ function normalize(id, d) {
     vu: !!d.vu,
     business: d.business || { name: "—", cat: "autre", icon: "✨" },
     options: Array.isArray(d.options) ? d.options : [],
-    base: d.base ?? 50, total: d.total ?? 0,
+    base: d.base ?? 50, total: d.total ?? 0, facturation: d.facturation === "annuel" ? "annuel" : "mensuel",
     client: { nom: "", entreprise: "", email: "", tel: "", ville: "", siteActuel: "", delai: "", adresse: "", ...(d.client || {}) },
     message: d.message || "", notes: d.notes || "",
     historique: Array.isArray(d.historique) ? d.historique : [],
@@ -262,6 +271,7 @@ function demoApi() {
       supprime: i === 16, supprimeLe: i === 16 ? Date.now() - 3 * D : 0,
       tags: [["VIP"], [], ["Urgent"], ["À relancer"], ["Recommandé"], ["VIP", "Partenaire"], [], ["Prospect chaud"]][i % 8],
       factures: abo ? Object.keys(abo.paiements).sort().map((k, j) => ({ num: `FAC-${k.slice(0, 4)}-${String(i * 10 + j + 1).padStart(3, "0")}`, mois: k, montant: total, base: 50, options: opts.map((o) => ({ name: o.name, price: o.price })), remise: 0, emiseLe: abo.paiements[k], payeeLe: abo.paiements[k], client: { nom, entreprise: "", adresse: "", ville: "Lyon", email: "" } })) : [],
+      facturation: [2, 5].includes(i) ? "annuel" : "mensuel",
       livraison: ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] !== undefined ? toDateInput(new Date(Date.now() + ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] * D)) : "",
       messages: i === 13 ? [
         { id: "m1", from: "lgma", texte: "Bonjour Rayan ! La première version de la maquette est en ligne, dites-moi ce que vous en pensez 🙂", at: Date.now() - 2 * D, lu: true },
@@ -640,9 +650,9 @@ function renderAll() {
 function renderOverview(counts) {
   if (!$("#kpis")) return;
   const rows = clientRows().filter((r) => r.active);
-  const mrr = rows.reduce((s, r) => s + r.o.total, 0);
+  const mrr = rows.reduce((s, r) => s + mensuelEff(r.o), 0);
   const pipeline = orders.filter((o) => ["nouvelle", "contacte", "en_cours"].includes(o.statut));
-  const pot = pipeline.reduce((s, o) => s + o.total, 0);
+  const pot = pipeline.reduce((s, o) => s + mensuelEff(o), 0);
   const late = orders.filter((o) => o.statut === "nouvelle" && Date.now() - o.createdAt > 86400000).length;
   const k = [
     { c: ST.nouvelle.c, ic: "inbox", l: "À traiter", v: counts.nouvelle, p: late ? `${late} en attente +24 h` : "Nouvelles demandes", warn: !!late, goto: "list", tab: "nouvelle" },
@@ -700,7 +710,7 @@ function renderList(counts) {
       <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}${livChip(o)}</div></div>
       <div class="cell-biz-wrap"><div class="cell-biz"><span class="biz-ic">${BI(o.business)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
-      <div class="total">${euro(o.total)}€<small>/mois</small></div>
+      <div class="total">${priceHTML(o)}</div>
       <div class="date"><b>${ago(o.createdAt)}</b>${fmtDate(o.createdAt)}</div>
       <div>${statusSelect(o)}</div>
     </div>`).join("") : empty("search", "Aucune commande ne correspond.");
@@ -721,7 +731,7 @@ function renderKanban() {
           <div class="card-top">${avatar(o)}<b>${esc(o.client.nom)}</b>${o.vu ? "" : '<span class="new-dot"></span>'}</div>
           <div class="card-biz"><span class="biz-ic">${BI(o.business)}</span>${esc(o.business.name)}</div>
           ${tagsInline(o)}${showProgress(o) ? progHTML(o, "sm") : ""}${actionChip(o)}${livChip(o)}
-          <div class="card-foot"><span class="total">${euro(o.total)}€<small>/mois</small></span><span>${ago(o.createdAt)}</span></div>
+          <div class="card-foot"><span class="total">${priceHTML(o)}</span><span>${ago(o.createdAt)}</span></div>
         </div>`).join("") || `<div class="col-empty">Glisse une carte ici</div>`}
       </div></div>`;
   }).join("");
@@ -746,8 +756,14 @@ function aboOf(o) {
     const h = [...o.historique].reverse().find((x) => x.statut === "terminee" && !x.note);
     debut = toDateInput(h ? new Date(h.at) : o.etapes.enligne ? new Date(o.etapes.enligne) : o.createdAt);
   }
-  return { debut, fin: a.fin || "", paiements: a.paiements || {} };
+  return { debut, fin: a.fin || "", paiements: a.paiements || {}, annuel: isAnnual(o) };
 }
+// Abonnement annuel : un seul paiement par an, le « mois anniversaire »
+function annivKey(abo, key) {
+  const sm = +abo.debut.slice(5, 7); const [y, m] = key.split("-").map(Number);
+  return `${m >= sm ? y : y - 1}-${String(sm).padStart(2, "0")}`;
+}
+const isDueMonth = (abo, k) => !abo.annuel || annivKey(abo, k) === k;
 function dueDate(abo, key) {
   const [y, m] = key.split("-").map(Number);
   const day = +abo.debut.slice(8, 10) || 1;
@@ -758,6 +774,7 @@ function monthState(abo, key) {
   const startKey = abo.debut.slice(0, 7);
   if (key < startKey) return "na";
   if (abo.fin && key > abo.fin.slice(0, 7)) return "na";
+  if (abo.annuel && !isDueMonth(abo, key)) { const a = annivKey(abo, key); return a >= startKey && abo.paiements[a] ? "paye" : "inclus"; }
   if (abo.paiements[key]) return "paye";
   return new Date() > dueDate(abo, key) ? "retard" : "avenir";
 }
@@ -777,7 +794,7 @@ function clientRows() {
   });
 }
 function payPill(state, lateMonths = 0) {
-  const map = { paye: ["Payé", "circle-check"], avenir: ["À venir", "clock"], retard: [lateMonths > 1 ? `${lateMonths} mois en retard` : "En retard", "circle-alert"], stop: ["Arrêté", "ban"], na: ["—", "clock"] };
+  const map = { inclus: ["Annuel", "calendar-days"], paye: ["Payé", "circle-check"], avenir: ["À venir", "clock"], retard: [lateMonths > 1 ? `${lateMonths} mois en retard` : "En retard", "circle-alert"], stop: ["Arrêté", "ban"], na: ["—", "clock"] };
   const [label, icon] = map[state] || map.na;
   return `<span class="pay ${state}">${I(icon)} ${label}</span>`;
 }
@@ -785,22 +802,22 @@ function renderClients() {
   const rows = clientRows();
   const actives = rows.filter((r) => r.active);
   const cur = monthKey(new Date());
-  const mrr = actives.reduce((s, r) => s + r.o.total, 0);
-  const encaisse = actives.filter((r) => r.abo.paiements[cur]).reduce((s, r) => s + r.o.total, 0);
+  const mrr = actives.reduce((s, r) => s + mensuelEff(r.o), 0);
+  const encaisse = actives.filter((r) => r.abo.paiements[cur]).reduce((s, r) => s + payAmount(r.o), 0);
   const enRetard = actives.filter((r) => r.state === "retard");
-  const aVenir = actives.filter((r) => monthState(r.abo, cur) === "avenir").reduce((s, r) => s + r.o.total, 0);
+  const aVenir = actives.filter((r) => monthState(r.abo, cur) === "avenir").reduce((s, r) => s + payAmount(r.o), 0);
   $("#clientKpis").innerHTML = [
     { c: "#34d399", ic: "users", l: "Clients actifs", v: actives.length, p: `${rows.length - actives.length} abonnement(s) arrêté(s)` },
     { c: "#22d3ee", ic: "wallet", l: "Revenu mensuel", v: `${euro(mrr)}<span>€/mois</span>`, p: `≈ ${euro(mrr * 12)} € par an` },
     { c: "#c6ff3d", ic: "hand-coins", l: `Encaissé en ${monthLabel(cur, true)}`, v: `${euro(encaisse)}<span>€</span>`, p: `${euro(aVenir)} € encore à venir ce mois` },
-    { c: "#f87171", ic: "circle-alert", l: "En retard", v: enRetard.length, p: enRetard.length ? `${euro(enRetard.reduce((s, r) => s + r.o.total * r.lateMonths, 0))} € à récupérer` : "Aucun retard", warn: enRetard.length > 0 },
+    { c: "#f87171", ic: "circle-alert", l: "En retard", v: enRetard.length, p: enRetard.length ? `${euro(enRetard.reduce((s, r) => s + payAmount(r.o) * r.lateMonths, 0))} € à récupérer` : "Aucun retard", warn: enRetard.length > 0 },
   ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p class="${x.warn ? "warn" : ""}">${x.p}</p></div>`).join("");
 
   // Graphique 12 mois : attendu vs encaissé
   const months = lastMonths(12);
   const data = months.map((k) => {
     let due = 0, paid = 0;
-    rows.forEach((r) => { const s = monthState(r.abo, k); if (s !== "na") { due += r.o.total; if (s === "paye") paid += r.o.total; } });
+    rows.forEach((r) => { const s = monthState(r.abo, k); if (s !== "na" && s !== "inclus" && isDueMonth(r.abo, k)) { due += payAmount(r.o); if (s === "paye") paid += payAmount(r.o); } });
     return { k, due, paid };
   });
   const max = Math.max(1, ...data.map((d) => d.due));
@@ -819,7 +836,7 @@ function renderClients() {
     <div class="tr crow row" data-open="${r.o.id}">
       <div class="cell-client">${avatar(r.o)}<div style="min-width:0"><span class="cname">${esc(r.o.client.nom)}</span><span class="csub">${esc(r.o.client.entreprise || r.o.client.tel || r.o.client.email)}</span></div></div>
       <div class="cell-biz"><span class="biz-ic">${BI(r.o.business)}</span><span>${esc(r.o.business.name)}</span></div>
-      <div class="total">${euro(r.o.total)}€<small>/mois</small></div>
+      <div class="total">${priceHTML(r.o)}</div>
       <div class="date"><b>${fmtDay(new Date(r.abo.debut))}</b>${r.abo.fin ? `Arrêté le ${fmtDay(new Date(r.abo.fin))}` : "Client depuis"}</div>
       <div class="date">${r.next ? `<b>${r.next.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</b>Prochain paiement` : "—"}</div>
       <div class="pay-cell">${payPill(r.state, r.lateMonths)}${r.active && !r.abo.paiements[cur] && monthState(r.abo, cur) !== "na" ? `<button class="btn btn-ghost btn-sm" data-paynow="${r.o.id}" title="Marquer le mois en cours comme payé">${I("check")} Payé</button>` : ""}</div>
@@ -830,6 +847,7 @@ $("#clientTabs").addEventListener("click", (e) => { const b = e.target.closest("
 
 async function togglePayment(o, key, force) {
   const abo = aboOf(o);
+  if (abo.annuel && !isDueMonth(abo, key)) key = annivKey(abo, key);
   const paiements = { ...abo.paiements };
   const paid = force !== undefined ? force : !paiements[key];
   paiements[key] = paid ? Date.now() : null;
@@ -839,7 +857,7 @@ async function togglePayment(o, key, force) {
     fac = makeInvoice(o, key);
     data.factures = [...o.factures, fac];
   }
-  data.historique = addHist(o, `${paid ? "€ Paiement reçu" : "↺ Paiement annulé"} : ${monthLabel(key, true)} (${euro(o.total)} €)${fac ? ` · facture ${fac.num}` : ""}`);
+  data.historique = addHist(o, `${paid ? "€ Paiement reçu" : "↺ Paiement annulé"} : ${monthLabel(key, true)}${abo.annuel ? " (paiement annuel)" : ""} (${euro(payAmount(o))} €)${fac ? ` · facture ${fac.num}` : ""}`);
   try {
     await api.update(o.id, data);
     if (paid) toast(fac ? `Paiement enregistré · facture ${fac.num} créée` : `Paiement de ${monthLabel(key, true)} enregistré`);
@@ -907,7 +925,7 @@ function renderStats() {
 
   // Secteurs
   const sec = {};
-  list.forEach((o) => { const k = o.business.cat; (sec[k] ||= { n: 0, w: 0, rev: 0 }); sec[k].n++; if (o.statut === "terminee") { sec[k].w++; sec[k].rev += o.total; } });
+  list.forEach((o) => { const k = o.business.cat; (sec[k] ||= { n: 0, w: 0, rev: 0 }); sec[k].n++; if (o.statut === "terminee") { sec[k].w++; sec[k].rev += mensuelEff(o); } });
   const secRows = Object.entries(sec).sort((a, b) => b[1].rev - a[1].rev || b[1].n - a[1].n);
   $("#statsSectors").innerHTML = secRows.length ? `<div class="mini-table">
       <div class="mt-row mt-head"><span>Secteur</span><span>Demandes</span><span>Clients</span><span>Conversion</span><span>Revenu</span></div>
@@ -945,7 +963,7 @@ function renderTrash() {
     const left = Math.max(0, TRASH_DAYS - Math.floor((Date.now() - o.supprimeLe) / 86400000));
     return `<div class="trash-row">
       ${avatar(o)}
-      <div class="prio-main"><b>${esc(o.client.nom)}</b><small>${esc(o.business.name)} · ${euro(o.total)} €/mois · ${ST[o.statut].label}</small></div>
+      <div class="prio-main"><b>${esc(o.client.nom)}</b><small>${esc(o.business.name)} · ${priceTxt(o)} · ${ST[o.statut].label}</small></div>
       <span class="age ${left <= 5 ? "late" : ""}">Supprimée ${ago(new Date(o.supprimeLe))} · ${left} j restants</span>
       <button class="btn btn-ghost btn-sm" data-restore="${o.id}">${I("rotate-ccw")} Restaurer</button>
       <button class="btn btn-danger btn-sm" data-purge="${o.id}">${I("trash-2")} Supprimer</button>
@@ -1108,9 +1126,9 @@ const TEMPLATES = [
 function fillTemplate(t, o) {
   const vars = {
     prenom: o.client.nom.split(/\s+/)[0] || "", nom: o.client.nom, entreprise: o.client.entreprise || o.client.nom,
-    activite: o.client.entreprise || o.business.name.toLowerCase(), total: euro(o.total),
+    activite: o.client.entreprise || o.business.name.toLowerCase(), total: euro(mensuelEff(o)),
     mois_retard: (() => { const l = o.statut === "terminee" ? lateMonthsOf(o) : []; return l.length ? l.map((k) => monthLabel(k, true)).join(", ") : monthLabel(monthKey(new Date()), true); })(),
-    montant_du: euro(o.statut === "terminee" ? Math.max(1, lateMonthsOf(o).length) * o.total : o.total), lien_suivi: o.suivi?.token ? suiviUrl(o.suivi.token) : "[crée d'abord la page de suivi dans la fiche]", signature: "L'équipe LGMA" + (COMPANY.site ? `\n${COMPANY.site}` : ""),
+    montant_du: euro(o.statut === "terminee" ? Math.max(1, lateMonthsOf(o).length) * payAmount(o) : payAmount(o)), lien_suivi: o.suivi?.token ? suiviUrl(o.suivi.token) : "[crée d'abord la page de suivi dans la fiche]", signature: "L'équipe LGMA" + (COMPANY.site ? `\n${COMPANY.site}` : ""),
   };
   const r = (s) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   return { subject: r(t.subject), body: r(t.body) };
@@ -1207,11 +1225,13 @@ ${DOC_CSS}</head><body>
   <div class="totals">
     <div><span>Sous-total</span><span>${euro(o.base + o.options.reduce((s, x) => s + (+x.price || 0), 0))} €</span></div>
     ${o.remise ? `<div class="remise"><span>Remise</span><span>− ${euro(o.remise)} €</span></div>` : ""}
-    <div class="grand"><span>Total par mois</span><span>${euro(o.total)} €</span></div>
+    ${isAnnual(o) ? `<div><span>Total par mois</span><span>${euro(o.total)} €</span></div>
+    <div class="remise"><span>Paiement annuel (−15 %)</span><span>− ${euro(r2(o.total * 12 * ANNUAL_DISCOUNT))} € / an</span></div>
+    <div class="grand"><span>Total par an</span><span>${euro(prixAnnuel(o))} €</span></div>` : `<div class="grand"><span>Total par mois</span><span>${euro(o.total)} €</span></div>`}
     ${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}
   </div>
   <div class="cond"><h3>Conditions</h3><ul>
-    <li>Abonnement mensuel de <b>${euro(o.total)} €</b>, payable chaque mois.</li>
+    <li>${isAnnual(o) ? `Abonnement annuel de <b>${euro(prixAnnuel(o))} €</b> (soit ${euro(mensuelEff(o))} €/mois, −15 %), payable une fois par an.` : `Abonnement mensuel de <b>${euro(o.total)} €</b>, payable chaque mois.`}</li>
     <li>Devis valable ${COMPANY.validiteDevisJours || 30} jours à compter de sa date d'émission.</li>
     <li>Les contenus (textes, photos, logo) sont fournis par le client ou réalisés ensemble.</li>
   </ul></div>
@@ -1253,9 +1273,12 @@ function nextInvoiceNum() {
   return prefix + String(max + 1).padStart(3, "0");
 }
 function makeInvoice(o, key) {
+  const an = isAnnual(o), q = an ? 12 : 1;
   return {
-    num: nextInvoiceNum(), mois: key, montant: o.total, base: o.base,
-    options: o.options.map((x) => ({ name: x.name, price: +x.price || 0 })), remise: o.remise || 0,
+    num: nextInvoiceNum(), mois: key, montant: payAmount(o), base: o.base * q, annuel: an,
+    periode: an ? `${monthLabel(key, true)} → ${monthLabel(addMonths(key, 11), true)}` : "",
+    options: o.options.map((x) => ({ name: x.name, price: (+x.price || 0) * q })),
+    remise: an ? r2((o.remise || 0) * 12 + o.total * 12 * ANNUAL_DISCOUNT) : o.remise || 0,
     emiseLe: Date.now(), payeeLe: Date.now(),
     client: { nom: o.client.nom, entreprise: o.client.entreprise, adresse: o.client.adresse || "", ville: o.client.ville, email: o.client.email },
     activite: o.business.name,
@@ -1274,17 +1297,17 @@ function printInvoice(f) {
   ${missing ? `<div class="warn">⚠️ Ton SIRET et/ou ton adresse ne sont pas renseignés : ils sont obligatoires sur une facture. Ajoute-les dans firebase-config.js (bloc COMPANY_INFO).</div>` : ""}
   <div class="top">
     <div>${logo}<div class="me"><b>${esc(COMPANY.nom)}</b> — ${esc(COMPANY.activite)}<br>${[COMPANY.adresse, COMPANY.telephone, COMPANY.email, COMPANY.site].filter(Boolean).map(esc).join("<br>")}${COMPANY.siret ? `<br>SIRET : ${esc(COMPANY.siret)}` : ""}</div></div>
-    <div class="q-title"><h1>FACTURE</h1><p>N° <b>${esc(f.num)}</b></p><p>Date d'émission : <b>${fmtDay(new Date(f.emiseLe))}</b></p><p>Période : <b>${monthLabel(f.mois, true)}</b></p><div class="paid-stamp">PAYÉE LE ${fmtDay(new Date(f.payeeLe)).toUpperCase()}</div></div>
+    <div class="q-title"><h1>FACTURE</h1><p>N° <b>${esc(f.num)}</b></p><p>Date d'émission : <b>${fmtDay(new Date(f.emiseLe))}</b></p><p>Période : <b>${f.periode ? esc(f.periode) : monthLabel(f.mois, true)}</b></p><div class="paid-stamp">PAYÉE LE ${fmtDay(new Date(f.payeeLe)).toUpperCase()}</div></div>
   </div>
   <div class="boxes">
     <div class="box"><h3>Facturé à</h3><p><b>${esc(c.nom)}</b>${c.entreprise ? `<br>${esc(c.entreprise)}` : ""}${c.adresse ? `<br>${esc(c.adresse)}` : ""}${c.ville ? `<br>${esc(c.ville)}` : ""}${c.email ? `<br>${esc(c.email)}` : ""}</p></div>
-    <div class="box"><h3>Objet</h3><p><b>Abonnement site internet${f.activite ? ` — ${esc(f.activite)}` : ""}</b><br>Création, hébergement et suivi du site · ${monthLabel(f.mois, true)}</p></div>
+    <div class="box"><h3>Objet</h3><p><b>Abonnement site internet${f.activite ? ` — ${esc(f.activite)}` : ""}</b><br>Création, hébergement et suivi du site · ${f.periode ? `abonnement annuel, ${esc(f.periode)}` : monthLabel(f.mois, true)}</p></div>
   </div>
   <table><thead><tr><th>Désignation</th><th>Quantité</th><th>Montant</th></tr></thead>
-    <tbody>${lines.map((l) => `<tr><td><b>${esc(l.name)}</b><small>${monthLabel(f.mois, true)}</small></td><td>1 mois</td><td>${euro(l.price)} €</td></tr>`).join("")}</tbody></table>
+    <tbody>${lines.map((l) => `<tr><td><b>${esc(l.name)}</b><small>${f.periode ? esc(f.periode) : monthLabel(f.mois, true)}</small></td><td>${f.annuel ? "12 mois" : "1 mois"}</td><td>${euro(l.price)} €</td></tr>`).join("")}</tbody></table>
   <div class="totals">
     <div><span>Sous-total</span><span>${euro(sub)} €</span></div>
-    ${f.remise ? `<div class="remise"><span>Remise</span><span>− ${euro(f.remise)} €</span></div>` : ""}
+    ${f.remise ? `<div class="remise"><span>${f.annuel ? "Remise (paiement annuel −15 %)" : "Remise"}</span><span>− ${euro(f.remise)} €</span></div>` : ""}
     <div class="grand"><span>Total payé</span><span>${euro(f.montant)} €</span></div>
     ${COMPANY.mentionTVA ? `<div style="font-size:10.5px;color:#7a7696;justify-content:flex-end">${esc(COMPANY.mentionTVA)}</div>` : ""}
   </div>
@@ -1354,7 +1377,7 @@ function buildSuivi(o) {
     maquettes: maqVersions(o),
     livraison: o.livraison && o.livraisonVisible !== false && !["terminee", "annulee"].includes(o.statut) ? o.livraison : "",
     messages: o.messages.slice(-150).map((m) => ({ id: m.id, from: m.from, texte: m.texte, at: m.at })),
-    formule: { lignes: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total },
+    formule: { lignes: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total, annuel: isAnnual(o), prixAnnuel: prixAnnuel(o), mensuelEff: mensuelEff(o) },
     debut: o.createdAt.getTime(), majLe: Date.now(),
     contact: { email: COMPANY.email || "", site: COMPANY.site || "" },
     validation: o.validation || null,
@@ -1364,7 +1387,7 @@ function buildSuivi(o) {
     espace: o.statut === "terminee" ? (() => {
       const r = clientRows().find((x) => x.o.id === o.id);
       const late = lateMonthsOf(o);
-      return { formule: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total,
+      return { formule: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total, annuel: isAnnual(o), prixAnnuel: prixAnnuel(o), mensuelEff: mensuelEff(o),
         debut: r?.abo.debut || "", fin: r?.abo.fin || "", actif: !!r?.active, prochain: r?.next ? r.next.getTime() : null, retard: late.map((k) => monthLabel(k, true)) };
     })() : null,
     factures: [...o.factures].sort((a, b) => b.emiseLe - a.emiseLe).slice(0, 36),
@@ -1545,7 +1568,7 @@ function relanceInfo(o) {
   const last = rel[rel.length - 1] || null;
   const niveau = Math.min(3, rel.length + 1);
   const due = !last || Date.now() - last.at > 5 * 86400000;
-  return { late, montant: late.length * o.total, last, niveau, due, count: rel.length };
+  return { late, montant: late.length * payAmount(o), last, niveau, due, count: rel.length };
 }
 const RELANCE_TPL = { 1: "paiement", 2: "paiement2", 3: "paiement3" };
 const RELANCE_LABEL = { 1: "1re relance (douce)", 2: "2e relance", 3: "Dernière relance" };
@@ -1886,6 +1909,15 @@ $("#drawerPanel").addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-liv-clear]")) { setLivraison(o, "", $("#livShow").checked).then(() => toast("Date retirée")).catch(() => {}); return; }
 });
+$("#drawerPanel").addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-fact]"); if (!f) return;
+  const o = orders.find((x) => x.id === ui.openId); if (!o || o.facturation === f.dataset.fact) return;
+  const an = f.dataset.fact === "annuel";
+  try {
+    await api.update(o.id, { facturation: f.dataset.fact, historique: addHist(o, an ? `Passage au paiement annuel (−15 %) : ${euro(prixAnnuel(o))} €/an` : `Passage au paiement mensuel : ${euro(o.total)} €/mois`) });
+    toast(an ? `Paiement annuel : ${euro(prixAnnuel(o))} € par an` : `Paiement mensuel : ${euro(o.total)} € par mois`);
+  } catch { toast("Impossible de changer le mode de paiement"); }
+});
 $("#drawerPanel").addEventListener("change", (e) => {
   if (e.target.id !== "livShow") return;
   const o = orders.find((x) => x.id === ui.openId);
@@ -1914,7 +1946,7 @@ function inboxItems(all = false) {
     const a = actionInfo(o);
     if (a && a.state === "late") out.push({ key: `act:${o.id}:${o.actionDate}`, p: 0, ic: "alarm-clock", c: "#f87171", t: `En retard : ${a.label}`, s: `${name} · ${fmtWhen(a.d)}`, o, tab: "projet", done: true });
     else if (a && a.state === "today") out.push({ key: `act:${o.id}:${o.actionDate}`, p: 1, ic: "calendar-check", c: "#c6ff3d", t: a.label, s: `${name} · ${fmtWhen(a.d)}`, o, tab: "projet", done: true });
-    if (o.statut === "nouvelle" && !o.vu) out.push({ key: `new:${o.id}`, p: 1, ic: "inbox", c: "#c6ff3d", t: `Nouvelle commande : ${name}`, s: `${o.business.name} · ${euro(o.total)} €/mois · ${ago(o.createdAt)}`, o, tab: "client" });
+    if (o.statut === "nouvelle" && !o.vu) out.push({ key: `new:${o.id}`, p: 1, ic: "inbox", c: "#c6ff3d", t: `Nouvelle commande : ${name}`, s: `${o.business.name} · ${priceTxt(o)}${isAnnual(o) ? " (annuel)" : ""} · ${ago(o.createdAt)}`, o, tab: "client" });
     else if (o.statut === "nouvelle" && !a && Date.now() - o.createdAt > 86400000) out.push({ key: `call:${o.id}`, p: 2, ic: "phone", c: "#fbbf24", t: `À contacter : ${name}`, s: `Commande reçue ${ago(o.createdAt)}, personne ne l'a encore appelé`, o, tab: "client" });
     const um = o.messages.filter((m) => m.from === "client" && !m.lu);
     if (um.length) out.push({ key: `msg:${um[um.length - 1].id}`, p: 1, ic: "message-circle", c: "#22d3ee", t: `${firstName(o)} t'a écrit${um.length > 1 ? ` (${um.length} messages)` : ""}`, s: `« ${um[um.length - 1].texte.slice(0, 100)} »`, o, tab: "client" });
@@ -2010,7 +2042,7 @@ function agendaEvents(from, to) {
       let k = monthKey(from); const end = monthKey(new Date(to.getTime() - 1));
       while (k <= end) {
         const st = monthState(abo, k);
-        if (st !== "na") { const d = dueDate(abo, k); if (d >= from && d < to) ev.push({ d, type: "paiement", t: `Paiement ${euro(o.total)} € · ${st === "paye" ? "payé" : st === "retard" ? "en retard" : "à venir"}`, o, state: st, tab: "argent" }); }
+        if (st !== "na" && st !== "inclus" && isDueMonth(abo, k)) { const d = dueDate(abo, k); if (d >= from && d < to) ev.push({ d, type: "paiement", t: `Paiement ${euro(payAmount(o))} €${abo.annuel ? " (annuel)" : ""} · ${st === "paye" ? "payé" : st === "retard" ? "en retard" : "à venir"}`, o, state: st, tab: "argent" }); }
         k = addMonths(k, 1);
       }
     }
@@ -2367,14 +2399,14 @@ function aboHTML(o) {
   const today = toDateInput(new Date());
   const stopped = abo.fin && abo.fin < today;
   const rel = !stopped ? relanceInfo(o) : null;
-  return `<h4>${I("wallet")} Abonnement ${stopped ? `<span class="act-state none">Arrêté</span>` : `<span class="act-state paid">${euro(o.total)} €/mois</span>`}</h4>
+  return `<h4>${I("wallet")} Abonnement ${stopped ? `<span class="act-state none">Arrêté</span>` : `<span class="act-state paid">${priceTxt(o)}</span>`}</h4>
     <div class="abo-row">
       <label class="abo-field"><span>Client depuis le</span><input class="inp" type="date" id="aboDebut" value="${abo.debut}" /></label>
       <div class="abo-next">${(() => { const r = clientRows().find((x) => x.o.id === o.id); return r && r.next ? `<span>Prochain paiement</span><b>${r.next.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</b>` : `<span>Prochain paiement</span><b>—</b>`; })()}</div>
     </div>
     ${rel ? `<div class="late-box"><div class="late-box-t">${I("circle-alert")} Paiement en retard</div>${relanceRowHTML(o, rel, true)}</div>` : ""}
-    <p class="muted small" style="margin:10px 0 8px">Clique sur un mois pour le marquer payé ou non payé :</p>
-    <div class="months">${months.map((m) => { const s = monthState(abo, m); return `<button class="mchip ${s}" data-month="${m}" ${s === "na" ? "disabled" : ""} title="${monthLabel(m, true)}">${I(s === "paye" ? "check" : s === "retard" ? "circle-alert" : "clock")}<span>${monthLabel(m)} ${m.slice(2, 4)}</span></button>`; }).join("")}</div>
+    <p class="muted small" style="margin:10px 0 8px">${abo.annuel ? `<b>Paiement annuel</b> (${euro(prixAnnuel(o))} € par an) : clique sur le mois <b>${monthLabel(abo.debut.slice(0, 7))}</b> de chaque année pour le marquer payé. Les autres mois sont inclus.` : "Clique sur un mois pour le marquer payé ou non payé :"}</p>
+    <div class="months">${months.map((m) => { const s = monthState(abo, m); return `<button class="mchip ${s} ${abo.annuel && !isDueMonth(abo, m) ? "covered" : ""}" data-month="${m}" ${s === "na" || (abo.annuel && !isDueMonth(abo, m)) ? "disabled" : ""} title="${monthLabel(m, true)}${abo.annuel && !isDueMonth(abo, m) ? " · inclus dans le paiement annuel" : ""}">${I(s === "paye" ? "check" : s === "retard" ? "circle-alert" : "clock")}<span>${monthLabel(m)} ${m.slice(2, 4)}</span></button>`; }).join("")}</div>
     ${o.factures.length ? `<div class="sv-sub">Factures (${o.factures.length})</div>${invoicesListHTML([...o.factures].sort((a, b) => b.emiseLe - a.emiseLe), false)}` : `<p class="muted small" style="margin-top:10px">Une facture est créée automatiquement à chaque mois marqué payé.</p>`}
     <div class="abo-actions">${stopped || abo.fin ? `<button class="btn btn-ghost btn-sm" data-abo="resume">${I("rotate-ccw")} Réactiver l'abonnement</button>` : `<button class="btn btn-ghost btn-sm" data-abo="stop">${I("ban")} Arrêter l'abonnement</button>`}</div>`;
 }
@@ -2538,7 +2570,11 @@ function formulaHTML(o) {
     <div class="line"><span>Site professionnel (base)</span><b>${euro(o.base)} €</b></div>
     ${o.options.map((x) => `<div class="line"><span>${esc(x.name)}</span><b>+${euro(x.price)} €</b></div>`).join("") || `<div class="line"><span class="muted">Aucune option</span><b></b></div>`}
     ${o.remise ? `<div class="line remise"><span>Remise</span><b>−${euro(o.remise)} €</b></div>` : ""}
-    <div class="line tot"><span>Total mensuel</span><b>${euro(o.total)} €/mois</b></div>
+    <div class="fact-seg" role="radiogroup" aria-label="Mode de paiement"><button class="${isAnnual(o) ? "" : "on"}" data-fact="mensuel">Mensuel</button><button class="${isAnnual(o) ? "on" : ""}" data-fact="annuel">Annuel −15 %</button></div>
+    ${isAnnual(o) ? `<div class="line"><span>Sous-total</span><b>${euro(o.total)} €/mois</b></div>
+    <div class="line remise"><span>Paiement annuel (−15 %)</span><b>−${euro(r2(o.total * 12 * ANNUAL_DISCOUNT))} €/an</b></div>
+    <div class="line tot"><span>Total annuel</span><b>${euro(prixAnnuel(o))} €/an</b></div>
+    <div class="line"><span class="muted">Soit, par mois</span><b class="muted">${euro(mensuelEff(o))} €/mois</b></div>` : `<div class="line tot"><span>Total mensuel</span><b>${euro(o.total)} €/mois</b></div>`}
     <button class="btn btn-ghost btn-sm btn-block" data-quote style="margin-top:12px">${I("printer")} Générer le devis PDF</button>`;
 }
 function editFormulaHTML(o) {
