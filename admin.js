@@ -227,6 +227,8 @@ async function firebaseApi() {
     },
     setCarte: (id, data, create) => (create ? fs.setDoc(fs.doc(db, "cartes", id), data) : fs.updateDoc(fs.doc(db, "cartes", id), data)),
     delCarte: (id) => fs.deleteDoc(fs.doc(db, "cartes", id)),
+    setNfcSuivi: (t, data) => fs.setDoc(fs.doc(db, "nfcsuivi", t), data),
+    delNfcSuivi: (t) => fs.deleteDoc(fs.doc(db, "nfcsuivi", t)),
     // Codes promo
     listenPromos(cb) { fs.onSnapshot(fs.collection(db, "promos"), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), code: d.id }))), (err) => console.warn("promos :", err.code)); },
     setPromo: (code, data, create) => (create ? fs.setDoc(fs.doc(db, "promos", code), data) : fs.updateDoc(fs.doc(db, "promos", code), data)),
@@ -342,14 +344,17 @@ function demoApi() {
       setTimeout(() => cb(st.list.slice()), 100);
     },
     listenCartes(cb) {
+      const fakeDays = (avg, n = 400) => { const o = {}; for (let i = 0; i < n; i++) { const k = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); const v = Math.max(0, Math.round(avg * (0.4 + Math.random() * 1.2) * (1 - i / (n * 1.6)))); if (v) o[k] = v; } return o; };
       const st = (window.__cartes = { list: [
-        { id: "K7P4QXM2", nom: "Comptoir · Salon Studio Léa", url: "https://g.page/r/CbX-exemple/review", actif: true, scans: 47, dernierScan: Date.now() - 2 * 3600e3, orderId: "", createdAt: Date.now() - 20 * 864e5 },
-        { id: "H9WX2B7C", nom: "Table 4 · Pizzeria Haddad", url: "https://g.page/r/CaZ-exemple/review", actif: true, scans: 12, dernierScan: Date.now() - 864e5, orderId: "", createdAt: Date.now() - 6 * 864e5 },
+        { id: "K7P4QXM2", nom: "Comptoir · Salon Studio Léa", url: "https://g.page/r/CbX-exemple/review", actif: true, scans: 47, dernierScan: Date.now() - 2 * 3600e3, orderId: "", createdAt: Date.now() - 20 * 864e5, jours: fakeDays(3), suiviToken: "demoStatsToken01" },
+        { id: "H9WX2B7C", nom: "Table 4 · Pizzeria Haddad", url: "https://g.page/r/CaZ-exemple/review", actif: true, scans: 12, dernierScan: Date.now() - 864e5, orderId: "", createdAt: Date.now() - 6 * 864e5, jours: fakeDays(1, 40) },
         { id: "M3TR8ZQA", nom: "Carte de test", url: "https://g.page/r/test/review", actif: false, scans: 0, orderId: "", createdAt: Date.now() - 864e5 },
       ], cb });
+      st.list.forEach((c) => { if (c.jours) c.scans = Object.values(c.jours).reduce((x, y) => x + y, 0); });
       setTimeout(() => cb(st.list.slice()), 100);
     },
     async setCarte(id, data) { const st = window.__cartes; const c = st.list.find((x) => x.id === id); if (c) Object.assign(c, data); else st.list.push({ id, ...data }); st.cb(st.list.map((x) => ({ ...x }))); },
+    async setNfcSuivi() {}, async delNfcSuivi() {},
     async delCarte(id) { const st = window.__cartes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.slice()); },
     async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
     async delPromo(code) { const st = window.__promos; st.list = st.list.filter((x) => x.code !== code); st.cb(st.list.slice()); },
@@ -2408,6 +2413,20 @@ document.addEventListener("change", (e) => {
 let cartes = [], cartesLoaded = false;
 const NFC_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const nfcId = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map((n) => NFC_ALPHA[n % NFC_ALPHA.length]).join(""); };
+const nfcStatsUrl = (t) => new URL(`stats-nfc.html?t=${t}`, typeof ADMIN_URL !== "undefined" && /^https:/.test(ADMIN_URL) ? ADMIN_URL : location.href).href;
+const nfcToken = () => { const a = new Uint32Array(18); crypto.getRandomValues(a); return [...a].map((n) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 56]).join(""); };
+function nfcDetailHTML(c) {
+  const t = c.suiviToken;
+  return `<div class="nfc-detail">
+    ${typeof NfcStats !== "undefined" ? NfcStats.block(c, ui.nfcPeriod || "jour", { h: 200 }) : ""}
+    <div class="nfc-suivi">
+      <div class="nfc-suivi-t">${I("eye")} <b>Adresse de suivi pour ton client</b> <span class="muted small">Il voit ces mêmes statistiques (jour, semaine, mois), en direct.</span></div>
+      ${t ? `<div class="nfc-prog"><input class="inp" readonly value="${esc(nfcStatsUrl(t))}" /><button class="icon-btn" data-nfc-scopy="${esc(t)}" title="Copier">${I("clipboard")}</button><a class="icon-btn" href="${esc(nfcStatsUrl(t))}" target="_blank" rel="noopener" title="Ouvrir">${I("external-link")}</a></div>
+        <button class="link danger" data-nfc-sdel="${c.id}" style="margin-top:8px">${I("trash-2")} Supprimer l'adresse de suivi</button>`
+      : `<button class="btn btn-primary btn-sm" data-nfc-sgen="${c.id}">${I("plus")} Générer l'adresse de suivi</button>`}
+    </div>
+  </div>`;
+}
 const nfcUrl = (id) => new URL(`nfc.html?c=${id}`, typeof ADMIN_URL !== "undefined" && /^https:/.test(ADMIN_URL) ? ADMIN_URL : location.href).href;
 function onCartes(list) { cartes = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); cartesLoaded = true; if (ui.view === "nfc") renderNfc(); }
 function nfcClientOptions(sel) {
@@ -2429,10 +2448,11 @@ function renderNfc() {
     const o = c.orderId ? allOrders.find((x) => x.id === c.orderId) : null;
     const on = c.actif !== false;
     const editing = ui.nfcEdit === c.id;
-    return `<div class="nfc-row ${on ? "" : "off"}">
+    const open = ui.nfcOpen === c.id;
+    return `<div class="nfc-row ${on ? "" : "off"} ${open ? "open" : ""}" data-nfc-open="${c.id}">
       <div class="nfc-card-ic">${I("nfc")}</div>
       <div class="nfc-main">
-        <div class="nfc-title"><b>${esc(c.nom)}</b><span class="promo-st ${on ? "on" : "off"}">${on ? "Active" : "Désactivée"}</span></div>
+        <div class="nfc-title"><b>${esc(c.nom)}</b><span class="promo-st ${on ? "on" : "off"}">${on ? "Active" : "Désactivée"}</span>${(() => { const b = typeof NfcStats !== "undefined" ? NfcStats.compare(NfcStats.buckets(c.jours, "jour"), "jour") : null; return b ? `<span class="nfc-today">${b.cur} aujourd'hui <em class="ns-trend ${b.trend}">${b.badge}</em></span>` : ""; })()}${c.suiviToken ? `<span class="nfc-has-suivi" title="Adresse de suivi client active">${I("eye")} Suivi client</span>` : ""}<button class="nfc-more" data-nfc-open="${c.id}">${open ? "Masquer les stats" : "Voir les stats"} ${I(open ? "chevron-up" : "chevron-down")}</button></div>
         <small>${o ? `${esc(o.client.nom)} · ` : ""}Carte <code>${esc(c.id)}</code> · ${c.scans || 0} scan${(c.scans || 0) > 1 ? "s" : ""}${c.dernierScan ? ` · dernier ${ago(new Date(c.dernierScan))}` : ""}</small>
         ${editing ? `<div class="nfc-edit"><input class="inp" id="nfcEditUrl" value="${esc(c.url || "")}" placeholder="https://g.page/r/…/review" /><button class="btn btn-primary btn-sm" data-nfc-save="${c.id}">Enregistrer</button><button class="btn btn-ghost btn-sm" data-nfc-cancel>Annuler</button></div>`
           : `<a class="nfc-dest" href="${esc(c.url || "#")}" target="_blank" rel="noopener">${I("star")} ${esc((c.url || "Aucune destination").replace(/^https?:\/\//, "").slice(0, 60))}</a>`}
@@ -2443,6 +2463,7 @@ function renderNfc() {
         <button class="btn btn-ghost btn-sm" data-nfc-toggle="${c.id}">${on ? "Désactiver" : "Activer"}</button>
         <button class="icon-btn" data-nfc-del="${c.id}" title="Supprimer">${I("trash-2")}</button>
       </div>
+      ${open ? nfcDetailHTML(c) : ""}
     </div>`;
   }).join("") : empty("nfc", "Aucune carte NFC pour l'instant.", "Crée ta première carte ci-dessus, puis écris son lien sur une carte NFC avec l'appli gratuite NFC Tools.");
 }
@@ -2479,8 +2500,35 @@ document.addEventListener("click", async (e) => {
   const del = e.target.closest("[data-nfc-del]");
   if (del) {
     if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore pour supprimer : la carte ne fonctionnera plus"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
+    const dc = cartes.find((x) => x.id === del.dataset.nfcDel);
+    if (dc?.suiviToken) api.delNfcSuivi(dc.suiviToken).catch(() => {});
     api.delCarte(del.dataset.nfcDel).then(() => toast("Carte supprimée")).catch(() => toast("Suppression impossible"));
   }
+});
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("#nfcList")) return;
+  const p = e.target.closest("[data-nsp]");
+  if (p) { ui.nfcPeriod = p.dataset.nsp; renderNfc(); return; }
+  const g = e.target.closest("[data-nfc-sgen]");
+  if (g) {
+    const t = nfcToken();
+    try { await api.setNfcSuivi(t, { carteId: g.dataset.nfcSgen, createdAt: Date.now() }); await api.setCarte(g.dataset.nfcSgen, { suiviToken: t }); navigator.clipboard?.writeText(nfcStatsUrl(t)).catch(() => {}); toast("Adresse de suivi créée et copiée : envoie-la à ton client"); }
+    catch (err) { console.error(err); toast("Impossible de créer l'adresse (règles Firestore ?)"); }
+    return;
+  }
+  const sc = e.target.closest("[data-nfc-scopy]");
+  if (sc) { navigator.clipboard?.writeText(nfcStatsUrl(sc.dataset.nfcScopy)).then(() => toast("Adresse de suivi copiée")); return; }
+  const sd = e.target.closest("[data-nfc-sdel]");
+  if (sd) {
+    if (!sd.dataset.sure) { sd.dataset.sure = "1"; sd.innerHTML = `${I("trash-2")} Confirmer : le client ne pourra plus voir ses stats`; return; }
+    const c = cartes.find((x) => x.id === sd.dataset.nfcSdel);
+    try { if (c?.suiviToken) await api.delNfcSuivi(c.suiviToken); await api.setCarte(sd.dataset.nfcSdel, { suiviToken: "" }); toast("Adresse de suivi supprimée"); } catch { toast("Suppression impossible"); }
+    return;
+  }
+  // Clic sur la carte (hors boutons et champs) = ouvrir / fermer les stats
+  if (e.target.closest("button:not([data-nfc-open]), a, input, select, .nfc-detail")) return;
+  const row = e.target.closest("[data-nfc-open]");
+  if (row) { ui.nfcOpen = ui.nfcOpen === row.dataset.nfcOpen ? null : row.dataset.nfcOpen; renderNfc(); }
 });
 document.addEventListener("keydown", (e) => { if (e.target.id === "nfcEditUrl" && e.key === "Enter") { e.preventDefault(); $("[data-nfc-save]")?.click(); } });
 
