@@ -1385,6 +1385,7 @@ function suiviHTML(o) {
   return `<h4>${I("eye")} Page de suivi client <span class="act-state paid">En ligne</span></h4>
     <div class="sv-link"><input class="inp" readonly value="${esc(url)}" /><button class="icon-btn" data-suivi="copy" title="Copier le lien">${I("clipboard")}</button><a class="icon-btn" href="${esc(url)}" target="_blank" rel="noopener" title="Ouvrir">${I("share")}</a></div>
     <button class="link sv-send" data-tpl="suivi">${I("send")} Envoyer le lien au client (e-mail / WhatsApp)</button>
+    <label class="check-inline sv-mail"><input type="checkbox" id="svMail" ${mailOn() ? "checked" : ""} /> Prévenir le client par e-mail quand je publie une maquette ou la mise en ligne${o.client.email ? "" : ` <em class="warn-txt">(pas d'e-mail pour ce client)</em>`}</label>
 
     <div class="sv-sub">Publier une mise à jour</div>
     <div class="sv-types">${UPDATE_TYPES.map((u) => `<button class="sv-type ${u.id === t ? "on" : ""}" data-updtype="${u.id}" style="--c:${u.c}">${I(u.icon)} ${u.label}</button>`).join("")}</div>
@@ -1808,7 +1809,7 @@ async function addMaquette(o) {
   const suivi = { ...o.suivi, maquettes, maquetteUrl: url, updates: [...o.suivi.updates, { id: "mq" + v, type: "design", titre: v === 1 ? "Votre maquette est prête 🎨" : `Nouvelle version de la maquette (V${v}) 🎨`, texte: note || "Découvrez-la et dites-nous ce que vous en pensez depuis votre page.", at: Date.now() }] };
   const data = { suivi, historique: addHist(o, `Maquette V${v} publiée`) };
   if (!o.etapes.maquette) data.etapes = { ...o.etapes, maquette: Date.now() };
-  try { await api.update(o.id, data); syncSuivi(o, data); toast(`Maquette V${v} publiée sur la page du client`); }
+  try { await api.update(o.id, data); syncSuivi(o, data); toast(`Maquette V${v} publiée sur la page du client`); sendClientMail(o, "maquette", { v, note }); }
   catch { toast("Impossible de publier la maquette"); }
 }
 
@@ -2257,6 +2258,76 @@ document.addEventListener("input", (e) => {
 });
 
 /* =========================================================
+   E-MAILS AU CLIENT (modèle EmailJS « universel »)
+   ========================================================= */
+let ejsPromise = null;
+function loadEmailJS() {
+  if (window.emailjs) return Promise.resolve(window.emailjs);
+  return (ejsPromise ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";
+    s.onload = () => (window.emailjs ? resolve(window.emailjs) : reject(new Error("EmailJS absent")));
+    s.onerror = () => { ejsPromise = null; reject(new Error("EmailJS injoignable")); };
+    document.head.appendChild(s);
+  }));
+}
+const mailOn = () => { try { return localStorage.getItem("lgma_mail_client") !== "0"; } catch { return true; } };
+function mailBtn(url, label, color = "#7c3aed") {
+  return `<a href="${esc(url)}" target="_blank" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px;border-radius:12px;">${esc(label)}</a>`;
+}
+async function sendClientMail(o, kind, extra = {}) {
+  if (!mailOn()) return;
+  if (!o.client.email) { toast("Pas d'e-mail pour ce client : aucun e-mail envoyé"); return; }
+  if (api.demo) { toast("📧 (démo) Le client aurait reçu un e-mail"); return; }
+  if (typeof EMAILJS_READY === "undefined" || !EMAILJS_READY || !EMAILJS_CONFIG.templateClient) { toast("EmailJS n'est pas configuré : e-mail non envoyé"); return; }
+  const prenom = firstName(o);
+  const suivi = o.suivi?.token ? suiviUrl(o.suivi.token) : "";
+  const nom = o.client.entreprise || o.business.name;
+  let p;
+  if (kind === "maquette") {
+    const v = extra.v || 1;
+    p = {
+      sujet: v > 1 ? `🎨 La version ${v} de votre maquette est prête` : "🎨 Votre maquette est prête !",
+      badge: v > 1 ? `🎨 Maquette · version ${v}` : "🎨 Maquette prête",
+      titre: v > 1 ? `${prenom}, la nouvelle version est prête !` : `${prenom}, votre maquette est prête !`,
+      intro_html: `On a terminé ${v > 1 ? `la <b>version ${v}</b> de la maquette` : "la <b>maquette</b>"} de votre site pour <b>${esc(nom)}</b>.${extra.note ? `<br><br><b>Ce qui a changé :</b> ${esc(extra.note)}` : ""}<br><br>Découvrez-la depuis votre page de suivi, puis dites-nous en un clic si elle vous plaît ou ce que vous aimeriez changer.`,
+      bouton_html: suivi ? mailBtn(suivi + "#afaire", "Voir ma maquette") : "",
+    };
+  } else if (kind === "enligne") {
+    const site = extra.site || "";
+    p = {
+      sujet: "🚀 Votre site est en ligne !",
+      badge: "🚀 Site en ligne",
+      titre: extra.titre || `${prenom}, votre site est en ligne !`,
+      intro_html: `${extra.texte ? esc(extra.texte).replace(/\n/g, "<br>") : `Ça y est : le site de <b>${esc(nom)}</b> est en ligne et visible par tous vos clients. Merci pour votre confiance !`}${site ? `<br><br>Votre adresse : <a href="${esc(site)}" style="color:#5b21b6;font-weight:bold;">${esc(site.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a>` : ""}`,
+      bouton_html: site ? mailBtn(site, "Voir mon site", "#16a34a") + (suivi ? `<div style="margin-top:14px;"><a href="${esc(suivi)}" style="color:#5b21b6;font-size:14px;font-weight:bold;">Accéder à mon espace client →</a></div>` : "") : suivi ? mailBtn(suivi, "Voir mon espace client") : "",
+    };
+  } else return;
+  const params = {
+    ...p,
+    contenu_html: "",
+    pied: `Vous recevez cet e-mail car ${COMPANY.nom || "LGMA"} crée votre site internet. Une question ? Répondez simplement à cet e-mail.`,
+    client_email: o.client.email, client_first: prenom, client_name: o.client.nom, business: nom,
+    contact_email: COMPANY.email || "", order_date: new Date().toLocaleDateString("fr-FR", { dateStyle: "full" }),
+  };
+  try {
+    const ejs = await loadEmailJS();
+    await ejs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateClient, params, { publicKey: EMAILJS_CONFIG.publicKey });
+    toast(`📧 E-mail envoyé à ${prenom}`);
+    const cur = orders.find((x) => x.id === o.id) || o;
+    api.update(o.id, { historique: addHist(cur, `E-mail envoyé au client : ${p.sujet}`) }).catch(() => {});
+  } catch (e) {
+    console.error(e);
+    toast("L'e-mail au client n'est pas parti (limite EmailJS atteinte ?)");
+  }
+}
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "svMail") return;
+  try { localStorage.setItem("lgma_mail_client", e.target.checked ? "1" : "0"); } catch {}
+  toast(e.target.checked ? "Le client sera prévenu par e-mail" : "Plus d'e-mail automatique au client");
+});
+
+/* =========================================================
    FICHE COMMANDE
    ========================================================= */
 function openDrawer(id, tab) {
@@ -2572,8 +2643,8 @@ $("#drawerPanel").addEventListener("click", async (e) => {
         const suivi = { ...o.suivi, updates: [...o.suivi.updates, { id: "u" + Date.now(), type: ui.updType || "progress", titre, texte, at: Date.now() }] };
         await api.update(o.id, { suivi, historique: addHist(o, `Mise à jour publiée : ${titre}`) });
         syncSuivi(o, { suivi });
-        if ((ui.updType || "") === "launch") confetti();
         toast("Publié sur la page du client");
+        if ((ui.updType || "") === "launch") { confetti(); sendClientMail(o, "enligne", { titre, texte, site: o.suivi.siteUrl || ($("#svSite")?.value || "").trim() }); }
       } else if (act === "links") {
         const suivi = { ...o.suivi, siteUrl: $("#svSite").value.trim() };
         await api.update(o.id, { suivi }); syncSuivi(o, { suivi }); toast("Liens enregistrés");
