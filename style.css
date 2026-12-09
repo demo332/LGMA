@@ -471,6 +471,9 @@ h2 { font-family: var(--font-d); font-weight: 800; font-size: clamp(32px, 4.4vw,
 @keyframes glowPulse { 50% { box-shadow: 0 0 0 1px rgba(198,255,61,.6), 0 14px 60px -8px rgba(198,255,61,.75); } }
 
 /* Nav */
+.nav-links a.nav-nfc { display: inline-flex; align-items: center; gap: 7px; color: #d9f99d; border: 1px solid rgba(198,255,61,.3); background: rgba(198,255,61,.07); }
+.nav-links a.nav-nfc:hover { color: #fff; background: rgba(198,255,61,.14); }
+.nav-nfc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 3px rgba(198,255,61,.2); }
 .nav-links a.active { color: var(--text); background: rgba(255,255,255,.08); }
 .logo { display: block; flex: none; overflow: visible; filter: drop-shadow(0 6px 18px rgba(109,93,252,.45)); }
 .brand .logo { transition: transform .5s cubic-bezier(.2,1.6,.4,1); }
