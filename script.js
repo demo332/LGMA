@@ -528,6 +528,7 @@ function renderStep4() {
         </button>
       </div>
     </div>
+    <p class="pay-later">${ico("shield-check")}<span><b>Aucun paiement maintenant.</b> Vous réglez seulement après avoir validé votre maquette : en ligne (carte, Apple Pay, Google Pay) ou sur place (espèces, virement, carte).</span></p>
     <div class="promo-box ${annual ? "dis" : ""} ${promoOn() ? "ok" : ""}">
       ${annual ? `<p class="promo-off">${ico("ticket-percent")}<span>Les codes promo sont réservés au paiement <b>mensuel</b> : l'annuel profite déjà de −15 %.</span></p>`
         : promoOn() ? `<div class="promo-ok"><span class="promo-tag">${ico("ticket-percent")} ${esc(state.promo.code)}</span><span><b>−${state.promo.pct} % sur votre 1er mois</b> : ${euro2(firstMonth())} € au lieu de ${euro2(total())} €</span><button type="button" class="promo-rm" id="promoRm">Retirer</button></div>`
