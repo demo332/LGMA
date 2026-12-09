@@ -117,6 +117,7 @@ function normalize(id, d) {
     livraison: typeof d.livraison === "string" ? d.livraison : "",
     livraisonVisible: d.livraisonVisible !== false,
     messages: Array.isArray(d.messages) ? d.messages : [],
+    paiement: d.paiement && typeof d.paiement === "object" ? d.paiement : null,
   };
 }
 
@@ -307,6 +308,7 @@ function demoApi() {
       factures: abo ? Object.keys(abo.paiements).sort().map((k, j) => ({ num: `FAC-${k.slice(0, 4)}-${String(i * 10 + j + 1).padStart(3, "0")}`, mois: k, montant: total, base: 50, options: opts.map((o) => ({ name: o.name, price: o.price })), remise: 0, emiseLe: abo.paiements[k], payeeLe: abo.paiements[k], client: { nom, entreprise: "", adresse: "", ville: "Lyon", email: "" } })) : [],
       facturation: [2, 5].includes(i) ? "annuel" : "mensuel",
       promo: [0, 7].includes(i) ? { code: "BIENVENUE20", pct: 20 } : null,
+      paiement: i === 13 ? { lien: "https://buy.stripe.com/test_exemple", statut: "attente" } : i === 9 ? { lien: "", statut: "attente", choix: "surplace", choixMoyen: "especes", choixAt: Date.now() - 3 * 3600e3 } : null,
       livraison: ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] !== undefined ? toDateInput(new Date(Date.now() + ({ 2: 12, 4: 2, 6: 21, 9: -1, 13: 6 })[i] * D)) : "",
       messages: i === 13 ? [
         { id: "m1", from: "lgma", texte: "Bonjour Rayan ! La première version de la maquette est en ligne, dites-moi ce que vous en pensez 🙂", at: Date.now() - 2 * D, lu: true },
@@ -327,7 +329,7 @@ function demoApi() {
           { id: "r2", type: "ticket", at: Date.now() - 2 * D, lu: true, titre: "Changer les horaires du samedi", texte: "Le samedi on ouvre maintenant de 9h à 13h.", urgence: "normal" },
         ],
         relances: [],
-      } : i === 13 ? { retoursClient: [{ id: "rv1", type: "validation", version: 1, decision: "modifs", texte: "Le logo est trop petit et j'aimerais plus de rose.", at: Date.now() - 3 * D, lu: true }] } : {}),
+      } : i === 13 ? { retoursClient: [{ id: "rv1", type: "validation", version: 1, decision: "modifs", texte: "Le logo est trop petit et j'aimerais plus de rose.", at: Date.now() - 3 * D, lu: true }, { id: "rv2", type: "validation", version: 2, decision: "ok", texte: "Parfait !", at: Date.now() - 5 * 3600e3, lu: true }] } : i === 9 ? { validation: { decision: "ok", texte: "", at: Date.now() - D } } : {}),
       ...(i === 12 ? { relances: [{ at: Date.now() - 8 * D, niveau: 1, canal: "mail" }] } : {}),
     });
   });
@@ -799,7 +801,7 @@ function renderList(counts) {
       <div class="cell-client">${avatar(o)}<div style="min-width:0"><span class="cname">${o.manuel ? `<span class="manual-tag" title="Ajoutée à la main">${I("pen-line")}</span>` : ""}${esc(o.client.nom)}</span><span class="csub">${esc(o.client.entreprise || o.client.ville || o.client.email || o.client.tel)}</span>${tagsInline(o)}${actionChip(o)}${livChip(o)}</div></div>
       <div class="cell-biz-wrap"><div class="cell-biz"><span class="biz-ic">${BI(o.business)}</span><span>${esc(o.business.name)}</span></div>${showProgress(o) ? progHTML(o, "sm") : ""}</div>
       <div>${optionChips(o)}</div>
-      <div class="total">${priceHTML(o)}${factBadge(o)}${promoBadge(o)}</div>
+      <div class="total">${priceHTML(o)}${factBadge(o)}${promoBadge(o)}${payChip(o)}</div>
       <div class="date"><b>${ago(o.createdAt)}</b>${fmtDate(o.createdAt)}</div>
       <div>${statusSelect(o)}</div>
     </div>`).join("") : empty("search", "Aucune commande ne correspond.");
@@ -1115,13 +1117,14 @@ document.addEventListener("click", async (e) => {
 async function setStatus(id, statut) {
   const o = orders.find((x) => x.id === id);
   if (!o || o.statut === statut) return;
+  if (statut === "terminee" && !payGuard(o)) { renderAll(); return; }
   const historique = [...o.historique, { statut, at: Date.now() }];
   const data = { statut, historique, vu: true };
   if (statut === "terminee" && !o.abo) data.abo = { debut: toDateInput(new Date()), fin: "", paiements: {} };
   try {
     await api.update(id, data);
     syncSuivi(o, data);
-    if (statut === "terminee") confetti();
+    if (statut === "terminee") { confetti(); setTimeout(() => firstPeriodPaid(id), 900); }
     toast(`${o.client.nom} → ${ST[statut].label}${statut === "terminee" ? " · ajouté(e) aux clients actifs" : ""}`);
   } catch (err) { console.error(err); toast("Impossible de changer le statut"); }
 }
@@ -1469,6 +1472,7 @@ function buildSuivi(o) {
     updates: [...(sv.updates || [])].sort((a, b) => b.at - a.at).slice(0, 50),
     maquetteUrl: sv.maquetteUrl || "", siteUrl: sv.siteUrl || "",
     maquettes: maqVersions(o),
+    paiement: o.statut === "annulee" ? null : (() => { const p = payOf(o), f = firstPayment(o); return { valide: maqValidee(o), statut: p.statut, moyen: p.moyen, at: p.at || 0, montant: f.montant, quoi: f.quoi, ensuite: f.ensuite, annuel: isAnnual(o), promo: f.promo ? { code: f.promo.code, pct: f.promo.pct } : null, lien: stripeUrl(o), choix: p.choix, choixMoyen: p.choixMoyen, declareAt: p.declareAt || 0 }; })(),
     livraison: o.livraison && o.livraisonVisible !== false && !["terminee", "annulee"].includes(o.statut) ? o.livraison : "",
     messages: o.messages.slice(-150).map((m) => ({ id: m.id, from: m.from, texte: m.texte, at: m.at })),
     formule: { lignes: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total, annuel: isAnnual(o), prixAnnuel: prixAnnuel(o), mensuelEff: mensuelEff(o) },
@@ -1549,8 +1553,8 @@ function confetti() {
    ========================================================= */
 let rawRetours = [];
 const retoursEnCours = new Set();
-const RETOUR_LABEL = { validation: "Maquette", contenus: "Contenus", avis: "Avis", ticket: "Demande de modif", message: "Message" };
-const RETOUR_ICON = { validation: "palette", contenus: "inbox", avis: "star", ticket: "wrench", message: "message-circle" };
+const RETOUR_LABEL = { validation: "Maquette", contenus: "Contenus", avis: "Avis", ticket: "Demande de modif", message: "Message", paiement: "Paiement" };
+const RETOUR_ICON = { validation: "palette", contenus: "inbox", avis: "star", ticket: "wrench", message: "message-circle", paiement: "wallet" };
 const TICKET_ST = { recu: { label: "Reçue", c: "#c6ff3d", icon: "inbox" }, en_cours: { label: "En cours", c: "#a78bfa", icon: "hammer" }, fait: { label: "Faite", c: "#34d399", icon: "circle-check" } };
 const firstName = (o) => (o.client.nom || "").split(/\s+/)[0] || o.client.nom || "Le client";
 
@@ -1608,6 +1612,20 @@ async function applyRetour(o, r) {
     Object.assign(item, { titre: r.titre || "Demande", texte: r.texte || "", urgence: r.urgence === "urgent" ? "urgent" : "normal" });
     data.tickets = [...o.tickets, { id: r.id, titre: item.titre, texte: item.texte, urgence: item.urgence, statut: "recu", at, majLe: at, reponse: "" }];
     msg = `${item.urgence === "urgent" ? "🚨 Demande urgente" : "🔧 Nouvelle demande"} de ${p} : ${item.titre}`; hist = `Demande de modification : ${item.titre}`;
+  } else if (r.type === "paiement") {
+    const pay = payOf(o);
+    if (r.choix === "surplace") {
+      Object.assign(item, { choix: "surplace", moyen: r.moyen || "" });
+      data.paiement = { ...pay, choix: "surplace", choixMoyen: r.moyen || "", choixAt: at };
+      msg = `🤝 ${p} paiera sur place${r.moyen ? ` (${PAY_MOYENS[r.moyen] || r.moyen})` : ""}`; hist = `Le client choisit de payer sur place${r.moyen ? ` (${PAY_MOYENS[r.moyen] || r.moyen})` : ""}`;
+    } else if (r.choix === "retour") {
+      Object.assign(item, { choix: "retour" });
+      data.paiement = { ...pay, choix: "enligne", declareAt: at };
+      msg = `💳 ${p} a payé en ligne : vérifie dans Stripe`; hist = "Le client indique avoir payé en ligne (à vérifier dans Stripe)";
+    } else {
+      // Clic sur « Payer en ligne » : on le note sans déranger
+      await api.update(o.id, { paiement: { ...pay, choix: "enligne", choixAt: at } }); return;
+    }
   } else if (r.type === "message") {
     const texte = String(r.texte || "").trim(); if (!texte) return;
     const d2 = { messages: [...o.messages, { id: r.id, from: "client", texte, at, lu: false }].slice(-300) };
@@ -1711,6 +1729,7 @@ function feedText(r) {
   if (r.type === "contenus") return `A envoyé ses contenus${r.nbFichiers ? ` + ${r.nbFichiers} fichier(s)` : ""}${Object.keys(r.champs || {}).length ? ` (${Object.keys(r.champs).length} rubrique(s))` : ""}`;
   if (r.type === "avis") return `A laissé un avis ${"★".repeat(r.note || 0)}${r.texte ? ` : « ${r.texte} »` : ""}`;
   if (r.type === "message") return `« ${r.texte} »`;
+  if (r.type === "paiement") return r.choix === "surplace" ? `Paiera sur place${r.moyen ? ` (${PAY_MOYENS[r.moyen] || r.moyen})` : ""}` : "Indique avoir payé en ligne (à vérifier dans Stripe)";
   if (r.type === "ticket") return `${r.urgence === "urgent" ? "🚨 " : ""}${r.titre}${r.texte ? ` : ${r.texte}` : ""}`;
   return "";
 }
@@ -1967,7 +1986,7 @@ function dtabDots(o) {
     projet: (a && a.state !== "later") || (l && l.state === "late"),
     client: o.retoursClient.some((r) => !r.lu) || o.messages.some((m) => m.from === "client" && !m.lu) || o.tickets.some((t) => t.statut === "recu"),
     suivi: false,
-    argent: o.statut === "terminee" && !!relanceInfo(o),
+    argent: (o.statut === "terminee" && !!relanceInfo(o)) || (!isPaid(o) && o.statut !== "annulee" && maqValidee(o) && (!!payOf(o).declareAt || payOf(o).choix === "surplace" || !payOf(o).lien)),
   };
 }
 function dtabsHTML(o) {
@@ -2052,6 +2071,7 @@ function inboxItems(all = false) {
   });
   if (typeof chatInboxItems === "function") out.push(...chatInboxItems());
   if (typeof nfcChatInboxItems === "function") out.push(...nfcChatInboxItems());
+  out.push(...payInboxItems());
   return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
 }
 function inboxRowHTML(x) {
@@ -2382,6 +2402,133 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "cvInput") { e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }
+});
+
+/* =========================================================
+   PAIEMENT AVANT MISE EN LIGNE (lien Stripe ou sur place)
+   Le client voit le paiement seulement après avoir validé la maquette.
+   ========================================================= */
+const PAY_MOYENS = { stripe: "En ligne (Stripe)", especes: "Espèces", virement: "Virement", tpe: "Carte bancaire (TPE)" };
+const PAY_ICONS = { stripe: "credit-card", especes: "banknote", virement: "landmark", tpe: "credit-card" };
+const payOf = (o) => ({ lien: "", statut: "attente", moyen: "", at: 0, choix: "", choixMoyen: "", choixAt: 0, declareAt: 0, ...(o.paiement || {}) });
+const isPaid = (o) => payOf(o).statut === "paye";
+// La maquette (dernière version) est-elle validée ?
+function maqValidee(o) {
+  if (o.etapes.validee) return true;
+  const last = maqVersions(o)[0];
+  return last ? last.retour?.decision === "ok" : o.validation?.decision === "ok";
+}
+// Montant à encaisser avant la mise en ligne : 1er mois (avec code promo éventuel) ou 1re année
+function firstPayment(o) {
+  if (isAnnual(o)) return { montant: prixAnnuel(o), quoi: "1re année", ensuite: `puis ${euro(prixAnnuel(o))} €/an`, recurrent: `${euro(prixAnnuel(o))} € / an` };
+  const promo = o.promo?.pct ? r2(o.total * o.promo.pct / 100) : 0;
+  return { montant: r2(o.total - promo), quoi: "1er mois", ensuite: `puis ${euro(o.total)} €/mois`, recurrent: `${euro(o.total)} € / mois`, promo: promo ? o.promo : null };
+}
+// Lien Stripe complet : e-mail pré-rempli, référence client, français, code promo
+function stripeUrl(o) {
+  const p = payOf(o); if (!/^https:\/\//.test(p.lien)) return "";
+  try {
+    const u = new URL(p.lien);
+    if (o.suivi?.token) u.searchParams.set("client_reference_id", o.suivi.token);
+    if (o.client.email) u.searchParams.set("prefilled_email", o.client.email);
+    u.searchParams.set("locale", "fr");
+    if (!isAnnual(o) && o.promo?.code) u.searchParams.set("prefilled_promo_code", o.promo.code);
+    return u.href;
+  } catch { return ""; }
+}
+const stripeReturnUrl = (o) => (o.suivi?.token ? suiviUrl(o.suivi.token) + "&paye=1" : "");
+function payChip(o) {
+  if (["annulee"].includes(o.statut)) return "";
+  if (isPaid(o)) return o.statut === "terminee" ? "" : `<span class="pay-chip ok">${I("circle-check")} Payé</span>`;
+  if (!maqValidee(o)) return "";
+  const p = payOf(o);
+  return `<span class="pay-chip wait">${I("wallet")} ${p.declareAt ? "Payé en ligne ? à vérifier" : p.choix === "surplace" ? `Paiera sur place` : "À payer"}</span>`;
+}
+function payBoxHTML(o) {
+  if (o.statut === "annulee") return "";
+  const p = payOf(o), f = firstPayment(o), val = maqValidee(o), paid = isPaid(o);
+  if (paid && o.statut === "terminee") {
+    return `<div class="box pay-box ok"><h4>${I("circle-check")} Paiement de démarrage <span class="act-state paid">Reçu</span></h4>
+      <p class="muted small">${euro(p.montant || f.montant)} € reçus le ${fmtDay(new Date(p.at))} · ${PAY_MOYENS[p.moyen] || ""}. Les paiements suivants se gèrent dans l'abonnement ci-dessous.</p></div>`;
+  }
+  const ret = stripeReturnUrl(o);
+  return `<div class="box pay-box ${paid ? "ok" : val ? "hot" : ""}" id="payBox">
+    <h4>${I("wallet")} Paiement avant mise en ligne ${paid ? `<span class="act-state paid">Payé</span>` : val ? `<span class="act-state today">À encaisser</span>` : `<span class="act-state none">Après validation</span>`}</h4>
+    <div class="pay-amount"><b>${euro(f.montant)} €</b><span>${f.quoi}${f.promo ? ` (code ${esc(f.promo.code)} −${f.promo.pct} %)` : ""} · ${f.ensuite}</span></div>
+    ${paid ? `<div class="pay-done">${I("circle-check")} <span><b>Payé le ${fmtDay(new Date(p.at))}</b> · ${PAY_MOYENS[p.moyen] || ""} · tu peux mettre le site en ligne 🚀</span></div>
+      <button class="link" data-pay-undo>Annuler (marquer comme non payé)</button>` : `
+    <p class="pay-vis">${val ? `${I("eye")} <b>Maquette validée :</b> le client voit le paiement sur sa page.` : `${I("lock")} Le client verra le paiement <b>quand il validera la maquette</b>. Tu peux préparer le lien dès maintenant.`}</p>
+    ${p.declareAt ? `<div class="pay-alert">${I("bell-ring")} <span><b>Le client indique avoir payé en ligne</b> le ${fmtFull(new Date(p.declareAt))}. Vérifie dans ton tableau de bord Stripe, puis clique sur « En ligne (Stripe) » ci-dessous.</span></div>` : ""}
+    ${p.choix === "surplace" ? `<div class="pay-alert soft">${I("wallet")} <span><b>Le client a choisi de payer sur place</b>${p.choixMoyen ? ` (${PAY_MOYENS[p.choixMoyen] || p.choixMoyen})` : ""} le ${fmtDay(new Date(p.choixAt))}. Contacte-le pour convenir du paiement.</span></div>` : ""}
+    <div class="sv-sub">Lien de paiement Stripe</div>
+    ${o.suivi?.token ? `<div class="act-row"><input class="inp" id="payLink" placeholder="https://buy.stripe.com/…" value="${esc(p.lien)}" /><button class="btn btn-primary btn-sm" data-pay-link>Enregistrer</button></div>
+      ${p.lien ? `<p class="muted small" style="margin-top:6px">${I("check")} Lien enregistré. ${val ? "Le client a le bouton « Payer en ligne »." : "Le bouton apparaîtra chez le client à la validation."}</p>` : ""}
+      <details class="pay-help"><summary>${I("info")} Comment créer le lien dans Stripe (2 min)</summary><ol>
+        <li>Dans Stripe : <b>Liens de paiement</b> → <b>+ Nouveau</b>.</li>
+        <li>Produit : « Site internet LGMA – ${esc(o.client.nom)} », prix <b>${f.recurrent}</b>, en <b>récurrent ${isAnnual(o) ? "annuel" : "mensuel"}</b>.</li>
+        ${f.promo ? `<li>Code promo : dans Stripe, crée un coupon <b>−${f.promo.pct} %</b> d'une durée <b>« une fois »</b>, avec le code promotionnel <b>${esc(f.promo.code)}</b>, puis active <b>« Autoriser les codes promotionnels »</b> sur le lien. Le code sera déjà rempli pour le client.</li>` : ""}
+        <li>Onglet <b>Après le paiement</b> → « Ne pas afficher de page de confirmation » → rediriger vers :<div class="nfc-prog"><input class="inp" readonly value="${esc(ret)}" /><button class="icon-btn" data-pay-copyret title="Copier">${I("clipboard")}</button></div></li>
+        <li><b>Créer le lien</b>, copie-le et colle-le ci-dessus. L'e-mail du client et sa référence sont ajoutés automatiquement.</li>
+      </ol></details>`
+      : `<p class="muted small">${I("info")} Crée d'abord la <b>page de suivi</b> (onglet Suivi) : c'est là que le client paiera.</p>`}
+    <div class="sv-sub">Paiement reçu ?</div>
+    <div class="pay-btns">${Object.entries(PAY_MOYENS).map(([k, l]) => `<button class="btn btn-ghost btn-sm" data-pay-ok="${k}">${I(PAY_ICONS[k])} ${l}</button>`).join("")}</div>`}
+  </div>`;
+}
+async function markPaid(o, moyen) {
+  const f = firstPayment(o);
+  const paiement = { ...payOf(o), statut: "paye", moyen, at: Date.now(), montant: f.montant };
+  const data = { paiement, historique: addHist(o, `Paiement de démarrage reçu : ${euro(f.montant)} € (${PAY_MOYENS[moyen]})`) };
+  if (o.suivi) data.suivi = { ...o.suivi, updates: [...o.suivi.updates.filter((u) => u.id !== "pay"), { id: "pay", type: "info", titre: "Paiement bien reçu, merci ! ✅", texte: "On s'occupe maintenant de la mise en ligne de votre site.", at: Date.now() }] };
+  try {
+    await api.update(o.id, data); syncSuivi(o, data); toast(`💰 Paiement de ${euro(f.montant)} € enregistré`); confetti();
+    if (o.statut === "terminee") setTimeout(() => firstPeriodPaid(o.id), 600);
+  } catch { toast("Impossible d'enregistrer le paiement"); }
+}
+// Quand le site passe « Terminé » : le paiement de démarrage compte comme 1er mois / 1re année de l'abonnement
+function firstPeriodPaid(id) {
+  const o = orders.find((x) => x.id === id);
+  if (!o || !isPaid(o) || o.statut !== "terminee") return;
+  const abo = aboOf(o), k = abo.debut.slice(0, 7);
+  if (!abo.paiements[k]) togglePayment(o, k, true);
+}
+// Garde-fou : prévenir avant de mettre en ligne un site non payé
+function payGuard(o) {
+  if (isPaid(o) || o.statut === "annulee") return true;
+  if (ui.payForce === o.id) { ui.payForce = null; return true; }
+  ui.payForce = o.id; setTimeout(() => { if (ui.payForce === o.id) ui.payForce = null; }, 6000);
+  toast(`⚠️ ${firstName(o)} n'a pas encore payé. Refais la même action dans les 6 s pour mettre en ligne quand même.`);
+  return false;
+}
+function payInboxItems() {
+  const out = [];
+  orders.forEach((o) => {
+    if (isPaid(o) || o.statut === "annulee" || !maqValidee(o)) return;
+    const p = payOf(o), name = o.client.nom;
+    if (p.declareAt) out.push({ key: `payd:${o.id}:${p.declareAt}`, p: 0, ic: "credit-card", c: "#34d399", t: `${name} a payé en ligne : à vérifier`, s: `Vérifie dans Stripe puis clique sur « Paiement reçu »`, o, tab: "argent" });
+    else if (p.choix === "surplace") out.push({ key: `pays:${o.id}:${p.choixAt}`, p: 1, ic: "wallet", c: "#fbbf24", t: `${name} paiera sur place`, s: `${PAY_MOYENS[p.choixMoyen] || "Moyen à convenir"} · ${euro(firstPayment(o).montant)} € à encaisser`, o, tab: "argent" });
+    else if (!p.lien && o.suivi?.token) out.push({ key: `payl:${o.id}`, p: 1, ic: "credit-card", c: "#a78bfa", t: `Ajoute le lien de paiement de ${name}`, s: `Maquette validée : il attend de pouvoir payer ${euro(firstPayment(o).montant)} €`, o, tab: "argent" });
+  });
+  return out;
+}
+$("#drawerPanel").addEventListener("click", async (e) => {
+  const o = orders.find((x) => x.id === ui.openId); if (!o) return;
+  if (e.target.closest("[data-pay-link]")) {
+    const v = $("#payLink").value.trim();
+    if (v && !/^https:\/\/\S+\.\S+/.test(v)) { toast("Colle le lien complet donné par Stripe (https://…)"); return; }
+    const data = { paiement: { ...payOf(o), lien: v } };
+    try { await api.update(o.id, data); syncSuivi(o, data); toast(v ? "Lien de paiement enregistré" : "Lien retiré"); } catch { toast("Impossible d'enregistrer le lien"); }
+    return;
+  }
+  if (e.target.closest("[data-pay-copyret]")) { navigator.clipboard?.writeText(stripeReturnUrl(o)).then(() => toast("Adresse de retour copiée")); return; }
+  const ok = e.target.closest("[data-pay-ok]");
+  if (ok) { markPaid(o, ok.dataset.payOk); return; }
+  const un = e.target.closest("[data-pay-undo]");
+  if (un) {
+    if (!un.dataset.sure) { un.dataset.sure = "1"; un.textContent = "Confirmer : marquer comme non payé"; return; }
+    const data = { paiement: { ...payOf(o), statut: "attente", moyen: "", at: 0 }, historique: addHist(o, "Paiement de démarrage annulé") };
+    try { await api.update(o.id, data); syncSuivi(o, data); toast("Paiement annulé"); } catch { toast("Action impossible"); }
+  }
 });
 
 /* =========================================================
@@ -2893,7 +3040,7 @@ function renderDrawer(force = false) {
         <div class="d-title">
           <h2>${esc(c.nom)}</h2>
           <p><span class="biz-ic">${BI(o.business)}</span> ${esc(o.business.name)}${c.entreprise ? ` · ${esc(c.entreprise)}` : ""}</p>
-          <p class="d-fact">${factBadge(o)}${promoBadge(o)} <span>${isAnnual(o) ? `${euro(prixAnnuel(o))} €/an · soit ${euro(mensuelEff(o))} €/mois` : `${euro(o.total)} €/mois`}</span></p>
+          <p class="d-fact">${factBadge(o)}${promoBadge(o)}${payChip(o)} <span>${isAnnual(o) ? `${euro(prixAnnuel(o))} €/an · soit ${euro(mensuelEff(o))} €/mois` : `${euro(o.total)} €/mois`}</span></p>
         </div>
         <div class="d-nav">
           <button class="icon-btn" data-nav="${prev?.id || ""}" ${prev ? "" : "disabled style='opacity:.3'"} title="Précédente">${I("chevron-up")}</button>
@@ -2988,6 +3135,7 @@ function renderDrawer(force = false) {
       <div class="box suivi-box" id="suiviBox">${suiviHTML(o)}</div>
       </div>
       <div class="dpane" data-pane="argent" ${(ui.dtab || "projet") === "argent" ? "" : "hidden"}>
+      ${payBoxHTML(o)}
       <div class="box" id="formulaBox">${ui.editing === o.id ? editFormulaHTML(o) : formulaHTML(o)}</div>
       ${o.statut === "terminee" ? `<div class="box abo-box" id="aboBox">${aboHTML(o)}</div>` : ""}
       ${o.statut !== "terminee" ? `<p class="muted small" style="padding:4px 6px">L'abonnement, les paiements mois par mois et les factures apparaîtront ici quand la commande passera en « Terminée ».</p>` : ""}
@@ -3069,6 +3217,7 @@ $("#drawerPanel").addEventListener("change", async (e) => {
   const cb = e.target.closest("[data-step]");
   if (!cb) return;
   const step = STEPS.find((s) => s.id === cb.dataset.step);
+  if (cb.checked && step.id === "enligne" && !payGuard(o)) { cb.checked = false; return; }
   const etapes = { ...o.etapes, [step.id]: cb.checked ? Date.now() : null };
   const data = { etapes, historique: addHist(o, `${cb.checked ? "✓" : "↺"} ${step.label}`) };
   const auto = STEP_AUTO[step.id];
