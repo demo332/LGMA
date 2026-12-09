@@ -1160,3 +1160,30 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .nfc-create[open] > summary .btn { background: rgba(255,255,255,.06); color: var(--text); box-shadow: none; }
 .cv-av.nfc-av { background: linear-gradient(135deg, #c6ff3d, #22d3ee); color: #0a0a0f; }
 .cv-av.nfc-av .ico { width: 18px; height: 18px; }
+
+/* =========================================================
+   Paiement avant mise en ligne
+   ========================================================= */
+.pay-box.hot { border-color: rgba(198,255,61,.45); background: linear-gradient(180deg, rgba(198,255,61,.06), rgba(255,255,255,.015)); }
+.pay-box.ok { border-color: rgba(52,211,153,.4); background: linear-gradient(180deg, rgba(52,211,153,.06), rgba(255,255,255,.015)); }
+.pay-amount { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 2px 0 10px; }
+.pay-amount b { font-family: var(--font-d); font-size: 30px; letter-spacing: -.03em; } .pay-amount span { font-size: 13px; color: var(--muted); }
+.pay-vis { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #cfcfe0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.pay-vis .ico { width: 15px; height: 15px; flex: none; margin-top: 1px; color: #c4b5fd; }
+.pay-alert { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 11px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.4); color: #d1fae5; }
+.pay-alert.soft { background: rgba(250,204,21,.08); border-color: rgba(250,204,21,.35); color: #fef3c7; }
+.pay-alert .ico { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.pay-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.pay-btns .btn .ico { width: 14px; height: 14px; }
+.pay-done { display: flex; gap: 8px; align-items: center; padding: 11px 13px; border-radius: 12px; background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.35); font-size: 13.5px; margin-bottom: 8px; }
+.pay-done .ico { width: 17px; height: 17px; color: #34d399; flex: none; }
+.pay-help { margin-top: 10px; font-size: 13px; color: #cfcfe0; }
+.pay-help summary { cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; color: #a5f3fc; }
+.pay-help summary .ico { width: 14px; height: 14px; }
+.pay-help ol { margin: 10px 0 0 18px; display: grid; gap: 8px; line-height: 1.5; }
+.pay-help .nfc-prog { margin-top: 6px; }
+.pay-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; vertical-align: 2px; }
+.pay-chip .ico { width: 11px; height: 11px; }
+.pay-chip.ok { color: #052e1c; background: #34d399; }
+.pay-chip.wait { color: #fde68a; background: rgba(250,204,21,.14); border: 1px solid rgba(250,204,21,.4); }
+.d-fact .pay-chip { margin-left: 4px; font-size: 11px; padding: 3px 9px; vertical-align: 0; }
