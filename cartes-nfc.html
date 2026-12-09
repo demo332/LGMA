@@ -414,6 +414,16 @@
       }
       if (FB.projectId) readStock().catch(function () {});
 
+      // ----- Mode test (cartes-nfc.html?test=1) : paiement avec le lien Stripe de test -----
+      var TEST = params.get("test") === "1" && /^https:\/\/buy\.stripe\.com\/test_/.test(B.lienTest || "");
+      if (TEST) {
+        B = Object.assign({}, B, { lien1carte: B.lienTest, lien2cartes: B.lienTest });
+        var tb = document.createElement("div");
+        tb.textContent = "🧪 MODE TEST — payez avec la carte 4242 4242 4242 4242, date 12/30, CVC 123. Aucun vrai paiement.";
+        tb.style.cssText = "position:sticky;top:0;z-index:60;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fbbf24;color:#1a1200;font:800 13.5px Manrope,sans-serif;text-align:center";
+        document.querySelector(".wrap").prepend(tb);
+      }
+
       // ----- Boutons « Commander » → formulaire, puis Stripe -----
       document.querySelectorAll("[data-buy]").forEach(function (a) {
         var lien = (B[a.dataset.buy] || "").trim();
