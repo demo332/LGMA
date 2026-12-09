@@ -68,6 +68,7 @@
         <button data-m="Demandes" data-view="requests"><span class="ni" data-ico="messages-square"></span><span>Demandes</span><em class="nav-badge" id="badgeReq" title="Retours clients non lus"></em></button>
         <button data-m="Chat" data-view="chat"><span class="ni" data-ico="message-circle"></span><span>Chat site</span><em class="nav-badge" id="badgeChat" title="Conversations non lues"></em></button>
         <button data-m="Support NFC" data-view="nfcchat" class="nav-desktop-only"><span class="ni" data-ico="messages-square"></span><span>Support NFC</span><em class="nav-badge" id="badgeNfcChat" title="Demandes NFC non lues"></em></button>
+        <button data-m="Ventes NFC" data-view="ventes" class="nav-desktop-only"><span class="ni" data-ico="shopping-bag"></span><span>Ventes NFC</span><em class="nav-badge" id="badgeVentes" title="Commandes de cartes à traiter"></em></button>
         <button data-m="NFC" data-view="nfc" class="nav-desktop-only"><span class="ni" data-ico="nfc"></span><span>Cartes NFC</span></button>
         <button data-m="Promos" data-view="promos" class="nav-desktop-only"><span class="ni" data-ico="ticket-percent"></span><span>Codes promo</span></button>
         <button data-m="Stats" data-view="stats" class="nav-desktop-only"><span class="ni" data-ico="chart-column"></span><span>Statistiques</span></button>
@@ -142,9 +143,23 @@
         </div>
       </section>
 
+      <!-- VENTES DE CARTES NFC -->
+      <section class="view" id="view-ventes" hidden>
+        <div class="kpis kpis-4" id="venteKpis"></div>
+        <div class="panel">
+          <div class="tabs" id="venteTabs"></div>
+          <div id="venteList"></div>
+        </div>
+        <p class="muted small" style="margin-top:12px">Les commandes arrivent depuis <a class="link" href="cartes-nfc.html" target="_blank" rel="noopener">la boutique</a>. Le client remplit ses infos, puis paie sur Stripe. <b>Vérifie toujours le paiement dans Stripe</b> avant de cliquer « Paiement vérifié ».</p>
+      </section>
+
       <!-- CARTES NFC -->
       <section class="view" id="view-nfc" hidden>
         <div class="kpis kpis-3" id="nfcKpis"></div>
+        <div class="panel stock-panel">
+          <div class="panel-head"><h3><span data-ico="package"></span> Stock de cartes</h3><button class="link small" data-goto="ventes">Voir les ventes →</button></div>
+          <div id="stockBox"></div>
+        </div>
         <details class="panel promo-new nfc-create" id="nfcCreate">
           <summary class="nfc-create-sum"><span class="btn btn-primary btn-sm"><span data-ico="plus"></span> Nouvelle carte</span><span class="muted small">Créer une carte, puis écrire son lien dessus avec NFC Tools</span></summary>
           <form id="nfcForm" class="nfc-form" autocomplete="off">
@@ -323,6 +338,7 @@
           <button class="set-row" data-goto="kanban"><span class="set-ic" data-ico="square-kanban"></span><span class="set-main"><b>Suivi des projets</b><small>Tableau des commandes par étape</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="agenda"><span class="set-ic" data-ico="calendar-days"></span><span class="set-main"><b>Agenda</b><small>Actions, mises en ligne et paiements</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="nfcchat"><span class="set-ic" data-ico="messages-square"></span><span class="set-main"><b>Support NFC</b><small id="setNfcChatState">Demandes de tes clients NFC</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="ventes"><span class="set-ic" data-ico="shopping-bag"></span><span class="set-main"><b>Ventes NFC</b><small id="setVentesState">Cartes achetées sur la boutique</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="nfc"><span class="set-ic" data-ico="nfc"></span><span class="set-main"><b>Cartes NFC</b><small>Cartes avis Google de tes clients</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="promos"><span class="set-ic" data-ico="ticket-percent"></span><span class="set-main"><b>Codes promo</b><small>Créer et gérer tes réductions</small></span><span class="set-go" data-ico="chevron-right"></span></button>
           <button class="set-row" data-goto="stats"><span class="set-ic" data-ico="chart-column"></span><span class="set-main"><b>Statistiques</b><small>Comment tourne ton activité</small></span><span class="set-go" data-ico="chevron-right"></span></button>
