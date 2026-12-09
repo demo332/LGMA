@@ -778,3 +778,5 @@ body.lgma-online .lc-ht small i { background: #34d399; box-shadow: 0 0 0 3px rgb
 .promo-box.dis { opacity: .75; }
 .promo-off { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); } .promo-off b { color: var(--text); }
 .rline.first { font-size: 15px; color: #fbcfe8; } .rline.first b { color: #f9a8d4; font-size: 17px; }
+.pay-later { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; color: #d1fae5; background: rgba(52,211,153,.07); border: 1px solid rgba(52,211,153,.3); }
+.pay-later .ico { width: 18px; height: 18px; flex: none; color: #34d399; margin-top: 1px; } .pay-later b { color: #fff; }
