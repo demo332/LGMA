@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07070c" />
+  <title>Carte NFC avis Google · LGMA</title>
+  <meta name="description" content="La carte NFC LGMA : vos clients approchent leur téléphone et arrivent directement sur votre page d'avis Google. 20 € la carte, 35 € les 2." />
+  <link rel="icon" href="favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="logo.js"></script>
+  <script src="firebase-config.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --bg: #07070c; --text: #f2f2f7; --muted: #9a9ab0; --line: rgba(255,255,255,.09); --lime: #c6ff3d; --card: rgba(255,255,255,.035); }
+    html { scroll-behavior: smooth; }
+    body { font-family: "Manrope", system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: inherit; text-decoration: none; }
+    .glow { position: fixed; z-index: -1; border-radius: 50%; filter: blur(130px); pointer-events: none; }
+    .g1 { width: 620px; height: 620px; background: #6d28d9; opacity: .3; top: -260px; left: -180px; }
+    .g2 { width: 520px; height: 520px; background: #0891b2; opacity: .18; top: 40vh; right: -240px; }
+    .wrap { width: min(1040px, 100% - 32px); margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom)); }
+
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 34px; }
+    header img { height: 60px; margin: -10px 0 -10px -8px; }
+    .back { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); transition: .2s; }
+    .back:hover { color: #fff; background: rgba(255,255,255,.06); }
+
+    .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; margin-bottom: 56px; }
+    .kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #d9f99d; background: rgba(198,255,61,.1); border: 1px solid rgba(198,255,61,.3); }
+    h1 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: clamp(34px, 6vw, 58px); letter-spacing: -.045em; line-height: 1.02; margin: 16px 0 14px; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, #c4b5fd, #818cf8, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: #c9c9da; font-size: 17px; line-height: 1.6; max-width: 520px; }
+    .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 22px; border-radius: 999px; font: 800 15px "Manrope", sans-serif; border: 0; cursor: pointer; transition: transform .15s, box-shadow .2s, background .2s; }
+    .btn-lime { background: var(--lime); color: #0b0b12; box-shadow: 0 10px 30px -10px rgba(198,255,61,.6); }
+    .btn-lime:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -12px rgba(198,255,61,.75); }
+    .btn-ghost { background: rgba(255,255,255,.05); color: #fff; border: 1px solid var(--line); }
+    .btn-ghost:hover { background: rgba(255,255,255,.1); }
+    .btn[aria-disabled="true"] { background: rgba(255,255,255,.07); color: var(--muted); box-shadow: none; cursor: default; transform: none; }
+    .trust { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 20px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+    .trust span::before { content: "✓"; color: var(--lime); margin-right: 6px; font-weight: 800; }
+
+    /* Visuel : plaque NFC avis Google (dessin, ou ta photo si BOUTIQUE_NFC.photo est rempli) */
+    .visual { position: relative; height: 400px; display: grid; place-items: center; }
+    .duo { position: relative; width: 300px; height: 300px; animation: float 6s ease-in-out infinite; }
+    .plaque, .plaque-dos { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; }
+    .plaque-dos { transform: translate(-46px, -30px) rotate(-9deg); background: #f1f1f4; box-shadow: 0 20px 50px -24px rgba(0,0,0,.8); }
+    .plaque-dos::before { content: "LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA LGMA"; position: absolute; inset: -40px; transform: rotate(-24deg); font: 800 12px/2.6 "Manrope", sans-serif; letter-spacing: .25em; word-spacing: 22px; color: rgba(40,40,60,.32); }
+    .plaque { background: #fff; color: #111; box-shadow: 0 40px 80px -28px rgba(37,99,235,.65), 0 2px 0 rgba(255,255,255,.6) inset; transform: rotate(3deg); }
+    .plaque::after { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,.35) 47%, transparent 58%); pointer-events: none; }
+    .pq-top { position: relative; height: 54%; background: linear-gradient(160deg, #2449d8, #1e3fb8); color: #fff; text-align: center; padding: 22px 16px 0; }
+    .pq-stars { color: #fbbf24; font-size: 19px; letter-spacing: 6px; }
+    .pq-t { font: 700 17px/1.25 "Manrope", sans-serif; letter-spacing: .02em; text-transform: uppercase; margin-top: 10px; }
+    .pq-t b { font-weight: 800; }
+    .pq-wave { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 34px; }
+    .pq-bot { height: 46%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 14px 10px; }
+    .pq-ic { width: 112px; height: 62px; }
+    .pq-ic * { fill: none; stroke: #111; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .pq-txt { font: 600 12px "Manrope", sans-serif; color: #222; }
+    .visual img.photo { max-width: 100%; max-height: 400px; border-radius: 24px; object-fit: contain; filter: drop-shadow(0 30px 50px rgba(0,0,0,.5)); }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    /* Mini plaques dans les offres */
+    .pack-img { position: relative; height: 120px; margin: -4px 0 14px; display: flex; align-items: center; justify-content: center; }
+    .pack-img .mini { position: relative; width: 96px; height: 96px; }
+    .pack-img .mini .plaque { transform: none; border-radius: 12px; box-shadow: 0 16px 30px -14px rgba(37,99,235,.7); }
+    .pack-img .mini .pq-top { padding: 8px 6px 0; } .pack-img .mini .pq-stars { font-size: 7px; letter-spacing: 2px; }
+    .pack-img .mini .pq-t { font-size: 6px; margin-top: 4px; } .pack-img .mini .pq-wave { height: 12px; }
+    .pack-img .mini .pq-ic { width: 40px; height: 22px; } .pack-img .mini .pq-txt { display: none; } .pack-img .mini .pq-bot { gap: 0; }
+    .pack-img .mini + .mini { margin-left: -30px; transform: rotate(8deg) translateY(6px); }
+    .pack-img .mini:first-child:not(:last-child) { transform: rotate(-6deg); }
+    .pack-img img { max-height: 120px; max-width: 100%; border-radius: 12px; }
+    .stock { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 13px; font-weight: 700; color: #6ee7b7; }
+    .stock i { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.2); }
+    .stock.low { color: #fcd34d; } .stock.low i { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,.2); }
+    .stock.out { color: #fca5a5; } .stock.out i { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.2); }
+    .pack.sold { opacity: .75; }
+
+    h2 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.035em; text-align: center; margin-bottom: 8px; }
+    .h2-sub { text-align: center; color: var(--muted); margin-bottom: 26px; }
+    section { margin-bottom: 60px; }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .step { padding: 22px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); }
+    .step .n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: rgba(198,255,61,.12); color: var(--lime); margin-bottom: 14px; }
+    .step b { display: block; font-size: 16.5px; margin-bottom: 6px; }
+    .step p { color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+
+    /* Offres */
+    .packs { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 760px; margin: 0 auto; }
+    .pack { position: relative; display: flex; flex-direction: column; padding: 28px 26px 24px; border-radius: 26px; border: 1px solid var(--line); background: var(--card); backdrop-filter: blur(14px); transition: transform .2s, border-color .2s; }
+    .pack:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.2); }
+    .pack.best { border-color: rgba(198,255,61,.45); background: linear-gradient(180deg, rgba(198,255,61,.07), rgba(255,255,255,.03)); }
+    .ribbon { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: var(--lime); color: #0b0b12; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .pack h3 { font-size: 17px; font-weight: 800; color: #d6d6e6; }
+    .price { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 2px; }
+    .price b { font-family: "Bricolage Grotesque", sans-serif; font-size: 52px; letter-spacing: -.04em; line-height: 1; }
+    .price s { color: var(--muted); font-size: 18px; font-weight: 700; }
+    .per { color: var(--muted); font-size: 14px; font-weight: 600; min-height: 20px; }
+    .per strong { color: var(--lime); }
+    .pack ul { list-style: none; margin: 18px 0 22px; display: grid; gap: 9px; flex: 1; }
+    .pack li { font-size: 14.5px; color: #d6d6e6; display: flex; gap: 9px; }
+    .pack li::before { content: "✓"; color: var(--lime); font-weight: 800; }
+    .pack .btn { width: 100%; }
+    .secure { text-align: center; color: var(--muted); font-size: 13px; margin-top: 18px; }
+    .secure b { color: #d6d6e6; }
+
+    .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
+    .faq details { border-radius: 18px; border: 1px solid var(--line); background: var(--card); padding: 16px 20px; }
+    .faq summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+    .faq summary::after { content: "+"; color: var(--lime); font-weight: 800; }
+    .faq details[open] summary::after { content: "−"; }
+    .faq p { color: var(--muted); font-size: 14.5px; line-height: 1.6; margin-top: 10px; }
+
+    footer { text-align: center; color: var(--muted); font-size: 13px; line-height: 1.8; padding-top: 10px; border-top: 1px solid var(--line); }
+    footer a { color: var(--lime); font-weight: 700; }
+
+    /* Écran « paiement accepté » */
+    .merci { display: none; max-width: 560px; margin: 30px auto 60px; text-align: center; padding: 36px 28px; border-radius: 28px; border: 1px solid rgba(52,211,153,.35); background: linear-gradient(180deg, rgba(52,211,153,.08), rgba(255,255,255,.02)); }
+    body.is-merci .merci { display: block; }
+    body.is-merci .shop { display: none; }
+    .merci .ok { width: 74px; height: 74px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: rgba(52,211,153,.15); border: 1px solid rgba(52,211,153,.4); font-size: 34px; color: #6ee7b7; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+    @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+    .merci h1 { font-size: clamp(30px, 6vw, 42px); margin: 0 0 10px; }
+    .merci p { color: #c9c9da; line-height: 1.6; }
+    .merci .next { text-align: left; margin: 22px 0; display: grid; gap: 10px; }
+    .merci .next div { display: flex; gap: 12px; padding: 13px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-size: 14.5px; color: #d6d6e6; }
+    .merci .next span { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(198,255,61,.14); color: var(--lime); font-size: 12px; font-weight: 800; }
+    .merci .next div.done span { background: rgba(52,211,153,.2); color: #6ee7b7; }
+
+
+    /* Formulaire de commande */
+    .modal { position: fixed; inset: 0; z-index: 50; display: none; align-items: flex-start; justify-content: center; padding: 24px 14px; background: rgba(4,4,10,.72); backdrop-filter: blur(8px); overflow-y: auto; }
+    .modal.open { display: flex; }
+    .sheet { width: min(620px, 100%); margin: auto; border-radius: 26px; border: 1px solid rgba(255,255,255,.12); background: #0e0e18; padding: 26px; box-shadow: 0 40px 100px -30px #000; animation: up .3s ease; }
+    @keyframes up { from { transform: translateY(20px); opacity: 0; } }
+    .sheet-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
+    .sheet-head h2 { text-align: left; font-size: 26px; margin: 0; }
+    .x { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: #fff; font-size: 20px; cursor: pointer; }
+    .recap { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 10px 0 18px; padding: 12px 16px; border-radius: 16px; background: rgba(198,255,61,.07); border: 1px solid rgba(198,255,61,.3); font-weight: 700; }
+    .recap b { font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; color: var(--lime); }
+    fieldset { border: 0; margin-bottom: 18px; }
+    legend { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 15px; margin-bottom: 10px; }
+    legend span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(198,255,61,.14); color: var(--lime); font-size: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid .full { grid-column: 1 / -1; }
+    .grid .cp { grid-column: span 1; }
+    .fld { display: grid; gap: 5px; }
+    .fld > span { font-size: 12.5px; font-weight: 700; color: #c9c9da; }
+    .fld > span i { font-style: normal; color: var(--muted); font-weight: 600; }
+    .fld input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #fff; font: 500 15px "Manrope", sans-serif; outline: none; transition: border-color .2s, box-shadow .2s; }
+    .fld input:focus { border-color: rgba(198,255,61,.6); box-shadow: 0 0 0 3px rgba(198,255,61,.15); }
+    .fld input.err { border-color: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.15); }
+    .same { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.03); font-weight: 700; font-size: 14px; cursor: pointer; margin-bottom: 10px; }
+    .same input { width: 18px; height: 18px; accent-color: #c6ff3d; }
+    .liv-fields[hidden] { display: none; }
+    .form-err { display: none; margin: -4px 0 12px; padding: 10px 14px; border-radius: 12px; background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.35); color: #fecaca; font-size: 14px; font-weight: 600; }
+    .form-err.show { display: block; }
+    .sheet .btn-lime { width: 100%; font-size: 16px; padding: 16px; }
+    .sheet .note { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 10px; line-height: 1.5; }
+    @media (max-width: 560px) { .sheet { padding: 20px 16px; border-radius: 22px; } .grid { grid-template-columns: 1fr; } .grid .cp { grid-column: auto; } }
+    body.lock { overflow: hidden; }
+
+    @media (max-width: 820px) {
+      .hero { grid-template-columns: 1fr; gap: 10px; text-align: center; }
+      .lead { margin: 0 auto; }
+      .hero-cta, .trust { justify-content: center; }
+      .visual { height: 300px; order: -1; }
+      .duo { width: 230px; height: 230px; margin-left: 40px; }
+      .plaque-dos { transform: translate(-36px, -22px) rotate(-9deg); }
+      .pq-top { padding: 16px 12px 0; } .pq-stars { font-size: 15px; letter-spacing: 4px; } .pq-t { font-size: 13px; margin-top: 7px; }
+      .pq-wave { height: 26px; } .pq-ic { width: 88px; height: 48px; } .pq-txt { font-size: 10px; }
+      .steps { grid-template-columns: 1fr; }
+      .packs { grid-template-columns: 1fr; gap: 26px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .duo { animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="glow g1"></div><div class="glow g2"></div>
+  <div class="wrap">
+    <header>
+      <a href="index.html" aria-label="LGMA accueil"><img data-logo alt="LGMA" width="84" height="58" /></a>
+      <a href="index.html" class="back">← Retour au site</a>
+    </header>
+
+    <!-- ===== Écran après paiement ===== -->
+    <div class="merci" id="merci">
+      <div class="ok">✓</div>
+      <h1>Paiement accepté, merci&nbsp;!</h1>
+      <p>Votre commande (<b id="merciQte">carte NFC</b>) est bien enregistrée. Un reçu vous a été envoyé par e-mail.</p>
+      <div class="next">
+        <div class="done"><span>✓</span>Paiement reçu</div>
+        <div><span>2</span>On configure votre carte avec votre lien d'avis Google</div>
+        <div><span>3</span>On vous l'envoie à l'adresse indiquée, prête à l'emploi&nbsp;: il suffit de la poser sur votre comptoir</div>
+      </div>
+      <p style="font-size:14px;color:var(--muted)">Une question&nbsp;? <a href="#" id="merciMail" style="color:var(--lime);font-weight:700">Écrivez-nous</a> ou appelez le <a href="#" id="merciTel" style="color:var(--lime);font-weight:700"></a>.</p>
+      <div class="hero-cta" style="justify-content:center"><a href="index.html" class="btn btn-ghost">Retour au site LGMA</a></div>
+    </div>
+
+    <div class="shop">
+      <!-- ===== Hero ===== -->
+      <section class="hero">
+        <div>
+          <span class="kicker">⭐ Carte NFC avis Google</span>
+          <h1>Plus d'avis Google, <em>en un geste.</em></h1>
+          <p class="lead">Posez la carte sur votre comptoir. Vos clients approchent leur téléphone et arrivent directement sur votre page d'avis Google. Pas d'appli, pas de QR code à chercher&nbsp;: un geste et c'est fait.</p>
+          <div class="hero-cta">
+            <a href="#offres" class="btn btn-lime">Commander ma carte →</a>
+            <a href="#comment" class="btn btn-ghost">Comment ça marche</a>
+          </div>
+          <div class="trust"><span>iPhone &amp; Android</span><span>Configurée par nos soins</span><span>Paiement sécurisé</span></div>
+        </div>
+        <div class="visual" id="visual" aria-hidden="true">
+          <div class="duo"><div class="plaque-dos"></div><div class="plaque" data-plaque></div></div>
+        </div>
+      </section>
+
+      <!-- ===== Comment ça marche ===== -->
+      <section id="comment">
+        <h2>Comment ça marche&nbsp;?</h2>
+        <p class="h2-sub">Vous n'avez rien à installer ni à configurer.</p>
+        <div class="steps">
+          <div class="step"><div class="n">1</div><b>Vous commandez</b><p>Choisissez 1 carte ou le pack de 2, et payez en ligne en quelques secondes.</p></div>
+          <div class="step"><div class="n">2</div><b>On configure tout</b><p>On relie votre carte à votre page d'avis Google. Vous la recevez prête à l'emploi.</p></div>
+          <div class="step"><div class="n">3</div><b>Vos clients scannent</b><p>Ils approchent leur téléphone de la carte et laissent leur avis en quelques secondes.</p></div>
+        </div>
+      </section>
+
+      <!-- ===== Offres ===== -->
+      <section id="offres">
+        <h2>Choisissez votre offre</h2>
+        <p class="h2-sub">Prix fixe, paiement unique, sans abonnement.</p>
+        <div class="packs">
+          <div class="pack">
+            <div class="pack-img" data-packimg="1"></div>
+            <h3>1 carte NFC</h3>
+            <div class="price"><b>20&nbsp;€</b></div>
+            <div class="per">Idéal pour un comptoir</div>
+            <div class="stock" data-stock="1" hidden><i></i><span></span></div>
+            <ul>
+              <li>Carte NFC avis Google</li>
+              <li>Configurée avec votre lien</li>
+              <li>Compatible iPhone &amp; Android</li>
+              <li>Lien modifiable si besoin</li>
+            </ul>
+            <a class="btn btn-ghost" data-buy="lien1carte" data-qte="1 carte NFC" href="#">Commander — 20&nbsp;€</a>
+          </div>
+          <div class="pack best">
+            <span class="ribbon">Le plus choisi · −5&nbsp;€</span>
+            <div class="pack-img" data-packimg="2"></div>
+            <h3>Pack 2 cartes NFC</h3>
+            <div class="price"><b>35&nbsp;€</b><s>40&nbsp;€</s></div>
+            <div class="per">soit <strong>17,50&nbsp;€</strong> la carte</div>
+            <div class="stock" data-stock="2" hidden><i></i><span></span></div>
+            <ul>
+              <li>2 cartes NFC avis Google</li>
+              <li>Comptoir + table, caisse ou vitrine</li>
+              <li>Configurées avec votre lien</li>
+              <li>Compatible iPhone &amp; Android</li>
+            </ul>
+            <a class="btn btn-lime" data-buy="lien2cartes" data-qte="2 cartes NFC" href="#">Commander — 35&nbsp;€</a>
+          </div>
+        </div>
+        <p class="secure">🔒 Paiement sécurisé par <b>Stripe</b> · Carte bancaire, Apple Pay, Google Pay</p>
+      </section>
+
+      <!-- ===== FAQ ===== -->
+      <section>
+        <h2>Questions fréquentes</h2>
+        <p class="h2-sub">&nbsp;</p>
+        <div class="faq">
+          <details><summary>Est-ce que ça marche avec tous les téléphones&nbsp;?</summary><p>Oui, avec tous les iPhone récents (XS et plus) et la grande majorité des téléphones Android. Le client n'a aucune application à installer.</p></details>
+          <details><summary>Je dois configurer la carte moi-même&nbsp;?</summary><p>Non. Après votre commande, on relie la carte à votre page d'avis Google. Vous la recevez prête à l'emploi.</p></details>
+          <details><summary>Je n'ai pas encore de fiche Google, c'est grave&nbsp;?</summary><p>Pas de souci, contactez-nous après votre commande et on vous aide à la retrouver ou à la créer.</p></details>
+          <details><summary>Et si je change de lien plus tard&nbsp;?</summary><p>On peut modifier la destination de la carte à distance, sans la changer. Il suffit de nous le demander.</p></details>
+          <details><summary>Il y a un abonnement&nbsp;?</summary><p>Non, c'est un paiement unique&nbsp;: 20&nbsp;€ la carte ou 35&nbsp;€ les deux.</p></details>
+        </div>
+      </section>
+
+      <footer>
+        LGMA · <a href="index.html">lgma-services.com</a><br>
+        <span id="footContact"></span>
+      </footer>
+    </div>
+  </div>
+
+
+  <!-- ===== Formulaire de commande (avant le paiement) ===== -->
+  <div class="modal" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="omTitle">
+    <form class="sheet" id="orderForm" novalidate autocomplete="on">
+      <div class="sheet-head">
+        <div><h2 id="omTitle">Vos informations</h2><p style="color:var(--muted);font-size:14px;margin-top:4px">Pour configurer votre carte et vous l'envoyer.</p></div>
+        <button type="button" class="x" data-close aria-label="Fermer">×</button>
+      </div>
+      <div class="recap"><span id="omPack">1 carte NFC</span><b id="omPrix">20 €</b></div>
+
+      <fieldset>
+        <legend><span>1</span>Votre commerce</legend>
+        <div class="grid">
+          <label class="fld full"><span>Nom du commerce</span><input name="commerce" maxlength="80" required autocomplete="organization" placeholder="Ex : Salon Studio Léa" /></label>
+          <label class="fld full"><span>Adresse du commerce</span><input name="adresse" maxlength="120" required autocomplete="address-line1" placeholder="Ex : 12 rue de la République" /></label>
+          <label class="fld cp"><span>Code postal</span><input name="cp" maxlength="5" required inputmode="numeric" autocomplete="postal-code" placeholder="76000" /></label>
+          <label class="fld"><span>Ville</span><input name="ville" maxlength="60" required autocomplete="address-level2" placeholder="Rouen" /></label>
+          <label class="fld full"><span>Lien de votre fiche Google <i>(facultatif, on peut la trouver pour vous)</i></span><input name="lienGoogle" maxlength="500" inputmode="url" placeholder="https://g.page/r/…" /></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span>2</span>Vos coordonnées</legend>
+        <div class="grid">
+          <label class="fld full"><span>Prénom et nom</span><input name="nom" maxlength="80" required autocomplete="name" placeholder="Ex : Léa Martin" /></label>
+          <label class="fld"><span>E-mail</span><input name="email" type="email" maxlength="120" required autocomplete="email" placeholder="vous@exemple.fr" /></label>
+          <label class="fld"><span>Téléphone</span><input name="tel" type="tel" maxlength="20" required autocomplete="tel" placeholder="06 12 34 56 78" /></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span>3</span>Livraison</legend>
+        <label class="same"><input type="checkbox" name="livMeme" id="livMeme" checked /> Livrer à l'adresse du commerce</label>
+        <div class="grid">
+          <div class="liv-fields full grid" id="livFields" hidden style="grid-template-columns:inherit;gap:10px">
+            <label class="fld full"><span>Adresse de livraison</span><input name="livAdresse" maxlength="120" autocomplete="shipping address-line1" placeholder="Ex : 8 avenue Jean Jaurès" /></label>
+            <label class="fld cp"><span>Code postal</span><input name="livCP" maxlength="5" inputmode="numeric" autocomplete="shipping postal-code" placeholder="76100" /></label>
+            <label class="fld"><span>Ville</span><input name="livVille" maxlength="60" autocomplete="shipping address-level2" placeholder="Rouen" /></label>
+          </div>
+          <label class="fld full"><span>Appartement, étage, bâtiment… <i>(facultatif)</i></span><input name="livComplement" maxlength="120" autocomplete="shipping address-line2" placeholder="Ex : Bât. B, 2e étage, code 1234A" /></label>
+        </div>
+      </fieldset>
+
+      <div class="form-err" id="formErr"></div>
+      <button class="btn btn-lime" type="submit" id="omGo">Continuer vers le paiement sécurisé →</button>
+      <p class="note">🔒 Vous allez être redirigé vers <b>Stripe</b> pour payer en toute sécurité (carte, Apple Pay, Google Pay).</p>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var C = window.COMPANY_INFO || {};
+      var B = window.BOUTIQUE_NFC || {};
+      var params = new URLSearchParams(location.search);
+
+      var PACKS = { lien1carte: { pack: "1", prix: 20, label: "1 carte NFC" }, lien2cartes: { pack: "2", prix: 35, label: "Pack 2 cartes NFC" } };
+      var FB = window.FIREBASE_CONFIG || {};
+      var BASE = "https://firestore.googleapis.com/v1/projects/" + FB.projectId + "/databases/(default)/documents";
+      var KEY = "?key=" + FB.apiKey;
+      var DOCPATH = "projects/" + FB.projectId + "/databases/(default)/documents/ventesnfc/";
+      var modal = document.getElementById("orderModal"), form = document.getElementById("orderForm"), errBox = document.getElementById("formErr");
+      var choix = null;
+
+      // ----- Visuel de la plaque (ou ta photo) -----
+      var PLAQUE = '<div class="pq-top"><div class="pq-stars">★★★★★</div><div class="pq-t">Votre avis compte&nbsp;!<br>Laissez-nous un avis sur <b>Google</b></div>' +
+        '<svg class="pq-wave" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0 20 C 70 0, 140 34, 210 16 S 290 8, 300 14 L300 34 L0 34 Z" fill="#fff"/><path d="M0 20 C 70 0, 140 34, 210 16 S 290 8, 300 14" fill="none" stroke="#5b7cf0" stroke-width="3"/></svg></div>' +
+        '<div class="pq-bot"><svg class="pq-ic" viewBox="0 0 112 62"><ellipse cx="36" cy="31" rx="33" ry="27"/><path d="M22 22c3 5 3 13 0 18M30 17c5 8 5 20 0 28M38 12c7 11 7 27 0 38"/><rect x="64" y="6" width="24" height="42" rx="5"/><path d="M71 12h10"/><path d="M60 40c-4-3-9 0-6 5l10 11h22l6-10"/></svg>' +
+        '<div class="pq-txt">Approchez votre téléphone</div></div>';
+      var photo = (B.photo || "").trim();
+      if (photo) {
+        document.getElementById("visual").innerHTML = '<img class="photo" alt="Carte NFC avis Google" src="' + photo.replace(/"/g, "") + '" />';
+        document.querySelectorAll("[data-packimg]").forEach(function (el) { el.innerHTML = '<img alt="" src="' + photo.replace(/"/g, "") + '" />'; });
+      } else {
+        document.querySelectorAll("[data-plaque]").forEach(function (el) { el.innerHTML = PLAQUE; });
+        document.querySelectorAll("[data-packimg]").forEach(function (el) {
+          var n = +el.dataset.packimg, h = "";
+          for (var i = 0; i < n; i++) h += '<div class="mini"><div class="plaque">' + PLAQUE + "</div></div>";
+          el.innerHTML = h;
+        });
+      }
+
+      // ----- Stock (géré dans le panel admin) -----
+      var STOCK = null; // null = stock pas encore réglé dans le panel → pas d'affichage, ventes ouvertes
+      function readStock() {
+        return fetch(BASE + "/boutique/stock" + KEY, { cache: "no-store" })
+          .then(function (r) { if (r.status === 404 || r.status === 403) return null; if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (doc) {
+            var f = doc && doc.fields && doc.fields.cartes;
+            STOCK = f ? Math.max(0, parseInt(f.integerValue != null ? f.integerValue : f.doubleValue, 10) || 0) : null;
+            showStock(); return STOCK;
+          });
+      }
+      function dispo(packKey) { var n = PACKS[packKey].pack === "2" ? 2 : 1; return STOCK == null ? Infinity : Math.floor(STOCK / n); }
+      function showStock() {
+        Object.keys(PACKS).forEach(function (k) {
+          var n = PACKS[k].pack === "2" ? 2 : 1;
+          var el = document.querySelector('[data-stock="' + n + '"]'), btn = document.querySelector('[data-buy="' + k + '"]');
+          if (!el || !btn) return;
+          if (STOCK == null) { el.hidden = true; return; }
+          var d = dispo(k);
+          el.hidden = false;
+          el.className = "stock" + (d === 0 ? " out" : d <= 3 ? " low" : "");
+          el.querySelector("span").textContent = d === 0 ? "Rupture de stock" : n === 1 ? d + " carte" + (d > 1 ? "s" : "") + " en stock" : d + " pack" + (d > 1 ? "s" : "") + " en stock";
+          btn.closest(".pack").classList.toggle("sold", d === 0);
+          if (btn.getAttribute("aria-disabled") === "true" && !btn.dataset.out) return; // lien Stripe manquant
+          if (d === 0) { btn.setAttribute("aria-disabled", "true"); btn.dataset.out = "1"; btn.textContent = "Rupture de stock"; }
+          else if (btn.dataset.out) { btn.removeAttribute("aria-disabled"); delete btn.dataset.out; btn.textContent = btn.dataset.label; }
+        });
+      }
+      if (FB.projectId) readStock().catch(function () {});
+
+      // ----- Boutons « Commander » → formulaire, puis Stripe -----
+      document.querySelectorAll("[data-buy]").forEach(function (a) {
+        var lien = (B[a.dataset.buy] || "").trim();
+        if (!/^https:\/\//.test(lien)) {
+          a.setAttribute("aria-disabled", "true");
+          a.textContent = "Bientôt disponible";
+          a.addEventListener("click", function (e) { e.preventDefault(); });
+          return;
+        }
+        a.dataset.label = a.textContent;
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          if (a.dataset.out) return;
+          choix = Object.assign({ key: a.dataset.buy, lien: lien }, PACKS[a.dataset.buy]);
+          document.getElementById("omPack").textContent = choix.label;
+          document.getElementById("omPrix").textContent = choix.prix + " €";
+          errBox.classList.remove("show");
+          modal.classList.add("open"); document.body.classList.add("lock");
+          setTimeout(function () { form.commerce.focus(); }, 60);
+        });
+      });
+      function closeModal() { modal.classList.remove("open"); document.body.classList.remove("lock"); }
+      modal.addEventListener("click", function (e) { if (e.target === modal || e.target.closest("[data-close]")) closeModal(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.classList.contains("open")) closeModal(); });
+      var livMeme = document.getElementById("livMeme"), livFields = document.getElementById("livFields");
+      livMeme.addEventListener("change", function () { livFields.hidden = livMeme.checked; if (!livMeme.checked) form.livAdresse.focus(); });
+      form.addEventListener("input", function (e) { e.target.classList.remove("err"); });
+
+      function val(n) { return (form[n].value || "").trim().replace(/\s+/g, " "); }
+      function sv(v) { return { stringValue: v }; }
+      function rid() { var c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", o = ""; var a = new Uint8Array(20); crypto.getRandomValues(a); for (var i = 0; i < 20; i++) o += c[a[i] % c.length]; return o; }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!choix) return;
+        var errs = [];
+        function need(n, ok, msg) { var bad = !ok(val(n)); form[n].classList.toggle("err", bad); if (bad) errs.push(msg); }
+        var txt = function (v) { return v.length >= 2; };
+        need("commerce", txt, "le nom du commerce");
+        need("adresse", function (v) { return v.length >= 5; }, "l'adresse du commerce");
+        need("cp", function (v) { return /^\d{5}$/.test(v); }, "le code postal (5 chiffres)");
+        need("ville", txt, "la ville");
+        need("lienGoogle", function (v) { return !v || /^https?:\/\/\S+\.\S+/i.test(v); }, "un lien Google valide (ou laissez vide)");
+        need("nom", txt, "votre nom");
+        need("email", function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }, "un e-mail valide");
+        need("tel", function (v) { return v.replace(/\D/g, "").length >= 9; }, "un numéro de téléphone");
+        if (!livMeme.checked) {
+          need("livAdresse", function (v) { return v.length >= 5; }, "l'adresse de livraison");
+          need("livCP", function (v) { return /^\d{5}$/.test(v); }, "le code postal de livraison");
+          need("livVille", txt, "la ville de livraison");
+        }
+        if (errs.length) {
+          errBox.textContent = "Il manque " + errs.slice(0, 3).join(", ") + (errs.length > 3 ? "…" : ".");
+          errBox.classList.add("show");
+          var first = form.querySelector(".err"); if (first) first.focus();
+          return;
+        }
+        errBox.classList.remove("show");
+        var meme = livMeme.checked;
+        var d = {
+          pack: choix.pack, prix: choix.prix,
+          commerce: val("commerce"), adresse: val("adresse"), cp: val("cp"), ville: val("ville"), lienGoogle: val("lienGoogle"),
+          nom: val("nom"), email: val("email").toLowerCase(), tel: val("tel"),
+          livMeme: meme,
+          livAdresse: meme ? val("adresse") : val("livAdresse"), livCP: meme ? val("cp") : val("livCP"), livVille: meme ? val("ville") : val("livVille"),
+          livComplement: val("livComplement"),
+        };
+        var id = rid();
+        var fields = {};
+        Object.keys(d).forEach(function (k) { var v = d[k]; fields[k] = typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? { integerValue: String(v) } : sv(v); });
+        fields.statut = sv("attente");
+        var go = document.getElementById("omGo"); go.disabled = true; go.textContent = "Un instant…";
+        readStock().catch(function () { return STOCK; }).then(function () {
+          if (dispo(choix.key) < 1) { var e = new Error("stock"); e.stock = true; throw e; }
+          return fetch(BASE + ":commit" + KEY, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ writes: [{ update: { name: DOCPATH + id, fields: fields }, currentDocument: { exists: false }, updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }] }] }) });
+        })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); })
+          .then(function () {
+            try { localStorage.setItem("lgma_nfc_vente", JSON.stringify({ id: id, qte: choix.label, n: choix.pack === "2" ? 2 : 1 })); } catch (e) {}
+            var u = new URL(choix.lien);
+            u.searchParams.set("locale", "fr");
+            u.searchParams.set("client_reference_id", id);
+            u.searchParams.set("prefilled_email", d.email);
+            location.href = u.toString();
+          })
+          .catch(function (err) {
+            go.disabled = false; go.textContent = "Continuer vers le paiement sécurisé →";
+            errBox.textContent = err && err.stock ? "Désolé, il n'y a plus assez de cartes en stock pour cette offre." : "Oups, la connexion a échoué. Vérifiez votre connexion internet et réessayez.";
+            errBox.classList.add("show");
+          });
+      });
+
+      // ----- Retour de Stripe : « Paiement accepté » -----
+      // Stripe ajoute un vrai identifiant de paiement (cs_…) : sans lui, on n'affiche rien.
+      var sid = params.get("session_id") || "";
+      if (params.get("merci") === "1" && /^cs_(live|test)_/.test(sid)) {
+        document.body.classList.add("is-merci");
+        try {
+          var v = JSON.parse(localStorage.getItem("lgma_nfc_vente") || "null");
+          if (v && v.id) {
+            if (v.qte) document.getElementById("merciQte").textContent = v.qte;
+            // On signale à LGMA que le client est revenu de Stripe, et on retire les cartes du stock.
+            // (LGMA vérifie toujours le paiement dans Stripe avant d'envoyer.)
+            var venteW = function (avecStock) {
+              var f = { sessionId: sv(sid.slice(0, 250)) }, mask = ["sessionId"];
+              if (avecStock) { f.stockDeduit = { booleanValue: true }; mask.push("stockDeduit"); }
+              return { update: { name: DOCPATH + v.id, fields: f }, updateMask: { fieldPaths: mask }, currentDocument: { exists: true }, updateTransforms: [{ fieldPath: "retourLe", setToServerValue: "REQUEST_TIME" }] };
+            };
+            var stockPath = "projects/" + FB.projectId + "/databases/(default)/documents/boutique/stock";
+            var commit = function (writes) { return fetch(BASE + ":commit" + KEY, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ writes: writes }) }); };
+            commit([venteW(true),
+              { update: { name: stockPath, fields: { derniereVente: sv(v.id) } }, updateMask: { fieldPaths: ["derniereVente"] }, currentDocument: { exists: true },
+                updateTransforms: [{ fieldPath: "cartes", increment: { integerValue: String(-(v.n || 1)) } }] }])
+              .then(function (r) { return r.ok ? r : commit([venteW(false)]); }) // pas de stock géré → on enregistre juste le retour
+              .then(function (r) { if (r.ok) localStorage.removeItem("lgma_nfc_vente"); }).catch(function () {});
+          }
+        } catch (e) {}
+        try { history.replaceState(null, "", location.pathname + "?merci=1"); } catch (e) {}
+        window.scrollTo(0, 0);
+      }
+
+      // ----- Contact -----
+      var mail = C.email || "lgmaservices76@gmail.com", tel = C.telephone || "";
+      var mm = document.getElementById("merciMail"); mm.href = "mailto:" + mail;
+      var mt = document.getElementById("merciTel");
+      if (tel) { mt.href = "tel:" + tel.replace(/\s/g, "").replace(/^0/, "+33"); mt.textContent = tel; } else { mt.parentNode.removeChild(mt); }
+      document.getElementById("footContact").innerHTML = '<a href="mailto:' + mail + '">' + mail + "</a>" + (tel ? " · " + tel : "");
+    })();
+  </script>
+</body>
+</html>
