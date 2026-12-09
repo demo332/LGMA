@@ -69,5 +69,7 @@ var COMPANY_INFO = {
 var BOUTIQUE_NFC = {
   lien1carte: "https://buy.stripe.com/eVqfZj4WF9uEetJgJi8og01",   // 1 carte NFC — 20 €   (ex : "https://buy.stripe.com/xxxx")
   lien2cartes: "https://buy.stripe.com/5kQ3cxbl34aketJ3Ww8og02",  // Pack 2 cartes — 35 €
-  photo: "",        // (facultatif) ta propre photo de la carte, ex : "carte-nfc.jpg" (envoie l'image sur GitHub avec ce nom)
+  photo: "",
+  // Mode test (toi seul) : ouvre cartes-nfc.html?test=1 → tous les paiements passent par ce lien Stripe de test (carte 4242…)
+  lienTest: "https://buy.stripe.com/test_cNi7sLg8f6Fg2yu0293VC02",        // (facultatif) ta propre photo de la carte, ex : "carte-nfc.jpg" (envoie l'image sur GitHub avec ce nom)
 };
