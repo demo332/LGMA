@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#07070c" />
-  <title>Statistiques de votre carte NFC · LGMA</title>
+  <title>Suivi de votre carte NFC · LGMA</title>
   <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,6 +47,28 @@
     @media (max-width: 600px) { .facts { grid-template-columns: 1fr 1fr; gap: 8px; } .fact { padding: 13px 14px; } .fact b { font-size: 17px; } .fact span { font-size: 12px; } }
     footer { padding-bottom: 70px; }
     .sk { height: 380px; border-radius: 24px; background: rgba(255,255,255,.05); animation: p 1.2s ease-in-out infinite alternate; } @keyframes p { to { opacity: .5; } }
+    /* Suivi de commande (cartes achetées sur la boutique) */
+    .order { margin-bottom: 16px; padding: 20px; border-radius: 22px; border: 1px solid rgba(198,255,61,.3); background: linear-gradient(160deg, rgba(198,255,61,.07), rgba(255,255,255,.02)); }
+    .order h2 { font-family: "Bricolage Grotesque", sans-serif; font-size: 21px; letter-spacing: -.02em; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .order h2 em { font-style: normal; font-family: "Manrope", sans-serif; font-size: 12px; font-weight: 800; padding: 4px 11px; border-radius: 999px; color: #0b0b12; background: #c6ff3d; }
+    .tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+    .tl div { position: relative; padding: 12px 12px 12px 42px; border-radius: 14px; border: 1px dashed rgba(255,255,255,.14); font-size: 13.5px; font-weight: 700; color: #9a9ab0; min-height: 52px; display: flex; flex-direction: column; justify-content: center; }
+    .tl div::before { content: attr(data-n); position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: rgba(255,255,255,.07); }
+    .tl div small { font-weight: 600; font-size: 12px; color: #9a9ab0; margin-top: 2px; }
+    .tl div.ok { color: #fff; border: 1px solid rgba(52,211,153,.35); background: rgba(52,211,153,.07); } .tl div.ok::before { content: "✓"; background: #34d399; color: #062b1e; }
+    .tl div.cur { color: #fff; border: 1px solid rgba(198,255,61,.45); background: rgba(198,255,61,.07); } .tl div.cur::before { background: #c6ff3d; color: #0b0b12; }
+    .colis { margin-top: 14px; padding: 16px; border-radius: 18px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); display: grid; gap: 12px; }
+    .colis small { color: #9a9ab0; font-size: 12.5px; font-weight: 700; }
+    .colis .num { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .colis .num b { font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; letter-spacing: .04em; user-select: all; }
+    .colis .num a { color: #c6ff3d; font-weight: 800; font-size: 14px; text-decoration: none; }
+    .btn-livre { width: 100%; padding: 15px; border-radius: 999px; border: 0; cursor: pointer; font: 800 15px "Manrope", sans-serif; background: #c6ff3d; color: #0b0b12; box-shadow: 0 10px 30px -12px rgba(198,255,61,.6); }
+    .btn-livre:disabled { opacity: .6; cursor: default; }
+    .wait { padding: 26px 22px; text-align: center; color: #cfcfe0; line-height: 1.6; } .wait b { color: #fff; display: block; font-size: 17px; margin-bottom: 4px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chips button { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #cfcfe0; font: 700 13.5px "Manrope", sans-serif; cursor: pointer; }
+    .chips button.on { background: #c6ff3d; color: #0b0b12; border-color: #c6ff3d; }
+    @media (max-width: 600px) { .tl { grid-template-columns: 1fr; } }
     .err { text-align: center; margin-top: 14vh; } .err h1 { font-size: 30px; } .err p { color: #9a9ab0; margin-top: 8px; }
   </style>
 </head>
@@ -67,39 +89,93 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const token = (new URLSearchParams(location.search).get("t") || "").replace(/[^A-Za-z0-9]/g, "");
     let period = localStorage.getItem("lgma_ns_period") || "jour", carte = null;
-    const val = (f) => (f == null ? null : f.stringValue ?? (f.integerValue != null ? +f.integerValue : f.booleanValue ?? (f.timestampValue ? Date.parse(f.timestampValue) : f.mapValue ? Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, v]) => [k, val(v)])) : null)));
+    const val = (f) => (f == null ? null : f.stringValue ?? (f.integerValue != null ? +f.integerValue : f.booleanValue ?? (f.timestampValue ? Date.parse(f.timestampValue) : f.mapValue ? Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, v]) => [k, val(v)])) : f.arrayValue ? (f.arrayValue.values || []).map(val) : f.doubleValue != null ? +f.doubleValue : null)));
     const fields = (doc) => Object.fromEntries(Object.entries((doc && doc.fields) || {}).map(([k, v]) => [k, val(v)]));
     const fail = (t, p) => { $("#live").hidden = true; $("#app").innerHTML = `<div class="err"><h1>${t}</h1><p>${p}</p></div>`; };
     function ago(ms) { const s = (Date.now() - ms) / 1000; if (s < 60) return "à l'instant"; if (s < 3600) return `il y a ${Math.floor(s / 60)} min`; if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`; if (s < 172800) return "hier"; return `le ${new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`; }
+    let suivi = null, cartesL = [], choix = "all", livreBusy = false;
+    // Plusieurs cartes (pack) → on additionne pour la vue « Toutes »
+    function cumul(list) {
+      const jours = {};
+      list.forEach((c) => Object.entries(c.jours || {}).forEach(([k, v]) => { jours[k] = (jours[k] || 0) + (+v || 0); }));
+      return { nom: suivi.commerce || list[0].nom, scans: list.reduce((n, c) => n + (c.scans || 0), 0), jours,
+        dernierScan: Math.max(0, ...list.map((c) => c.dernierScan || 0)) || 0, actif: list.some((c) => c.actif !== false),
+        createdAt: Math.min(...list.map((c) => c.createdAt || Date.now())) };
+    }
+    function orderHTML() {
+      if (!suivi.venteId || suivi.colisLivre || suivi.statut === "annulee") return "";
+      const exp = suivi.statut === "expediee", q = suivi.qte || 1;
+      const prep = (suivi.carteIds || []).length;
+      const num = String(suivi.numSuivi || "").trim();
+      return `<section class="order">
+        <h2>📦 Votre commande ${exp ? "<em>En route</em>" : "<em>En préparation</em>"}</h2>
+        <div class="tl">
+          <div class="ok" data-n="1">Paiement reçu<small>Merci pour votre confiance</small></div>
+          <div class="${exp ? "ok" : "cur"}" data-n="2">Configuration<small>${exp ? `${q} carte${q > 1 ? "s" : ""} prête${q > 1 ? "s" : ""}` : prep ? `${prep}/${q} carte${q > 1 ? "s" : ""} configurée${prep > 1 ? "s" : ""}` : "On relie votre carte à vos avis"}</small></div>
+          <div class="${exp ? "cur" : ""}" data-n="3">Expédition<small>${exp ? `Envoyée le ${new Date(suivi.expedieeLe || Date.now()).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : "Bientôt"}</small></div>
+        </div>
+        ${exp ? `<div class="colis">
+          ${num ? `<div><small>Numéro de suivi du colis</small><div class="num"><b>${esc(num)}</b><a href="https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(num)}" target="_blank" rel="noopener">Suivre sur La Poste →</a></div></div>` : `<div><small>Votre colis est en route.</small></div>`}
+          <button class="btn-livre" data-livre ${livreBusy ? "disabled" : ""}>✅ Cliquez ici quand vous avez reçu votre colis</button>
+        </div>` : ""}
+      </section>`;
+    }
     function render() {
+      const vente = !!suivi.venteId;
+      const shown = !cartesL.length ? null : choix === "all" || cartesL.length === 1 ? (cartesL.length === 1 ? cartesL[0] : cumul(cartesL)) : cartesL.find((c) => c.id === choix) || cumul(cartesL);
       $("#app").innerHTML = `
         <span class="kicker">📲 Carte NFC · Avis Google</span>
-        <h1>${esc(carte.nom || "Votre carte")}</h1>
-        <p class="sub">${carte.dernierScan ? `Dernier scan <b>${ago(carte.dernierScan)}</b> · ` : ""}<b>${carte.scans || 0}</b> scan${(carte.scans || 0) > 1 ? "s" : ""} depuis la mise en service</p>
+        <h1>${esc(vente ? suivi.commerce || "Votre commande" : (shown && shown.nom) || "Votre carte")}</h1>
+        ${shown ? `<p class="sub">${shown.dernierScan ? `Dernier scan <b>${ago(shown.dernierScan)}</b> · ` : ""}<b>${shown.scans || 0}</b> scan${(shown.scans || 0) > 1 ? "s" : ""} depuis la mise en service</p>` : `<p class="sub">Votre espace de suivi LGMA</p>`}
+        ${vente ? orderHTML() : ""}
+        ${shown ? `
         <div class="facts">
-          <div class="fact ${carte.actif === false ? "off" : "on"}"><small>Statut de la carte</small><b><i></i>${carte.actif === false ? "Désactivée" : "Activée"}</b><span>${carte.actif === false ? "La carte ne redirige plus vers vos avis" : "Elle envoie vos clients vers vos avis Google"}</span></div>
-          <div class="fact"><small>Mise en service</small><b>${carte.createdAt ? new Date(carte.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—"}</b><span>${carte.createdAt ? `il y a ${Math.max(1, Math.round((Date.now() - carte.createdAt) / 864e5))} jour${Math.round((Date.now() - carte.createdAt) / 864e5) > 1 ? "s" : ""}` : ""}</span></div>
-        </div>
+          <div class="fact ${shown.actif === false ? "off" : "on"}"><small>Statut ${cartesL.length > 1 && choix === "all" ? "des cartes" : "de la carte"}</small><b><i></i>${shown.actif === false ? "Désactivée" : "Activée"}</b><span>${shown.actif === false ? "La carte ne redirige plus vers vos avis" : "Elle envoie vos clients vers vos avis"}</span></div>
+          <div class="fact"><small>Mise en service</small><b>${shown.createdAt ? new Date(shown.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—"}</b><span>${shown.createdAt ? `il y a ${Math.max(1, Math.round((Date.now() - shown.createdAt) / 864e5))} jour${Math.round((Date.now() - shown.createdAt) / 864e5) > 1 ? "s" : ""}` : ""}</span></div>
+        </div>` : ""}
         <button class="help-card" data-chat-open>
           <span class="hc-ic">💬</span>
-          <span><b>Un problème avec votre carte ou une demande de modification ?</b><small>Cliquez ici pour écrire au support NFC LGMA, on vous répond directement sur cette page.</small></span>
+          <span><b>${vente && !shown ? "Une question sur votre commande ?" : "Un problème avec votre carte ou une demande de modification ?"}</b><small>Cliquez ici pour écrire au support NFC LGMA, on vous répond directement sur cette page.</small></span>
           <span class="hc-go">→</span>
         </button>
-        <section class="card">${NfcStats.block(carte, period)}</section>
-        <div class="info">⭐ <span>Chaque scan, c'est un client qui arrive directement sur votre page d'avis Google. <b>Astuce :</b> invitez vos clients à la scanner au moment du paiement, quand ils sont satisfaits de leur visite.</span></div>`;
+        ${shown ? `
+        ${cartesL.length > 1 ? `<div class="chips"><button data-carte="all" class="${choix === "all" ? "on" : ""}">Toutes les cartes</button>${cartesL.map((c, i) => `<button data-carte="${esc(c.id)}" class="${choix === c.id ? "on" : ""}">${esc(c.nom || "Carte " + (i + 1))}</button>`).join("")}</div>` : ""}
+        <section class="card">${NfcStats.block(shown, period)}</section>
+        <div class="info">⭐ <span>Chaque scan, c'est un client qui arrive directement sur votre page d'avis Google. <b>Astuce :</b> invitez vos clients à la scanner au moment du paiement, quand ils sont satisfaits de leur visite.</span></div>`
+        : `<section class="card wait"><b>📊 Votre tableau de bord arrive bientôt</b>Dès que votre carte sera configurée, vous verrez ici le nombre de scans par jour, semaine et mois.</section>`}`;
     }
-    document.addEventListener("click", (e) => { if (e.target.closest("[data-chat-open]")) { window.openNfcChat?.(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !carte) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
+    document.addEventListener("click", (e) => { if (e.target.closest("[data-chat-open]")) { window.openNfcChat?.(); return; }
+      const ch = e.target.closest("[data-carte]"); if (ch) { choix = ch.dataset.carte; render(); return; }
+      if (e.target.closest("[data-livre]")) { colisRecu(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !carte) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
     if (token.length < 12 || typeof FIREBASE_CONFIG === "undefined") return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif.");
     const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`, key = `?key=${FIREBASE_CONFIG.apiKey}`;
     const get = (p) => fetch(`${base}/${p}${key}`, { cache: "no-store" }).then((r) => (r.status === 404 || r.status === 403 ? null : r.ok ? r.json() : Promise.reject(r.status)));
     let carteId = null;
     async function load(first) {
       try {
-        const t = await get(`nfcsuivi/${token}`); if (!t) return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif."); carteId = fields(t).carteId;
-        const c = await get(`cartes/${carteId}`);
-        if (!c) return fail("Carte introuvable", "Cette carte n'existe plus.");
-        carte = fields(c); $("#live").hidden = false; render(); window.nfcChatReady?.(token, carteId, carte);
+        const t = await get(`nfcsuivi/${token}`); if (!t) return fail("Lien introuvable", "Ce lien de suivi n'existe pas ou n'est plus actif.");
+        suivi = fields(t);
+        const ids = suivi.venteId ? (suivi.carteIds || []).filter(Boolean) : [suivi.carteId].filter(Boolean);
+        carteId = suivi.carteId || "";
+        const docs = await Promise.all(ids.map((id) => get(`cartes/${id}`).then((c) => (c ? { ...fields(c), id } : null)).catch(() => null)));
+        cartesL = docs.filter(Boolean);
+        if (!suivi.venteId && !cartesL.length) return fail("Carte introuvable", "Cette carte n'existe plus.");
+        $("#live").hidden = false; render();
+        window.nfcChatReady?.(token, carteId, cartesL[0] || { nom: suivi.commerce || "Commande carte NFC" });
       } catch (e) { if (first) fail("Connexion impossible", "Vérifiez votre connexion internet puis rechargez la page."); }
+    }
+    // Le client confirme la réception : le n° de suivi et le bouton disparaissent, il ne reste que le tableau de bord
+    async function colisRecu() {
+      if (livreBusy || !suivi?.venteId) return;
+      livreBusy = true; render();
+      const P = `projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
+      const now = [{ fieldPath: "livreLe", setToServerValue: "REQUEST_TIME" }];
+      const w = (path) => ({ update: { name: `${P}/${path}`, fields: { colisLivre: { booleanValue: true } } }, updateMask: { fieldPaths: ["colisLivre"] }, currentDocument: { exists: true }, updateTransforms: now });
+      try {
+        const r = await fetch(`${base}:commit${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ writes: [w(`nfcsuivi/${token}`), w(`ventesnfc/${suivi.venteId}`)] }) });
+        if (!r.ok) throw new Error(r.status);
+        suivi.colisLivre = true; livreBusy = false; render();
+      } catch (e) { livreBusy = false; render(); alert("Oups, la confirmation n'a pas pu être envoyée. Réessayez dans un instant."); }
     }
     load(true);
     setInterval(() => document.visibilityState === "visible" && load(false), 60000);
