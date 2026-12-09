@@ -320,6 +320,23 @@
     .pane > section, .pane > .card { scroll-margin-top: 96px; }
     .an-badge { display: inline-block; margin-left: 6px; font-family: var(--font-b); font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: #0a0a0f; background: var(--lime); vertical-align: 3px; letter-spacing: 0; }
     .an-eq { margin: -8px 0 14px; color: var(--muted); font-size: 14px; } .an-eq s { opacity: .7; }
+    /* Paiement */
+    .pay-amt { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 18px; margin-bottom: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line2); }
+    .pay-amt b { font-family: var(--font-d); font-size: 40px; letter-spacing: -.04em; line-height: 1; white-space: nowrap; }
+    .pay-amt span { font-size: 14px; color: var(--muted); line-height: 1.5; } .pay-amt strong { color: var(--text); font-size: 15.5px; }
+    .pay-choice button.dis { opacity: .5; cursor: not-allowed; transform: none; }
+    .pay-go { width: 100%; justify-content: center; margin-top: 14px; padding: 17px; font-size: 16.5px; }
+    .pay-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.5; } .pay-note b { color: var(--text); }
+    .pay-note .ico { width: 16px; height: 16px; flex: none; margin-top: 1px; color: #6ee7b7; }
+    .pay-moyens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pay-moyens button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line2); font-weight: 700; font-size: 14px; color: var(--muted); transition: .15s; }
+    .pay-moyens button .ico { width: 17px; height: 17px; }
+    .pay-moyens button.on { color: #0a0a0f; background: #fbbf24; border-color: #fbbf24; }
+    .rib { display: grid; gap: 8px; margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.03); border: 1px dashed var(--line2); }
+    .rib div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .rib small { min-width: 130px; font-size: 12.5px; color: var(--muted); font-weight: 700; } .rib b { font-size: 14.5px; letter-spacing: .02em; }
+    .rib button { margin-left: auto; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.08); }
+    .pay-card.ok { border-color: rgba(52,211,153,.4); }
+    @media (max-width: 860px) { .pay-moyens { grid-template-columns: 1fr; } .pay-amt b { font-size: 34px; } .rib small { min-width: 0; width: 100%; } }
     @media (max-width: 860px) { .pane > section, .pane > .card { scroll-margin-top: 16px; } }
     /* Fenêtre « Votre site est en ligne » */
     body.lm-open { overflow: hidden; }
@@ -708,6 +725,61 @@
     // Mises à jour « Mise en ligne » publiées depuis le panel (hors demandes de modif terminées)
     const launchUpdates = (d) => (d.updates || []).filter((u) => u.type === "launch" && !String(u.id || "").startsWith("t")).sort((a, b) => b.at - a.at);
     const isLaunched = (d) => d.statut === "terminee" || !!((d.etapes || []).find((s) => s.id === "enligne") || {}).at || launchUpdates(d).length > 0;
+    // ---------- Paiement avant mise en ligne ----------
+    const PAY_LABEL = { stripe: "en ligne", especes: "en espèces", virement: "par virement", tpe: "par carte bancaire (TPE)" };
+    const SUR_PLACE = [["especes", "Espèces", "banknote"], ["virement", "Virement", "landmark"], ["tpe", "Carte bancaire (TPE)", "credit-card"]];
+    // Le client voit le paiement seulement quand la (dernière) maquette est validée
+    function payVisible(d) {
+      const p = d.paiement; if (!p || d.statut === "terminee") return false;
+      if (p.statut === "paye" || p.valide) return true;
+      const lv = local.validation, last = latestMaq(d).last;
+      return !!(lv && lv.decision === "ok" && last && (lv.version || 0) === (last.v || 0));
+    }
+    function payState(d) {
+      const p = d.paiement || {};
+      if (p.statut === "paye") return "paye";
+      if (p.declareAt || (local.payDeclared && Date.now() - local.payDeclared < 7 * 864e5)) return "verif";
+      if ((p.choix === "surplace" || local.surplace) && !ui.payChange) return "surplace";
+      return "choix";
+    }
+    function payHTML(d) {
+      if (!payVisible(d)) return "";
+      const p = d.paiement, st = payState(d), C = COMPANY;
+      const amount = `<div class="pay-amt"><b>${euro(p.montant)} €</b><span><strong>${esc(p.quoi)}</strong>${p.promo ? ` · code ${esc(p.promo.code)} −${p.promo.pct} % inclus` : ""}<br>${esc(p.ensuite)}, sans frais supplémentaires</span></div>`;
+      if (st === "paye") return `<section class="card act-card pay-card ok" id="paiement"><h2><span class="hic green">${I("circle-check")}</span>Paiement reçu, merci !</h2>
+        ${doneHTML(`${euro(p.montant)} € réglés ${PAY_LABEL[p.moyen] || ""}`, `Le ${day(p.at)}. On s'occupe de mettre votre site en ligne très vite 🚀`)}</section>`;
+      if (st === "verif") return `<section class="card act-card pay-card" id="paiement"><h2><span class="hic green">${I("credit-card")}</span>Merci pour votre paiement !</h2>
+        ${doneHTML("Paiement en cours de vérification", "Dès qu'on l'a confirmé de notre côté, on met votre site en ligne. Vous serez prévenu ici.", true)}</section>`;
+      if (st === "surplace") {
+        const m = p.choixMoyen || local.surplace;
+        return `<section class="card act-card pay-card" id="paiement"><h2><span class="hic amber">${I("wallet")}</span>Paiement sur place prévu</h2>
+          ${amount}
+          ${doneHTML(`Vous avez choisi de payer ${PAY_LABEL[m] || "sur place"}`, "On vous contacte très vite pour convenir du paiement. Dès qu'il est reçu, on met votre site en ligne.", true)}
+          ${m === "virement" ? ribHTML(p) : ""}
+          <button class="linkish" data-act="paychange">${I("refresh-cw")} ${p.lien ? "Finalement, payer en ligne ou changer de moyen" : "Changer de moyen de paiement"}</button>
+        </section>`;
+      }
+      const c = ui.payChoice || (p.lien ? "" : "surplace");
+      return `<section class="card act-card hl pay-card" id="paiement">
+        <h2><span class="hic lime">${I("rocket")}</span>Dernière étape avant la mise en ligne</h2>
+        <p class="lead">Votre maquette est validée 🎉 Réglez votre ${esc(p.quoi)} et on met votre site en ligne.</p>
+        ${amount}
+        <div class="choice pay-choice">
+          <button class="${c === "enligne" ? "on" : ""} ${p.lien ? "" : "dis"}" style="--c:#c6ff3d" data-act="paychoice" data-v="enligne" ${p.lien ? "" : "disabled"}><span class="cic">${I("credit-card")}</span><span><b>Payer en ligne</b><small>${p.lien ? "Carte bancaire, Apple Pay, Google Pay" : "Bientôt disponible : on prépare votre lien"}</small></span></button>
+          <button class="${c === "surplace" ? "on" : ""}" style="--c:#fbbf24" data-act="paychoice" data-v="surplace"><span class="cic">${I("wallet")}</span><span><b>Payer sur place</b><small>Espèces, virement ou carte bancaire (TPE)</small></span></button>
+        </div>
+        ${c === "enligne" ? `<a class="btn btn-primary pay-go" href="${esc(p.lien)}" data-act="paygo">${I("lock")} Payer ${euro(p.montant)} € en toute sécurité</a>
+          <p class="pay-note">${I("shield-check")}<span>Vous allez passer sur notre page de paiement sécurisée <b>Stripe</b>, puis revenir automatiquement ici. Vos coordonnées bancaires ne passent jamais par nos serveurs.</span></p>`
+        : c === "surplace" ? `<div class="fld"><span>Comment souhaitez-vous régler ?</span><div class="pay-moyens">${SUR_PLACE.map(([k, l, ic]) => `<button class="${ui.payMoyen === k ? "on" : ""}" data-act="paymoyen" data-v="${k}">${I(ic)} ${l}</button>`).join("")}</div></div>
+          ${ui.payMoyen === "virement" ? ribHTML(p) : ""}
+          <div class="form-foot"><span class="err-msg" id="payErr"></span><button class="btn btn-primary" data-act="paysurplace" ${ui.busy === "pay" ? "disabled" : ""}>${I(ui.busy === "pay" ? "loader-circle" : "check")} Confirmer le paiement sur place</button></div>` : ""}
+      </section>`;
+    }
+    function ribHTML(p) {
+      const C = COMPANY;
+      if (!C.iban) return `<p class="pay-note">${I("landmark")}<span>On vous envoie nos coordonnées bancaires (RIB) par e-mail.</span></p>`;
+      return `<div class="rib"><div><small>Titulaire</small><b>${esc(C.titulaire || C.nom)}</b></div><div><small>IBAN</small><b>${esc(C.iban)}</b><button data-act="copy" data-v="${esc(C.iban.replace(/\s/g, ""))}">Copier</button></div>${C.bic ? `<div><small>BIC</small><b>${esc(C.bic)}</b></div>` : ""}<div><small>Montant</small><b>${euro(p.montant)} €</b></div><div><small>Référence à indiquer</small><b>LGMA ${esc((D.entreprise || D.prenom || "").slice(0, 24))}</b></div></div>`;
+    }
     function todoList(d) {
       const espace = d.statut === "terminee";
       const steps = d.etapes || [];
@@ -718,6 +790,7 @@
         out.push({ id: "contenus", t: "Envoyer vos contenus", s: recu ? "Bien reçus, merci !" : "Logo, photos, horaires, tarifs…", done: !!recu });
         const vs = validationState(d), { last } = latestMaq(d);
         if (isLaunched(d)) out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
+        if (payVisible(d)) { const ps = payState(d); out.push({ id: "pay", t: `Régler votre ${d.paiement.quoi}`, s: ps === "paye" ? "Paiement reçu, merci !" : ps === "verif" ? "Paiement en cours de vérification" : ps === "surplace" ? "Paiement sur place prévu : on vous contacte" : `${euro(d.paiement.montant)} € · en ligne ou sur place`, done: ps !== "choix" }); }
         out.push({ id: "valid", t: "Valider la maquette", s: at("validee") ? "Validée, merci !" : !last ? "Dès qu'elle sera prête" : vs?.answered ? (vs.answered.decision === "ok" ? "Validée, merci !" : "Retours envoyés, nouvelle version en préparation") : "Elle vous attend !", done: !!(at("validee") || vs?.answered), wait: !last });
       } else {
         out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
@@ -790,7 +863,7 @@
           ${newsHTML(d, 4)}`;
       } else if (ui.tab === "afaire") {
         content = espace ? `${checklistHTML(d)}${avisHTML(d)}${ticketsHTML(d)}`
-          : `${checklistHTML(d)}${isLaunched(d) ? avisHTML(d) : ""}${validationHTML(d)}${contenusHTML(d)}${(d.tickets || []).length ? ticketsHTML(d) : ""}`;
+          : `${checklistHTML(d)}${payHTML(d)}${isLaunched(d) ? avisHTML(d) : ""}${validationHTML(d)}${contenusHTML(d)}${(d.tickets || []).length ? ticketsHTML(d) : ""}`;
       } else if (ui.tab === "messages") {
         content = `${chatHTML(d)}${contactHTML(d, nom)}`;
       } else if (ui.tab === "fichiers") {
@@ -905,7 +978,7 @@
       if (act === "goto") {
         const to = b.dataset.to;
         if (to === "contenus") ui.contenusOpen = true;
-        return setTab("afaire", { contenus: "contenus", valid: "valid", avis: "avis", ticket: "tickets" }[to]);
+        return setTab("afaire", { contenus: "contenus", valid: "valid", avis: "avis", ticket: "tickets", pay: "paiement" }[to]);
       }
       if (act === "msend") {
         const texte = val("mText");
@@ -933,6 +1006,22 @@
       if (act === "urg") { ui.urg = b.dataset.u; return rerender(); }
       if (act === "invoice") { const f = (D.factures || []).find((x) => x.num === b.dataset.num); if (f) printInvoice(f); return; }
 
+      if (act === "paychoice") { ui.payChoice = b.dataset.v; return rerender(); }
+      if (act === "paymoyen") { ui.payMoyen = b.dataset.v; return rerender(); }
+      if (act === "paychange") { ui.payChange = true; ui.payChoice = ""; local.surplace = ""; saveLocal(); return rerender(); }
+      if (act === "copy") { navigator.clipboard?.writeText(b.dataset.v).then(() => { b.textContent = "Copié ✓"; setTimeout(() => (b.textContent = "Copier"), 1500); }); return; }
+      if (act === "paygo") { send("paiement", { choix: "enligne" }).catch(() => {}); return; } // le lien s'ouvre normalement
+      if (act === "paysurplace") {
+        if (!ui.payMoyen) return fail("payErr", "Choisissez comment vous souhaitez régler.");
+        ui.busy = "pay"; rerender();
+        try {
+          await send("paiement", { choix: "surplace", moyen: ui.payMoyen });
+          local.surplace = ui.payMoyen; saveLocal(); ui.payChange = false;
+          if (isDemo) Object.assign(D.paiement, { choix: "surplace", choixMoyen: ui.payMoyen });
+          ui.busy = ""; rerender();
+        } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("payErr", ERR); }
+        return;
+      }
       if (act === "vsend") {
         const texte = val("vText");
         if (ui.validChoice === "modifs" && texte.length < 3) return fail("vErr", "Expliquez-nous en quelques mots ce qu'il faut changer.");
@@ -942,7 +1031,7 @@
           await send("validation", version ? { decision: ui.validChoice, texte, version } : { decision: ui.validChoice, texte });
           local.validation = { decision: ui.validChoice, texte, at: Date.now(), version }; saveLocal();
           if (isDemo && lv) { lv.retour = { decision: ui.validChoice, texte, at: Date.now() }; }
-          if (ui.validChoice === "ok") confetti();
+          if (ui.validChoice === "ok") { confetti(); if (D.paiement) setTimeout(() => document.getElementById("paiement")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); }
           ui.busy = ""; ui.reopenValid = false; ui.validChoice = ""; rerender();
         } catch (err) { console.error(err); ui.busy = ""; rerender(); fail("vErr", ERR); }
         return;
@@ -1087,6 +1176,7 @@
           { v: 1, url: "https://exemple.fr/maquette-v1", note: "", at: N - 3 * J, retour: { decision: "modifs", texte: "J'aimerais le logo plus grand et des couleurs plus chaudes.", at: N - 2 * J } },
         ],
         livraison: new Date(N + 12 * J).toISOString().slice(0, 10),
+        paiement: { valide: params.has("paydemo"), statut: "attente", montant: 78, quoi: "1er mois", ensuite: "puis 78 €/mois", annuel: false, promo: null, lien: "https://buy.stripe.com/test_exemple", choix: "", choixMoyen: "", declareAt: 0 },
         formule: { lignes: [{ name: "Site internet professionnel", price: 50 }, { name: "Hébergement mensuel", price: 10 }, { name: "Nom de domaine personnalisé", price: 3 }, { name: "Prise de rendez-vous en ligne", price: 15 }], remise: 0, total: 78 },
         messages: [
           { id: "m1", from: "lgma", texte: "Bonjour Sarah ! La nouvelle version de la maquette est en ligne, avec le logo plus grand 🙂", at: N - 5 * 3600e3 },
@@ -1113,6 +1203,11 @@
         ] };
     }
 
+    // Retour de Stripe après paiement (…&paye=1)
+    if (params.get("paye") === "1") {
+      local.payDeclared = Date.now(); saveLocal(); ui.tab = "afaire"; ui.payReturn = true;
+      try { history.replaceState(null, "", location.pathname + "?c=" + token + "#afaire"); } catch {}
+    }
     // ---------- Démarrage ----------
     if (isDemo) { try { localStorage.removeItem(LS); } catch {} local = {}; render(demoData()); return; }
     if (!token) { showError(); return; }
@@ -1124,6 +1219,7 @@
         if (!snap.exists()) return showError();
         $("#live").hidden = false;
         render(snap.data());
+        if (ui.payReturn) { ui.payReturn = false; send("paiement", { choix: "retour" }).catch(() => {}); setTimeout(confetti, 500); setTimeout(() => document.getElementById("paiement")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }
       }, showError);
     }).catch(showError);
   })();
