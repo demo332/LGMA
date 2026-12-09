@@ -52,5 +52,9 @@ var COMPANY_INFO = {
   adresse: "",
   siret: "",
   mentionTVA: "TVA non applicable, art. 293 B du CGI",
+  // 👉 Coordonnées bancaires affichées au client qui choisit « virement » (laisse vide pour ne rien afficher)
+  titulaire: "",   // ex : "LGMA - Prénom Nom"
+  iban: "",        // ex : "FR76 1234 5678 9012 3456 7890 123"
+  bic: "",
   validiteDevisJours: 30,
 };
