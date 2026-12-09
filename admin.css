@@ -1187,3 +1187,66 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .pay-chip.ok { color: #052e1c; background: #34d399; }
 .pay-chip.wait { color: #fde68a; background: rgba(250,204,21,.14); border: 1px solid rgba(250,204,21,.4); }
 .d-fact .pay-chip { margin-left: 4px; font-size: 11px; padding: 3px 9px; vertical-align: 0; }
+
+/* ===== Ventes de cartes NFC ===== */
+.vente { border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.02); transition: border-color .2s; }
+.vente + .vente { margin-top: 8px; }
+.vente.open { border-color: color-mix(in srgb, var(--c) 45%, transparent); background: rgba(255,255,255,.035); }
+.vente-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+.vente-head .prio-main { flex: 1; min-width: 0; }
+.vente-head .prio-main b, .vente-head .prio-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vente-ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.vente-ic svg { width: 18px; height: 18px; }
+.vente-prix { font-family: var(--font-d, inherit); font-weight: 800; font-size: 16px; white-space: nowrap; }
+.vente-st { font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px; white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.vente-chev { color: var(--muted); display: grid; } .vente-chev svg { width: 18px; height: 18px; }
+.vente.st-annulee, .vente.st-nonfin:not(.open) { opacity: .72; }
+.vente-body { padding: 2px 14px 14px; }
+.vente-alert { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; margin-bottom: 12px; }
+.vente-alert svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.vente-alert.warn { background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3); color: #fde68a; }
+.vente-alert.bad { background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.3); color: #fecaca; }
+.vente-alert b { color: #fff; }
+.vente-alert code, .vente code { font-size: 12px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.08); }
+.vente-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.vente-box { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.02); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.vente-box h4 { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.vente-box h4 svg { width: 15px; height: 15px; }
+.vente-box h4 em { text-transform: none; letter-spacing: 0; font-style: normal; font-weight: 600; }
+.vente-box p { font-size: 14px; line-height: 1.55; flex: 1; }
+.vente-box a:not(.link) { color: inherit; text-decoration: underline; text-decoration-color: rgba(255,255,255,.25); }
+.vente-box .link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.vente-box .link svg { width: 14px; height: 14px; }
+.vente-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.vente-steps span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--muted); border: 1px dashed var(--line2, rgba(255,255,255,.16)); }
+.vente-steps span svg { width: 14px; height: 14px; }
+.vente-steps span.ok { color: #6ee7b7; border: 1px solid rgba(52,211,153,.35); background: rgba(52,211,153,.08); }
+.vente-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vente-suivi { width: 230px; max-width: 100%; padding: 8px 12px; font-size: 13px; }
+@media (max-width: 760px) {
+  .vente-grid { grid-template-columns: 1fr; }
+  .vente-head { flex-wrap: wrap; gap: 8px 10px; }
+  .vente-head .prio-main { flex: 1 1 calc(100% - 110px); }
+  .vente-st { order: 5; margin-left: 46px; }
+  .vente-chev { display: none; }
+  .vente-suivi { width: 100%; }
+  .vente-acts .btn { flex: 1 1 auto; }
+}
+
+/* ===== Stock de cartes NFC ===== */
+.stock-panel { margin-bottom: 16px; }
+.stock-main { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: stretch; }
+.stock-num { min-width: 190px; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); display: flex; flex-direction: column; gap: 2px; --c: #34d399; }
+.stock-num b { font-family: var(--font-d, inherit); font-size: 44px; line-height: 1; letter-spacing: -.03em; color: var(--c); }
+.stock-num span { font-weight: 700; font-size: 14px; }
+.stock-num em { align-self: flex-start; margin-top: 8px; font-style: normal; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.stock-num.low { --c: #fbbf24; } .stock-num.out { --c: #f87171; } .stock-num.off { --c: #9a9ab0; }
+.stock-site { padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--line2, rgba(255,255,255,.16)); display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.stock-site small { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.stock-site div { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.stock-site div b { white-space: nowrap; }
+.stock-site p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+.stock-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.stock-form .icon-btn { width: 40px; height: 40px; font-size: 20px; font-weight: 800; }
+.stock-form .inp { width: 110px; text-align: center; font-size: 17px; font-weight: 800; }
+@media (max-width: 760px) { .stock-main { grid-template-columns: 1fr; } .stock-num { min-width: 0; } }
