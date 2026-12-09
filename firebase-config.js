@@ -58,3 +58,16 @@ var COMPANY_INFO = {
   bic: "",
   validiteDevisJours: 30,
 };
+
+/* =========================================================
+   Boutique cartes NFC (page cartes-nfc.html)
+   👉 Colle ici tes 2 liens de paiement Stripe (Payment Links).
+      Tant qu'un lien est vide, le bouton affiche « Bientôt disponible ».
+   👉 Dans Stripe, sur chaque lien → « Après le paiement » → « Rediriger vers ton site » :
+      https://lgma-services.com/cartes-nfc.html?merci=1&session_id={CHECKOUT_SESSION_ID}
+   ========================================================= */
+var BOUTIQUE_NFC = {
+  lien1carte: "https://buy.stripe.com/eVqfZj4WF9uEetJgJi8og01",   // 1 carte NFC — 20 €   (ex : "https://buy.stripe.com/xxxx")
+  lien2cartes: "https://buy.stripe.com/5kQ3cxbl34aketJ3Ww8og02",  // Pack 2 cartes — 35 €
+  photo: "",        // (facultatif) ta propre photo de la carte, ex : "carte-nfc.jpg" (envoie l'image sur GitHub avec ce nom)
+};
