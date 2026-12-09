@@ -250,6 +250,17 @@ async function firebaseApi() {
       await fs.deleteDoc(fs.doc(db, "chatsnfc", id));
     },
     delNfcSuivi: (t) => fs.deleteDoc(fs.doc(db, "nfcsuivi", t)),
+    // Ventes de cartes NFC (boutique cartes-nfc.html)
+    listenVentes(cb) {
+      fs.onSnapshot(fs.query(fs.collection(db, "ventesnfc"), fs.orderBy("createdAt", "desc"), fs.limit(300)),
+        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, createdAt: ms(x.createdAt), retourLe: x.retourLe ? ms(x.retourLe) : 0 }; })), (err) => console.warn("ventes NFC :", err.code));
+    },
+    setVente: (id, data) => fs.updateDoc(fs.doc(db, "ventesnfc", id), data),
+    // Stock de cartes NFC (boutique/stock)
+    listenStock(cb) { fs.onSnapshot(fs.doc(db, "boutique", "stock"), (d) => cb(d.exists() ? { cartes: d.data().cartes ?? 0, majLe: ms(d.data().majLe) } : null), (err) => console.warn("stock :", err.code)); },
+    setStock: (n) => fs.setDoc(fs.doc(db, "boutique", "stock"), { cartes: n, majLe: fs.serverTimestamp() }, { merge: true }),
+    addStock: (d) => fs.updateDoc(fs.doc(db, "boutique", "stock"), { cartes: fs.increment(d), majLe: fs.serverTimestamp() }),
+    delVente: (id) => fs.deleteDoc(fs.doc(db, "ventesnfc", id)),
     // Codes promo
     listenPromos(cb) { fs.onSnapshot(fs.collection(db, "promos"), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), code: d.id }))), (err) => console.warn("promos :", err.code)); },
     setPromo: (code, data, create) => (create ? fs.setDoc(fs.doc(db, "promos", code), data) : fs.updateDoc(fs.doc(db, "promos", code), data)),
@@ -402,6 +413,21 @@ function demoApi() {
     async delNfcChat(id) { const d = window.__demoNfcChat; d.chats.splice(d.chats.findIndex((c) => c.id === id), 1); d.emitC(); },
     async delCarte(id) { const st = window.__cartes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.slice()); },
     async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
+    listenVentes(cb) {
+      const N = Date.now(), H = 3600e3;
+      const st = (window.__ventes = { cb, list: [
+        { id: "aB3kP9xQ2mW7rT5yZ8cD", pack: "2", prix: 35, commerce: "Boulangerie Le Fournil", adresse: "14 rue Jeanne d'Arc", cp: "76000", ville: "Rouen", lienGoogle: "https://g.page/r/fournil-exemple/review", nom: "Marc Dubois", email: "marc.dubois@exemple.fr", tel: "06 45 78 12 90", livMeme: true, livAdresse: "14 rue Jeanne d'Arc", livCP: "76000", livVille: "Rouen", livComplement: "", statut: "attente", createdAt: N - 0.6 * H, retourLe: N - 0.5 * H, sessionId: "cs_test_a1B2c3D4" },
+        { id: "Hq7Lm2Np4Rs6Tv8Wx0Yz", pack: "1", prix: 20, commerce: "Barbier Mehdi", adresse: "3 place du Marché", cp: "76100", ville: "Rouen", lienGoogle: "", nom: "Mehdi Benali", email: "mehdi.b@exemple.fr", tel: "07 12 34 56 78", livMeme: false, livAdresse: "22 avenue de Caen", livCP: "76100", livVille: "Rouen", livComplement: "Bât. C, 3e étage", statut: "payee", createdAt: N - 26 * H, retourLe: N - 26 * H, payeeLe: N - 20 * H },
+        { id: "Zx9Cv8Bn7Mm6Ll5Kk4Jj", pack: "1", prix: 20, commerce: "Fleuriste Rose & Co", adresse: "8 rue du Gros-Horloge", cp: "76000", ville: "Rouen", lienGoogle: "https://g.page/r/rose-exemple/review", nom: "Claire Petit", email: "claire@exemple.fr", tel: "06 98 76 54 32", livMeme: true, livAdresse: "8 rue du Gros-Horloge", livCP: "76000", livVille: "Rouen", livComplement: "", statut: "expediee", createdAt: N - 6 * 24 * H, retourLe: N - 6 * 24 * H, payeeLe: N - 6 * 24 * H, expedieeLe: N - 4 * 24 * H, numSuivi: "6A12345678901", cartesCreees: 1 },
+        { id: "Qw1Er2Ty3Ui4Op5As6Df", pack: "2", prix: 35, commerce: "Garage Durand", adresse: "45 route de Paris", cp: "76240", ville: "Bonsecours", lienGoogle: "", nom: "Paul Durand", email: "p.durand@exemple.fr", tel: "06 11 22 33 44", livMeme: true, livAdresse: "45 route de Paris", livCP: "76240", livVille: "Bonsecours", livComplement: "", statut: "attente", createdAt: N - 30 * H, retourLe: 0 },
+      ] });
+      setTimeout(() => cb(st.list.map((x) => ({ ...x }))), 120);
+    },
+    listenStock(cb) { const st = (window.__stock = { cb, v: { cartes: 16, majLe: Date.now() - 2 * 864e5 } }); setTimeout(() => cb({ ...st.v }), 100); },
+    async setStock(n) { const st = window.__stock; st.v = { cartes: n, majLe: Date.now() }; st.cb({ ...st.v }); },
+    async addStock(d) { const st = window.__stock; st.v = { cartes: (st.v?.cartes || 0) + d, majLe: Date.now() }; st.cb({ ...st.v }); },
+    async setVente(id, data) { const st = window.__ventes; Object.assign(st.list.find((x) => x.id === id), data); st.cb(st.list.map((x) => ({ ...x }))); },
+    async delVente(id) { const st = window.__ventes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.map((x) => ({ ...x }))); },
     async delPromo(code) { const st = window.__promos; st.list = st.list.filter((x) => x.code !== code); st.cb(st.list.slice()); },
     // Chat du site (démo)
     listenChats(f) {
@@ -574,6 +600,8 @@ function startApp(user) {
   api.listenPromos?.(onPromos);
   api.listenCartes?.(onCartes);
   api.listenNfcChats?.(onNfcChats);
+  api.listenVentes?.(onVentes);
+  api.listenStock?.(onStock);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
@@ -603,13 +631,14 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "nfcchat", "promos", "nfc", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "nfcchat", "ventes", "promos", "nfc", "stats", "trash", "settings"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
   nfcchat: ["Support NFC", "Les demandes de tes clients à propos de leurs cartes NFC"],
+  ventes: ["Ventes NFC", "Les cartes achetées sur la boutique : paiement, configuration et envoi"],
   nfc: ["Cartes NFC", "Un scan = le client arrive directement sur la page d'avis Google"],
   promos: ["Codes promo", "Une réduction sur le 1er mois, pour les clients au paiement mensuel"],
   chat: ["Chat du site", "Les questions des visiteurs de ton site, en direct"],
@@ -728,6 +757,7 @@ function renderAll() {
   if (ui.view === "chat") renderSiteChat();
   if (ui.view === "promos") renderPromos();
   if (ui.view === "nfcchat") renderNfcChat();
+  if (ui.view === "ventes") renderVentes();
   if (ui.view === "nfc" && !(document.activeElement && document.activeElement.closest?.("#view-nfc") && document.activeElement.id !== "nfcSearch")) renderNfc();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
@@ -2071,11 +2101,12 @@ function inboxItems(all = false) {
   });
   if (typeof chatInboxItems === "function") out.push(...chatInboxItems());
   if (typeof nfcChatInboxItems === "function") out.push(...nfcChatInboxItems());
+  if (typeof venteInboxItems === "function") out.push(...venteInboxItems());
   out.push(...payInboxItems());
   return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
 }
 function inboxRowHTML(x) {
-  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
+  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.vente ? `data-vente-go="${x.vente}"` : x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
     <span class="ibx-ic" style="--c:${x.c}">${I(x.ic)}</span>
     <div class="prio-main"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
     <div class="ibx-btns">
@@ -2736,6 +2767,7 @@ function nfcClientOptions(sel) {
 }
 function renderNfc() {
   if (!$("#nfcList")) return;
+  renderStock();
   const act = cartes.filter((c) => c.actif !== false).length;
   const scans = cartes.reduce((s, c) => s + (c.scans || 0), 0);
   const top = [...cartes].sort((a, b) => (b.scans || 0) - (a.scans || 0))[0];
@@ -2830,6 +2862,7 @@ document.addEventListener("submit", async (e) => {
   try {
     await api.setCarte(id, { nom: nom.slice(0, 80), url: url.slice(0, 600), actif: true, scans: 0, orderId: f.client.value || "", createdAt: Date.now() }, true);
     f.reset(); $("#nfcCreate").open = false; ui.nfcOpen = id; ui.nfcQ = ""; if ($("#nfcSearch")) $("#nfcSearch").value = "";
+    if (ui.nfcFromVente) { const v = ventes.find((x) => x.id === ui.nfcFromVente); if (v) api.setVente(v.id, { cartesCreees: (v.cartesCreees || 0) + 1 }).catch(() => {}); ui.nfcFromVente = ""; }
     toast("Carte créée et son lien copié ! Écris-le sur la carte NFC");
     setTimeout(() => navigator.clipboard?.writeText(nfcUrl(id)).catch(() => {}), 50);
   } catch (err) { console.error(err); toast("Impossible de créer la carte (règles Firestore ?)"); }
@@ -2949,6 +2982,200 @@ document.addEventListener("click", async (e) => {
     if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore sur la corbeille pour supprimer le code"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
     api.delPromo(del.dataset.promoDel).then(() => toast("Code supprimé")).catch(() => toast("Suppression impossible"));
   }
+});
+
+/* =========================================================
+   STOCK DE CARTES NFC (affiché sur la boutique)
+   1 carte = 1 du stock · pack de 2 = 2 du stock · retiré automatiquement au retour de Stripe
+   ========================================================= */
+let stock = null, stockLoaded = false;
+function onStock(v) {
+  stock = v; stockLoaded = true;
+  if (ui.view === "nfc") renderStock();
+  if (ui.view === "ventes") renderVentes();
+}
+function renderStock() {
+  const box = $("#stockBox"); if (!box) return;
+  if (!stockLoaded) { box.innerHTML = `<div class="sk" style="height:90px"></div>`; return; }
+  const n = stock ? Math.max(0, stock.cartes) : null;
+  const st = n == null ? ["Pas réglé", "off"] : n === 0 ? ["Rupture", "out"] : n <= 4 ? ["Stock bas", "low"] : ["En stock", "on"];
+  if (document.activeElement?.id === "stockIn") return;
+  box.innerHTML = `
+    <div class="stock-main">
+      <div class="stock-num ${st[1]}"><b>${n == null ? "—" : n}</b><span>carte${n === 1 ? "" : "s"} en stock</span><em>${st[0]}</em></div>
+      <div class="stock-site">
+        <small>Affiché sur la boutique</small>
+        ${n == null ? `<p>Règle ton stock pour l'afficher sur le site. Tant qu'il n'est pas réglé, les ventes restent ouvertes sans limite.</p>` : `
+        <div><span>1 carte NFC</span><b>${n === 0 ? "Rupture" : `${n} en stock`}</b></div>
+        <div><span>Pack 2 cartes</span><b>${Math.floor(n / 2) === 0 ? "Rupture" : `${Math.floor(n / 2)} pack${Math.floor(n / 2) > 1 ? "s" : ""} en stock`}</b></div>`}
+      </div>
+    </div>
+    <form class="stock-form" id="stockForm" autocomplete="off">
+      <button type="button" class="icon-btn" data-stock-add="-1" title="Retirer 1">−</button>
+      <input class="inp" id="stockIn" type="number" min="0" max="9999" step="1" value="${n ?? ""}" placeholder="Ex : 16" />
+      <button type="button" class="icon-btn" data-stock-add="1" title="Ajouter 1">+</button>
+      <button class="btn btn-primary btn-sm" type="submit">${I("check")} Enregistrer</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-stock-add="10">+10 reçues</button>
+    </form>
+    <p class="muted small" style="margin-top:10px">Le stock baisse tout seul quand un client paie sur la boutique (−1 pour une carte, −2 pour un pack). Si tu annules une commande, les cartes sont remises en stock.${stock?.majLe ? ` Dernière mise à jour : ${ago(new Date(stock.majLe))}.` : ""}</p>`;
+}
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "stockForm") return;
+  e.preventDefault();
+  const v = Math.round(+$("#stockIn").value);
+  if (!($("#stockIn").value !== "" && v >= 0 && v <= 9999)) { toast("Entre un nombre de cartes (0 ou plus)"); return; }
+  $("#stockIn").blur();
+  api.setStock(v).then(() => toast(`Stock mis à jour : ${v} carte${v > 1 ? "s" : ""}`)).catch(() => toast("Impossible d'enregistrer le stock (règles Firestore ?)"));
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-stock-add]"); if (!b) return;
+  const d = +b.dataset.stockAdd;
+  const cur = stock ? stock.cartes : 0;
+  if (cur + d < 0) { toast("Le stock est déjà à 0"); return; }
+  (stock ? api.addStock(d) : api.setStock(Math.max(0, d))).then(() => toast(d > 0 ? `+${d} au stock` : `${d} au stock`)).catch(() => toast("Action impossible"));
+});
+
+/* =========================================================
+   VENTES DE CARTES NFC (boutique cartes-nfc.html + Stripe)
+   attente (pas encore payé) → retour de Stripe = « à vérifier » → payee → expediee
+   ========================================================= */
+let ventes = [], ventesLoaded = false;
+const V_TAB = [["traiter", "À traiter"], ["expediees", "Expédiées"], ["nonfin", "Non finalisées"], ["toutes", "Toutes"]];
+const vQte = (v) => (v.pack === "2" ? 2 : 1);
+function vState(v) {
+  if (v.statut === "expediee") return { k: "expediee", l: "Expédiée", c: "#34d399", ic: "truck" };
+  if (v.statut === "annulee") return { k: "annulee", l: "Annulée", c: "#9a9ab0", ic: "ban" };
+  if (v.statut === "payee") return { k: "payee", l: "Payée · à envoyer", c: "#c6ff3d", ic: "package" };
+  if (v.retourLe) return { k: "verif", l: "Payée en ligne · à vérifier", c: "#fbbf24", ic: "credit-card" };
+  if (Date.now() - v.createdAt < 2 * 3600e3) return { k: "encours", l: "Paiement en cours", c: "#a78bfa", ic: "hourglass" };
+  return { k: "nonfin", l: "Paiement non finalisé", c: "#f87171", ic: "circle-x" };
+}
+const vInTab = (v, t) => { const k = vState(v).k; return t === "toutes" || (t === "traiter" ? ["verif", "payee"].includes(k) : t === "expediees" ? k === "expediee" : ["nonfin", "encours", "annulee"].includes(k)); };
+const vAdresse = (v) => [v.nom, v.commerce, v.livAdresse, v.livComplement, `${v.livCP} ${v.livVille}`].filter(Boolean).join("\n");
+function onVentes(list) {
+  ventes = list; ventesLoaded = true;
+  const n = ventes.filter((v) => ["verif", "payee"].includes(vState(v).k)).length;
+  if ($("#badgeVentes")) $("#badgeVentes").textContent = n || "";
+  if ($("#setVentesState")) $("#setVentesState").textContent = n ? `${n} commande${n > 1 ? "s" : ""} à traiter` : "Cartes achetées sur la boutique";
+  if (ui.view === "ventes") renderVentes();
+  renderInbox();
+}
+function venteInboxItems() {
+  return ventes.flatMap((v) => {
+    const st = vState(v);
+    if (st.k === "verif") return [{ key: `vente:${v.id}:verif`, p: 1, ic: "credit-card", c: "#fbbf24", t: `Carte NFC payée : ${v.commerce}`, s: `${v.prix} € · à vérifier dans Stripe, puis à envoyer`, vente: v.id }];
+    if (st.k === "payee") return [{ key: `vente:${v.id}:payee`, p: Date.now() - (v.payeeLe || v.createdAt) > 3 * 864e5 ? 0 : 2, ic: "package", c: "#c6ff3d", t: `Carte NFC à envoyer : ${v.commerce}`, s: `${vQte(v)} carte${vQte(v) > 1 ? "s" : ""} · ${v.livCP} ${v.livVille}`, vente: v.id }];
+    return [];
+  });
+}
+function renderVentes() {
+  if (!$("#venteList")) return;
+  const t = ui.vTab || "traiter";
+  const paid = ventes.filter((v) => ["payee", "expediee"].includes(v.statut));
+  const mois = new Date(); mois.setDate(1); mois.setHours(0, 0, 0, 0);
+  const caMois = paid.filter((v) => (v.payeeLe || v.createdAt) >= +mois).reduce((s, v) => s + (+v.prix || 0), 0);
+  const nVerif = ventes.filter((v) => vState(v).k === "verif").length, nEnv = ventes.filter((v) => v.statut === "payee").length;
+  $("#venteKpis").innerHTML = [
+    { c: "#fbbf24", ic: "credit-card", l: "À vérifier", v: nVerif, p: "Paiements à confirmer dans Stripe" },
+    { c: "#c6ff3d", ic: "package", l: "À envoyer", v: nEnv, p: "Payées, à configurer et expédier" },
+    { c: "#a78bfa", ic: "nfc", l: "Cartes vendues", v: paid.reduce((s, v) => s + vQte(v), 0), p: stock ? `Stock restant : ${Math.max(0, stock.cartes)} carte${stock.cartes > 1 ? "s" : ""}` : `${paid.length} commande${paid.length > 1 ? "s" : ""} payée${paid.length > 1 ? "s" : ""}` },
+    { c: "#f472b6", ic: "wallet", l: "Ventes du mois", v: `${euro(caMois)}<span>€</span>`, p: `${euro(paid.reduce((s, v) => s + (+v.prix || 0), 0))} € au total` },
+  ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p>${x.p}</p></div>`).join("");
+  $("#venteTabs").innerHTML = V_TAB.map(([id, l]) => `<button class="tab ${t === id ? "on" : ""}" data-vtab="${id}">${l}<em>${ventes.filter((v) => vInTab(v, id)).length}</em></button>`).join("");
+  const list = ventes.filter((v) => vInTab(v, t));
+  if (!ventesLoaded) { $("#venteList").innerHTML = `<div class="empty-state">Chargement…</div>`; return; }
+  if (!list.length) { $("#venteList").innerHTML = t === "traiter" ? empty("party-popper", "Rien à traiter, tout est envoyé !", "Les nouvelles commandes de la boutique apparaîtront ici.") : empty("shopping-bag", "Aucune commande ici."); return; }
+  $("#venteList").innerHTML = list.map((v) => {
+    const st = vState(v), open = ui.vOpen === v.id, q = vQte(v);
+    const tel = (v.tel || "").replace(/[^\d+]/g, "");
+    return `<div class="vente ${open ? "open" : ""} st-${st.k}" style="--c:${st.c}">
+      <div class="vente-head" data-vente="${v.id}">
+        <span class="vente-ic">${I(st.ic)}</span>
+        <div class="prio-main"><b>${esc(v.commerce)}</b><small>${q} carte${q > 1 ? "s" : ""} · ${esc(v.nom)} · ${ago(new Date(v.createdAt))}</small></div>
+        <span class="vente-prix">${v.prix} €</span>
+        <span class="vente-st">${st.l}</span>
+        <span class="vente-chev">${I(open ? "chevron-up" : "chevron-down")}</span>
+      </div>
+      ${open ? `<div class="vente-body">
+        ${st.k === "verif" ? `<div class="vente-alert warn">${I("shield-check")}<div><b>Le client est revenu de Stripe après le paiement.</b> Vérifie dans Stripe (Paiements) que les ${v.prix} € sont bien arrivés, puis confirme. Réf. à chercher : <code>${esc(v.id)}</code></div></div>` : ""}
+        ${st.k === "nonfin" ? `<div class="vente-alert bad">${I("circle-alert")}<div><b>Le client a rempli le formulaire mais n'est pas revenu du paiement.</b> Il a peut-être abandonné ou eu un refus de carte. Vérifie quand même dans Stripe avec la réf. <code>${esc(v.id)}</code> : s'il a payé, clique « Paiement vérifié ».</div></div>` : ""}
+        <div class="vente-grid">
+          <div class="vente-box"><h4>${I("store")} Commerce</h4><p><b>${esc(v.commerce)}</b><br>${esc(v.adresse)}<br>${esc(v.cp)} ${esc(v.ville)}</p>
+            ${v.lienGoogle ? `<a class="link" href="${esc(v.lienGoogle)}" target="_blank" rel="noopener">${I("external-link")} Fiche Google</a>` : `<span class="muted small">Pas de lien Google : à trouver</span>`}</div>
+          <div class="vente-box"><h4>${I("user-round")} Contact</h4><p><b>${esc(v.nom)}</b><br><a href="mailto:${esc(v.email)}">${esc(v.email)}</a><br><a href="tel:${esc(tel)}">${esc(v.tel)}</a></p></div>
+          <div class="vente-box"><h4>${I("truck")} Livraison ${v.livMeme ? `<em class="muted small">(adresse du commerce)</em>` : ""}</h4>
+            <p class="vente-adr">${esc(vAdresse(v)).replace(/\n/g, "<br>")}</p>
+            <button class="btn btn-ghost btn-sm" data-vente-copy="${v.id}">${I("clipboard")} Copier l'adresse</button></div>
+        </div>
+        <div class="vente-steps">
+          <span class="${["payee", "expediee"].includes(v.statut) ? "ok" : ""}">${I("credit-card")} ${["payee", "expediee"].includes(v.statut) ? `Paiement vérifié${v.payeeLe ? ` · ${new Date(v.payeeLe).toLocaleDateString("fr-FR")}` : ""}` : "Paiement à vérifier"}</span>
+          <span class="${(v.cartesCreees || 0) >= q ? "ok" : ""}">${I("nfc")} Carte${q > 1 ? "s" : ""} créée${q > 1 ? "s" : ""} ${v.cartesCreees || 0}/${q}</span>
+          <span class="${v.statut === "expediee" ? "ok" : ""}">${I("truck")} Expédiée${v.expedieeLe ? ` · ${new Date(v.expedieeLe).toLocaleDateString("fr-FR")}` : ""}${v.numSuivi ? ` · n° ${esc(v.numSuivi)}` : ""}</span>
+        </div>
+        <div class="vente-acts">
+          ${["verif", "nonfin", "encours"].includes(st.k) ? `<button class="btn btn-primary btn-sm" data-vente-paid="${v.id}">${I("check")} Paiement vérifié</button>` : ""}
+          ${["payee", "expediee"].includes(v.statut) && (v.cartesCreees || 0) < q ? `<button class="btn btn-primary btn-sm" data-vente-carte="${v.id}">${I("nfc")} Créer la carte${q > 1 ? ` (${(v.cartesCreees || 0) + 1}/${q})` : ""}</button>` : ""}
+          ${v.statut === "payee" ? `<input class="inp vente-suivi" id="vs-${v.id}" placeholder="N° de suivi La Poste (facultatif)" maxlength="40" /><button class="btn btn-primary btn-sm" data-vente-ship="${v.id}">${I("truck")} Marquer expédiée</button>` : ""}
+          ${v.statut === "expediee" ? `<button class="btn btn-ghost btn-sm" data-vente-unship="${v.id}">${I("rotate-ccw")} Pas encore expédiée</button>` : ""}
+          <span style="flex:1"></span>
+          ${v.statut !== "annulee" && v.statut !== "expediee" ? `<button class="btn btn-ghost btn-sm" data-vente-cancel="${v.id}">${I("ban")} Annuler</button>` : ""}
+          <button class="icon-btn" data-vente-del="${v.id}" title="Supprimer définitivement">${I("trash-2")}</button>
+        </div>
+        <p class="muted small" style="margin-top:8px">Réf. commande (visible dans Stripe) : <code style="user-select:all">${esc(v.id)}</code></p>
+      </div>` : ""}
+    </div>`;
+  }).join("");
+}
+function sureClick(btn, msg) {
+  if (btn.dataset.sure) return true;
+  btn.dataset.sure = "1"; btn.classList.add("danger-on"); toast(msg);
+  setTimeout(() => { delete btn.dataset.sure; btn.classList.remove("danger-on"); }, 4000);
+  return false;
+}
+document.addEventListener("click", async (e) => {
+  const go = e.target.closest("[data-vente-go]");
+  if (go && !e.target.closest(".ibx-btns")) { if ($("#inboxPop") && !$("#inboxPop").hidden) toggleInbox(false); ui.vOpen = go.dataset.venteGo; const v = ventes.find((x) => x.id === ui.vOpen); ui.vTab = v && vInTab(v, "traiter") ? "traiter" : "toutes"; setView("ventes"); return; }
+  const tb = e.target.closest("[data-vtab]"); if (tb) { ui.vTab = tb.dataset.vtab; renderVentes(); return; }
+  const hd = e.target.closest("[data-vente]"); if (hd) { ui.vOpen = ui.vOpen === hd.dataset.vente ? "" : hd.dataset.vente; renderVentes(); return; }
+  const cp = e.target.closest("[data-vente-copy]");
+  if (cp) { const v = ventes.find((x) => x.id === cp.dataset.venteCopy); if (v) navigator.clipboard?.writeText(vAdresse(v)).then(() => toast("Adresse copiée, colle-la sur l'étiquette")); return; }
+  const pd = e.target.closest("[data-vente-paid]");
+  if (pd) {
+    if (!sureClick(pd, "Tu as bien vu le paiement dans Stripe ? Clique encore pour confirmer")) return;
+    const v = ventes.find((x) => x.id === pd.dataset.ventePaid); if (!v) return;
+    const deduire = stock && !v.stockDeduit;
+    api.setVente(v.id, { statut: "payee", payeeLe: Date.now(), ...(deduire ? { stockDeduit: true } : {}) })
+      .then(() => (deduire ? api.addStock(-vQte(v)) : null))
+      .then(() => { toast(`Paiement confirmé ✅${deduire ? ` · ${vQte(v)} carte${vQte(v) > 1 ? "s" : ""} retirée${vQte(v) > 1 ? "s" : ""} du stock` : ""}`); confetti(); })
+      .catch(() => toast("Action impossible (règles Firestore ?)")); return;
+  }
+  const cc = e.target.closest("[data-vente-carte]");
+  if (cc) {
+    const v = ventes.find((x) => x.id === cc.dataset.venteCarte); if (!v) return;
+    ui.nfcFromVente = v.id; setView("nfc");
+    const f = $("#nfcForm"); $("#nfcCreate").open = true;
+    const n = (v.cartesCreees || 0) + 1;
+    f.nom.value = `${vQte(v) > 1 ? (n === 1 ? "Comptoir" : "Carte " + n) : "Comptoir"} · ${v.commerce}`.slice(0, 80);
+    f.url.value = v.lienGoogle || "";
+    (v.lienGoogle ? f.nom : f.url).focus();
+    toast(v.lienGoogle ? "Formulaire prérempli : vérifie et crée la carte" : "Trouve le lien d'avis Google du commerce et colle-le");
+    return;
+  }
+  const sh = e.target.closest("[data-vente-ship]");
+  if (sh) {
+    const id = sh.dataset.venteShip, num = ($(`#vs-${id}`)?.value || "").trim().slice(0, 40);
+    api.setVente(id, { statut: "expediee", expedieeLe: Date.now(), numSuivi: num }).then(() => { toast("Commande marquée expédiée 🚚"); confetti(); }).catch(() => toast("Action impossible")); return;
+  }
+  const us = e.target.closest("[data-vente-unship]");
+  if (us) { api.setVente(us.dataset.venteUnship, { statut: "payee", expedieeLe: 0 }).then(() => toast("Remise dans « À envoyer »")).catch(() => toast("Action impossible")); return; }
+  const cn = e.target.closest("[data-vente-cancel]");
+  if (cn) { if (!sureClick(cn, "Clique encore pour annuler cette commande (pense à rembourser dans Stripe si elle était payée)")) return; const v = ventes.find((x) => x.id === cn.dataset.venteCancel); if (!v) return;
+    const remettre = stock && v.stockDeduit;
+    api.setVente(v.id, { statut: "annulee", ...(remettre ? { stockDeduit: false } : {}) })
+      .then(() => (remettre ? api.addStock(vQte(v)) : null))
+      .then(() => toast(`Commande annulée${remettre ? ` · ${vQte(v)} carte${vQte(v) > 1 ? "s" : ""} remise${vQte(v) > 1 ? "s" : ""} en stock` : ""}`)).catch(() => toast("Action impossible")); return; }
+  const dl = e.target.closest("[data-vente-del]");
+  if (dl) { if (!sureClick(dl, "Clique encore sur la corbeille pour supprimer définitivement")) return; api.delVente(dl.dataset.venteDel).then(() => { toast("Commande supprimée"); ui.vOpen = ""; }).catch(() => toast("Suppression impossible")); }
 });
 
 /* =========================================================
