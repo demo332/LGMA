@@ -130,6 +130,12 @@
     .merci .next { text-align: left; margin: 22px 0; display: grid; gap: 10px; }
     .merci .next div { display: flex; gap: 12px; padding: 13px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-size: 14.5px; color: #d6d6e6; }
     .merci .next span { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(198,255,61,.14); color: var(--lime); font-size: 12px; font-weight: 800; }
+    .suivi-box { text-align: left; margin: 22px 0 6px; padding: 18px; border-radius: 20px; border: 1px solid rgba(198,255,61,.35); background: rgba(198,255,61,.06); display: grid; gap: 10px; }
+    .suivi-box > * { min-width: 0; } .suivi-box > b { font-size: 16px; } .suivi-box p { font-size: 14px; color: #c9c9da; line-height: 1.55; } .suivi-box p b { color: #fff; }
+    .suivi-link { display: flex; gap: 8px; } .suivi-link input { flex: 1; min-width: 0; padding: 11px 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.25); color: #fff; font: 600 13px "Manrope", sans-serif; }
+    .suivi-link .btn { padding: 10px 16px; font-size: 14px; } .suivi-box .btn-lime { width: 100%; }
+    .suivi-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -14px 0 26px; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(198,255,61,.3); background: rgba(198,255,61,.06); font-size: 14px; font-weight: 700; }
+    .suivi-banner a { color: var(--lime); white-space: nowrap; }
     .merci .next div.done span { background: rgba(52,211,153,.2); color: #6ee7b7; }
 
 
@@ -164,6 +170,7 @@
     .sheet .note { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 10px; line-height: 1.5; }
     @media (max-width: 560px) { .sheet { padding: 20px 16px; border-radius: 22px; } .grid { grid-template-columns: 1fr; } .grid .cp { grid-column: auto; } }
     body.lock { overflow: hidden; }
+    @media (max-width: 560px) { .merci { padding: 28px 16px; } .suivi-box { padding: 14px; } }
 
     @media (max-width: 820px) {
       .hero { grid-template-columns: 1fr; gap: 10px; text-align: center; }
@@ -192,7 +199,13 @@
     <div class="merci" id="merci">
       <div class="ok">✓</div>
       <h1>Paiement accepté, merci&nbsp;!</h1>
-      <p>Votre commande (<b id="merciQte">carte NFC</b>) est bien enregistrée. Un reçu vous a été envoyé par e-mail.</p>
+      <p>Votre commande (<b id="merciQte">carte NFC</b>) est bien enregistrée.</p>
+      <div class="suivi-box" id="suiviBox" hidden>
+        <b>📦 Votre lien de suivi personnel</b>
+        <p>Suivez l'envoi de votre carte, puis ses statistiques (nombre de scans) une fois installée. <b>Gardez ce lien</b> : ajoutez-le à vos favoris.</p>
+        <div class="suivi-link"><input id="suiviUrl" readonly /><button type="button" class="btn btn-ghost" id="suiviCopy">Copier</button></div>
+        <a class="btn btn-lime" id="suiviGo" href="#">Suivre ma commande →</a>
+      </div>
       <div class="next">
         <div class="done"><span>✓</span>Paiement reçu</div>
         <div><span>2</span>On configure votre carte avec votre lien d'avis Google</div>
@@ -203,6 +216,7 @@
     </div>
 
     <div class="shop">
+      <div class="suivi-banner" id="suiviBanner" hidden><span>📦 Vous avez déjà commandé&nbsp;?</span><a href="#" id="suiviBannerGo">Suivre ma commande →</a></div>
       <!-- ===== Hero ===== -->
       <section class="hero">
         <div>
@@ -467,10 +481,11 @@
           livAdresse: meme ? val("adresse") : val("livAdresse"), livCP: meme ? val("cp") : val("livCP"), livVille: meme ? val("ville") : val("livVille"),
           livComplement: val("livComplement"),
         };
-        var id = rid();
+        var id = rid(), suiviToken = rid() + rid().slice(0, 4);
         var fields = {};
         Object.keys(d).forEach(function (k) { var v = d[k]; fields[k] = typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? { integerValue: String(v) } : sv(v); });
         fields.statut = sv("attente");
+        fields.suiviToken = sv(suiviToken);
         var go = document.getElementById("omGo"); go.disabled = true; go.textContent = "Un instant…";
         readStock().catch(function () { return STOCK; }).then(function () {
           if (dispo(choix.key) < 1) { var e = new Error("stock"); e.stock = true; throw e; }
@@ -479,7 +494,7 @@
         })
           .then(function (r) { if (!r.ok) throw new Error(r.status); })
           .then(function () {
-            try { localStorage.setItem("lgma_nfc_vente", JSON.stringify({ id: id, qte: choix.label, n: choix.pack === "2" ? 2 : 1 })); } catch (e) {}
+            try { localStorage.setItem("lgma_nfc_vente", JSON.stringify({ id: id, qte: choix.label, n: choix.pack === "2" ? 2 : 1, t: suiviToken, commerce: d.commerce })); } catch (e) {}
             var u = new URL(choix.lien);
             u.searchParams.set("locale", "fr");
             u.searchParams.set("client_reference_id", id);
@@ -511,16 +526,38 @@
             };
             var stockPath = "projects/" + FB.projectId + "/databases/(default)/documents/boutique/stock";
             var commit = function (writes) { return fetch(BASE + ":commit" + KEY, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ writes: writes }) }); };
-            commit([venteW(true),
-              { update: { name: stockPath, fields: { derniereVente: sv(v.id) } }, updateMask: { fieldPaths: ["derniereVente"] }, currentDocument: { exists: true },
-                updateTransforms: [{ fieldPath: "cartes", increment: { integerValue: String(-(v.n || 1)) } }] }])
-              .then(function (r) { return r.ok ? r : commit([venteW(false)]); }) // pas de stock géré → on enregistre juste le retour
+            var stockW = { update: { name: stockPath, fields: { derniereVente: sv(v.id) } }, updateMask: { fieldPaths: ["derniereVente"] }, currentDocument: { exists: true },
+              updateTransforms: [{ fieldPath: "cartes", increment: { integerValue: String(-(v.n || 1)) } }] };
+            // Page de suivi du client (créée au paiement) : statut de la commande, n° de colis, puis statistiques des cartes
+            var suiviW = v.t ? { update: { name: "projects/" + FB.projectId + "/databases/(default)/documents/nfcsuivi/" + v.t,
+              fields: { venteId: sv(v.id), commerce: sv(String(v.commerce || "").slice(0, 80)), statut: sv("payee"), carteId: sv(""), carteIds: { arrayValue: {} }, qte: { integerValue: String(v.n || 1) } } },
+              currentDocument: { exists: false }, updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }] } : null;
+            var withS = function (arr) { return suiviW ? arr.concat([suiviW]) : arr; };
+            commit(withS([venteW(true), stockW]))
+              .then(function (r) { return r.ok ? r : commit(withS([venteW(false)])); }) // pas de stock géré
+              .then(function (r) { return r.ok ? r : commit([venteW(false)]); })        // dernier recours : juste le retour
               .then(function (r) { if (r.ok) localStorage.removeItem("lgma_nfc_vente"); }).catch(function () {});
+            if (v.t) {
+              var url = new URL("stats-nfc.html?t=" + v.t, location.href).href;
+              try { localStorage.setItem("lgma_nfc_suivi", url); } catch (e) {}
+              document.getElementById("suiviBox").hidden = false;
+              document.getElementById("suiviUrl").value = url;
+              document.getElementById("suiviGo").href = url;
+              document.getElementById("suiviCopy").addEventListener("click", function () {
+                var b = this; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = "Copié ✓"; }, function () { document.getElementById("suiviUrl").select(); });
+              });
+            }
           }
         } catch (e) {}
         try { history.replaceState(null, "", location.pathname + "?merci=1"); } catch (e) {}
         window.scrollTo(0, 0);
       }
+
+      // ----- Lien de suivi d'une commande précédente -----
+      try {
+        var last = localStorage.getItem("lgma_nfc_suivi");
+        if (last && !document.body.classList.contains("is-merci")) { document.getElementById("suiviBanner").hidden = false; document.getElementById("suiviBannerGo").href = last; }
+      } catch (e) {}
 
       // ----- Contact -----
       var mail = C.email || "lgmaservices76@gmail.com", tel = C.telephone || "";
