@@ -1255,3 +1255,25 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .vente-link > span svg { width: 15px; height: 15px; }
 .vente-link .inp { flex: 1; min-width: 0; padding: 7px 10px; font-size: 12.5px; }
 @media (max-width: 760px) { .vente-link { flex-wrap: wrap; } .vente-link > span { width: 100%; } }
+
+/* ===== Chiffre d'affaires ===== */
+.ca-panel { margin-bottom: 16px; }
+.ca-panel .kpis { margin: 4px 0 18px; }
+.ca-panel .kpi p b.up { color: #6ee7b7; } .ca-panel .kpi p b.down { color: #fca5a5; }
+.ca-total { font-size: 13px; color: var(--muted); } .ca-total b { color: var(--text, #fff); font-size: 15px; }
+.ca-chart { display: flex; align-items: stretch; gap: 8px; height: 210px; }
+.ca-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ca-col em { font-style: normal; font-size: 11px; font-weight: 800; color: var(--muted); height: 14px; white-space: nowrap; }
+.ca-col.cur em { color: var(--lime); }
+.ca-bar { flex: 1; width: 100%; max-width: 40px; display: flex; align-items: flex-end; border-radius: 8px; background: rgba(255,255,255,.025); }
+.ca-stack { width: 100%; display: flex; flex-direction: column; border-radius: 8px 8px 4px 4px; overflow: hidden; min-height: 0; transition: height .6s cubic-bezier(.2,.8,.2,1); }
+.ca-stack i { display: block; min-height: 3px; }
+.ca-stack i.sites { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+.ca-stack i.nfc { background: linear-gradient(180deg, #67e8f9, #0891b2); }
+.ca-col.cur .ca-bar { box-shadow: 0 0 0 1px rgba(198,255,61,.35); }
+.ca-col span { font-size: 10.5px; color: var(--muted); text-transform: capitalize; }
+.ca-col.cur span { color: var(--lime); font-weight: 800; }
+.ca-legend { margin-top: 12px; }
+.sw.ca-s { background: #8b5cf6; } .sw.ca-n { background: #22d3ee; }
+@media (max-width: 760px) { .ca-chart { gap: 3px; height: 180px; } .ca-col em { font-size: 9px; } .ca-col span { font-size: 9px; } }
+.ca-panel .panel-head { flex-wrap: wrap; gap: 6px 12px; } .ca-total { white-space: nowrap; }
