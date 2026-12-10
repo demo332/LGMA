@@ -1008,7 +1008,46 @@ function deliveryMs(o) {
   return t ? t - o.createdAt : null;
 }
 const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+/* =========================================================
+   CHIFFRE D'AFFAIRES : sites (factures payées) + cartes NFC (ventes payées), 12 derniers mois
+   ========================================================= */
+const kEur = (n) => (n >= 10000 ? `${(n / 1000).toFixed(0)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",")}k` : `${Math.round(n)}`);
+function revenueByMonth() {
+  const m = {};
+  const add = (k, src, v) => { (m[k] ||= { sites: 0, nfc: 0, nSites: 0, nNfc: 0 }); m[k][src] += +v || 0; m[k][src === "sites" ? "nSites" : "nNfc"]++; };
+  allInvoices().forEach((f) => add(monthKey(new Date(f.payeeLe || f.emiseLe)), "sites", f.montant));
+  (typeof ventes !== "undefined" ? ventes : []).filter((v) => ["payee", "expediee"].includes(v.statut)).forEach((v) => add(monthKey(new Date(v.payeeLe || v.retourLe || v.createdAt)), "nfc", v.prix));
+  return m;
+}
+function renderRevenue() {
+  if (!$("#caChart")) return;
+  const m = revenueByMonth(), months = lastMonths(12), cur = monthKey(new Date()), prev = addMonths(cur, -1);
+  const get = (k) => m[k] || { sites: 0, nfc: 0, nSites: 0, nNfc: 0 };
+  const tot = (k) => get(k).sites + get(k).nfc;
+  const c = get(cur), tCur = tot(cur), tPrev = tot(prev);
+  const evo = tPrev ? Math.round(((tCur - tPrev) / tPrev) * 100) : null;
+  const rows = clientRows().filter((r) => r.active);
+  const mrr = r2(rows.reduce((s, r) => s + mensuelEff(r.o), 0));
+  const y12 = months.reduce((s, k) => s + tot(k), 0), s12 = months.reduce((s, k) => s + get(k).sites, 0), n12 = months.reduce((s, k) => s + get(k).nfc, 0);
+  $("#caKpis").innerHTML = [
+    { c: "#c6ff3d", ic: "wallet", l: "Encaissé ce mois-ci", v: `${euro(tCur)}<span>€</span>`, p: evo == null ? `${monthLabel(cur, true)}` : `<b class="${evo >= 0 ? "up" : "down"}">${evo >= 0 ? "▲ +" : "▼ "}${evo} %</b> vs ${monthLabel(prev, true)} (${euro(tPrev)} €)` },
+    { c: "#a78bfa", ic: "globe", l: "Sites ce mois-ci", v: `${euro(c.sites)}<span>€</span>`, p: `${c.nSites} paiement${c.nSites > 1 ? "s" : ""} d'abonnement` },
+    { c: "#22d3ee", ic: "nfc", l: "Cartes NFC ce mois-ci", v: `${euro(c.nfc)}<span>€</span>`, p: `${c.nNfc} commande${c.nNfc > 1 ? "s" : ""} payée${c.nNfc > 1 ? "s" : ""}` },
+    { c: "#34d399", ic: "repeat", l: "Revenu récurrent / mois", v: `${euro(mrr)}<span>€</span>`, p: `${rows.length} abonnement${rows.length > 1 ? "s" : ""} actif${rows.length > 1 ? "s" : ""} · ≈ ${euro(Math.round(mrr * 12))} € / an` },
+  ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong>${x.v}</strong><p>${x.p}</p></div>`).join("");
+  $("#caTotal").innerHTML = `12 derniers mois : <b>${euro(y12)} €</b>`;
+  const mx = Math.max(1, ...months.map(tot));
+  $("#caChart").innerHTML = months.map((k) => {
+    const g = get(k), t = g.sites + g.nfc;
+    return `<div class="ca-col ${k === cur ? "cur" : ""}" title="${monthLabel(k, true)} : ${euro(t)} € (sites ${euro(g.sites)} € · NFC ${euro(g.nfc)} €)">
+      <em>${t ? kEur(t) : ""}</em>
+      <div class="ca-bar"><div class="ca-stack" style="height:${(t / mx) * 100}%">${g.nfc ? `<i class="nfc" style="flex:${g.nfc}"></i>` : ""}${g.sites ? `<i class="sites" style="flex:${g.sites}"></i>` : ""}</div></div>
+      <span>${monthLabel(k)}</span></div>`;
+  }).join("");
+  $("#caLegend").innerHTML = `<span><i class="sw ca-s"></i>Sites · ${euro(s12)} €</span><span><i class="sw ca-n"></i>Cartes NFC · ${euro(n12)} €</span>`;
+}
 function renderStats() {
+  renderRevenue();
   const days = ui.statsPeriod === "all" ? Infinity : +ui.statsPeriod;
   const from = Date.now() - days * 86400000;
   const list = orders.filter((o) => o.createdAt.getTime() >= from);
@@ -2468,7 +2507,7 @@ function stripeUrl(o) {
     return u.href;
   } catch { return ""; }
 }
-const stripeReturnUrl = (o) => (o.suivi?.token ? suiviUrl(o.suivi.token) + "&paye=1" : "");
+const stripeReturnUrl = (o) => (o.suivi?.token ? suiviUrl(o.suivi.token) + "&paye=1&session_id={CHECKOUT_SESSION_ID}" : "");
 function payChip(o) {
   if (["annulee"].includes(o.statut)) return "";
   if (isPaid(o)) return o.statut === "terminee" ? "" : `<span class="pay-chip ok">${I("circle-check")} Payé</span>`;
@@ -2490,7 +2529,7 @@ function payBoxHTML(o) {
     ${paid ? `<div class="pay-done">${I("circle-check")} <span><b>Payé le ${fmtDay(new Date(p.at))}</b> · ${PAY_MOYENS[p.moyen] || ""} · tu peux mettre le site en ligne 🚀</span></div>
       <button class="link" data-pay-undo>Annuler (marquer comme non payé)</button>` : `
     <p class="pay-vis">${val ? `${I("eye")} <b>Maquette validée :</b> le client voit le paiement sur sa page.` : `${I("lock")} Le client verra le paiement <b>quand il validera la maquette</b>. Tu peux préparer le lien dès maintenant.`}</p>
-    ${p.declareAt ? `<div class="pay-alert">${I("bell-ring")} <span><b>Le client indique avoir payé en ligne</b> le ${fmtFull(new Date(p.declareAt))}. Vérifie dans ton tableau de bord Stripe, puis clique sur « En ligne (Stripe) » ci-dessous.</span></div>` : ""}
+    ${p.declareAt ? `<div class="pay-alert">${I("bell-ring")} <span><b>Le client a payé en ligne</b> le ${fmtFull(new Date(p.declareAt))} (il voit « Paiement accepté »). Vérifie dans ton tableau de bord Stripe, puis clique sur « En ligne (Stripe) » ci-dessous.</span></div>` : ""}
     ${p.choix === "surplace" ? `<div class="pay-alert soft">${I("wallet")} <span><b>Le client a choisi de payer sur place</b>${p.choixMoyen ? ` (${PAY_MOYENS[p.choixMoyen] || p.choixMoyen})` : ""} le ${fmtDay(new Date(p.choixAt))}. Contacte-le pour convenir du paiement.</span></div>` : ""}
     <div class="sv-sub">Lien de paiement Stripe</div>
     ${o.suivi?.token ? `<div class="act-row"><input class="inp" id="payLink" placeholder="https://buy.stripe.com/…" value="${esc(p.lien)}" /><button class="btn btn-primary btn-sm" data-pay-link>Enregistrer</button></div>
@@ -2499,7 +2538,7 @@ function payBoxHTML(o) {
         <li>Dans Stripe : <b>Liens de paiement</b> → <b>+ Nouveau</b>.</li>
         <li>Produit : « Site internet LGMA – ${esc(o.client.nom)} », prix <b>${f.recurrent}</b>, en <b>récurrent ${isAnnual(o) ? "annuel" : "mensuel"}</b>.</li>
         ${f.promo ? `<li>Code promo : dans Stripe, crée un coupon <b>−${f.promo.pct} %</b> d'une durée <b>« une fois »</b>, avec le code promotionnel <b>${esc(f.promo.code)}</b>, puis active <b>« Autoriser les codes promotionnels »</b> sur le lien. Le code sera déjà rempli pour le client.</li>` : ""}
-        <li>Onglet <b>Après le paiement</b> → « Ne pas afficher de page de confirmation » → rediriger vers :<div class="nfc-prog"><input class="inp" readonly value="${esc(ret)}" /><button class="icon-btn" data-pay-copyret title="Copier">${I("clipboard")}</button></div></li>
+        <li>Onglet <b>Après le paiement</b> → « Ne pas afficher de page de confirmation » → rediriger vers (copie-la telle quelle, avec <code>{CHECKOUT_SESSION_ID}</code>) :<div class="nfc-prog"><input class="inp" readonly value="${esc(ret)}" /><button class="icon-btn" data-pay-copyret title="Copier">${I("clipboard")}</button></div></li>
         <li><b>Créer le lien</b>, copie-le et colle-le ci-dessus. L'e-mail du client et sa référence sont ajoutés automatiquement.</li>
       </ol></details>`
       : `<p class="muted small">${I("info")} Crée d'abord la <b>page de suivi</b> (onglet Suivi) : c'est là que le client paiera.</p>`}
@@ -3081,6 +3120,7 @@ function onVentes(list) {
   if ($("#badgeVentes")) $("#badgeVentes").textContent = n || "";
   if ($("#setVentesState")) $("#setVentesState").textContent = n ? `${n} commande${n > 1 ? "s" : ""} à traiter` : "Cartes achetées sur la boutique";
   if (ui.view === "ventes") renderVentes();
+  if (ui.view === "stats") renderRevenue();
   renderInbox();
 }
 function venteInboxItems() {
