@@ -748,8 +748,8 @@
       const amount = `<div class="pay-amt"><b>${euro(p.montant)} €</b><span><strong>${esc(p.quoi)}</strong>${p.promo ? ` · code ${esc(p.promo.code)} −${p.promo.pct} % inclus` : ""}<br>${esc(p.ensuite)}, sans frais supplémentaires</span></div>`;
       if (st === "paye") return `<section class="card act-card pay-card ok" id="paiement"><h2><span class="hic green">${I("circle-check")}</span>Paiement reçu, merci !</h2>
         ${doneHTML(`${euro(p.montant)} € réglés ${PAY_LABEL[p.moyen] || ""}`, `Le ${day(p.at)}. On s'occupe de mettre votre site en ligne très vite 🚀`)}</section>`;
-      if (st === "verif") return `<section class="card act-card pay-card" id="paiement"><h2><span class="hic green">${I("credit-card")}</span>Merci pour votre paiement !</h2>
-        ${doneHTML("Paiement en cours de vérification", "Dès qu'on l'a confirmé de notre côté, on met votre site en ligne. Vous serez prévenu ici.", true)}</section>`;
+      if (st === "verif") return `<section class="card act-card pay-card ok" id="paiement"><h2><span class="hic green">${I("circle-check")}</span>Paiement accepté, merci !</h2>
+        ${doneHTML(`${euro(p.montant)} € réglés en ligne ✅`, "Merci pour votre confiance ! On met votre site en ligne très vite 🚀 Vous serez prévenu ici dès qu'il est en ligne.")}</section>`;
       if (st === "surplace") {
         const m = p.choixMoyen || local.surplace;
         return `<section class="card act-card pay-card" id="paiement"><h2><span class="hic amber">${I("wallet")}</span>Paiement sur place prévu</h2>
@@ -790,7 +790,7 @@
         out.push({ id: "contenus", t: "Envoyer vos contenus", s: recu ? "Bien reçus, merci !" : "Logo, photos, horaires, tarifs…", done: !!recu });
         const vs = validationState(d), { last } = latestMaq(d);
         if (isLaunched(d)) out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
-        if (payVisible(d)) { const ps = payState(d); out.push({ id: "pay", t: `Régler votre ${d.paiement.quoi}`, s: ps === "paye" ? "Paiement reçu, merci !" : ps === "verif" ? "Paiement en cours de vérification" : ps === "surplace" ? "Paiement sur place prévu : on vous contacte" : `${euro(d.paiement.montant)} € · en ligne ou sur place`, done: ps !== "choix" }); }
+        if (payVisible(d)) { const ps = payState(d); out.push({ id: "pay", t: `Régler votre ${d.paiement.quoi}`, s: ps === "paye" ? "Paiement reçu, merci !" : ps === "verif" ? "Paiement accepté, merci !" : ps === "surplace" ? "Paiement sur place prévu : on vous contacte" : `${euro(d.paiement.montant)} € · en ligne ou sur place`, done: ps !== "choix" }); }
         out.push({ id: "valid", t: "Valider la maquette", s: at("validee") ? "Validée, merci !" : !last ? "Dès qu'elle sera prête" : vs?.answered ? (vs.answered.decision === "ok" ? "Validée, merci !" : "Retours envoyés, nouvelle version en préparation") : "Elle vous attend !", done: !!(at("validee") || vs?.answered), wait: !last });
       } else {
         out.push({ id: "avis", t: "Laisser un avis", s: d.avisDonne || local.avis ? "Merci pour votre avis !" : "30 secondes, ça nous aide énormément", done: !!(d.avisDonne || local.avis) });
@@ -1203,8 +1203,9 @@
         ] };
     }
 
-    // Retour de Stripe après paiement (…&paye=1)
-    if (params.get("paye") === "1") {
+    // Retour de Stripe après paiement (…&paye=1&session_id=cs_…) : Stripe ne renvoie ici qu'après un paiement accepté.
+    // Sans le vrai identifiant de paiement Stripe, on n'affiche rien (impossible de faire apparaître « Paiement accepté » à la main).
+    if (params.get("paye") === "1" && /^cs_(live|test)_[A-Za-z0-9_]{6,}$/.test(params.get("session_id") || "")) {
       local.payDeclared = Date.now(); saveLocal(); ui.tab = "afaire"; ui.payReturn = true;
       try { history.replaceState(null, "", location.pathname + "?c=" + token + "#afaire"); } catch {}
     }
