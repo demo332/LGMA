@@ -339,6 +339,7 @@
         <p class="set-title">Sécurité</p>
         <div class="set-group">
           <button class="set-row js-sec" id="setSec"><span class="set-ic" data-ico="shield-check"></span><span class="set-main"><b>Double authentification (A2F)</b><small id="setSecState">—</small></span><span class="set-go" data-ico="chevron-right"></span></button>
+          <button class="set-row" data-goto="journal"><span class="set-ic" data-ico="history"></span><span class="set-main"><b>Journal des connexions</b><small id="setJournalState">Appareils et tentatives refusées</small></span><span class="set-go" data-ico="chevron-right"></span></button>
         </div>
         <p class="set-title">Appli & données</p>
         <div class="set-group">
@@ -355,6 +356,20 @@
           <a class="set-row" href="index.html"><span class="set-ic" data-ico="globe"></span><span class="set-main"><b>Voir le site</b><small>lgma-services.com</small></span><span class="set-go" data-ico="chevron-right"></span></a>
         </div>
         <button class="btn btn-danger btn-block set-logout js-logout"><span data-ico="log-out"></span> Se déconnecter</button>
+      </section>
+
+      <!-- JOURNAL DES CONNEXIONS -->
+      <section class="view" id="view-journal" hidden>
+        <div class="kpis kpis-3" id="journalKpis"></div>
+        <div class="panel">
+          <div class="panel-head"><h3><span data-ico="smartphone"></span> Appareils connectés au panel</h3></div>
+          <div id="journalDevices"></div>
+        </div>
+        <div class="panel" style="margin-top:16px">
+          <div class="panel-head"><h3><span data-ico="history"></span> Historique</h3><button class="btn btn-ghost btn-sm" id="journalClear"><span data-ico="trash-2"></span> Effacer</button></div>
+          <div id="journalList"></div>
+        </div>
+        <p class="muted small" style="margin-top:12px">Un appareil inconnu ? Change tout de suite ton mot de passe (Firebase → Authentication) et vérifie ta double authentification. Ton code A2F reste la vraie protection : sans lui, personne ne peut entrer, même avec ton mot de passe.</p>
       </section>
 
       <!-- CORBEILLE -->
