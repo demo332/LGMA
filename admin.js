@@ -178,6 +178,21 @@ async function firebaseApi() {
       unsub?.(); unsubR?.(); unsubC?.(); return auth.signOut(a);
     },
     setPresence: (on) => fs.setDoc(fs.doc(db, "presence", "admin"), { enLigne: on, vu: fs.serverTimestamp() }),
+    // Journal des connexions (admin) et tentatives refusées (écrites avant la connexion)
+    logConnexion: (d) => fs.addDoc(fs.collection(db, "connexions"), { ...d, at: fs.serverTimestamp() }),
+    logTentative: (d) => fs.addDoc(fs.collection(db, "tentatives"), { ...d, at: fs.serverTimestamp() }),
+    listenJournal(cb) {
+      const map = (snap, kind) => snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, kind, at: ms(x.at) }; });
+      let C = [], T = [];
+      fs.onSnapshot(fs.query(fs.collection(db, "connexions"), fs.orderBy("at", "desc"), fs.limit(60)), (s) => { C = map(s, "connexion"); cb(C, T); }, (e) => console.warn("journal :", e.code));
+      fs.onSnapshot(fs.query(fs.collection(db, "tentatives"), fs.orderBy("at", "desc"), fs.limit(40)), (s) => { T = map(s, "tentative"); cb(C, T); }, (e) => console.warn("tentatives :", e.code));
+    },
+    clearJournal: async () => {
+      for (const col of ["connexions", "tentatives"]) {
+        const snap = await fs.getDocs(fs.query(fs.collection(db, col), fs.limit(400)));
+        await Promise.all(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+      }
+    },
     listen(onData, onError) {
       const q = fs.query(fs.collection(db, "commandes"), fs.orderBy("createdAt", "desc"));
       unsub = fs.onSnapshot(q, (snap) => onData(snap.docs.map((d) => normalize(d.id, d.data()))), onError);
@@ -414,6 +429,19 @@ function demoApi() {
     async delNfcChat(id) { const d = window.__demoNfcChat; d.chats.splice(d.chats.findIndex((c) => c.id === id), 1); d.emitC(); },
     async delCarte(id) { const st = window.__cartes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.slice()); },
     async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
+    async logConnexion() {}, async logTentative() {},
+    listenJournal(cb) {
+      const N = Date.now(), H = 3600e3, me = deviceInfo();
+      const C = [
+        { id: "c1", kind: "connexion", type: "connexion", at: N - .2 * H, ...me },
+        { id: "c2", kind: "connexion", type: "ouverture", at: N - 26 * H, deviceId: "demoPhone0001", appareil: "Safari · iPhone", navigateur: "Safari", os: "iPhone", mobile: true, ecran: "390×844", fuseau: "Europe/Paris", langue: "fr-FR" },
+        { id: "c3", kind: "connexion", type: "connexion", at: N - 3 * 24 * H, deviceId: "demoPhone0001", appareil: "Safari · iPhone", navigateur: "Safari", os: "iPhone", mobile: true, ecran: "390×844", fuseau: "Europe/Paris", langue: "fr-FR" },
+        { id: "c4", kind: "connexion", type: "connexion", at: N - 9 * 24 * H, ...me },
+      ];
+      const T = [{ id: "t1", kind: "tentative", motif: "mdp", email: "admin@exemple.fr", at: N - 2 * 24 * H, deviceId: "inconnu00001", appareil: "Chrome · Android" }];
+      setTimeout(() => cb(C, T), 150);
+    },
+    async clearJournal() {},
     listenVentes(cb) {
       const N = Date.now(), H = 3600e3;
       const st = (window.__ventes = { cb, list: [
@@ -510,10 +538,12 @@ $("#loginForm").addEventListener("submit", async (e) => {
   btn.disabled = true; btn.textContent = "Connexion…";
   $("#loginError").textContent = "";
   try {
+    justLoggedIn = true;
     const r = await api.login($("#loginEmail").value.trim(), $("#loginPass").value);
     if (r && r.mfa) { pendingMfa = r; showCodeStep(true); }
   } catch (err) {
     $("#loginError").textContent = LOGIN_ERRORS[err.code] || "Connexion impossible.";
+    if (/password|credential|user-not-found|too-many/.test(err.code || "")) logTentative("mdp", $("#loginEmail").value.trim());
   }
   btn.disabled = false; btn.textContent = "Se connecter";
 });
@@ -523,8 +553,8 @@ $("#codeForm").addEventListener("submit", async (e) => {
   if (code.length !== 6) { $("#codeError").textContent = "Le code fait 6 chiffres."; return; }
   const btn = $("#codeBtn");
   btn.disabled = true; btn.textContent = "Vérification…";
-  try { await pendingMfa.verify(code); pendingMfa = null; $("#loginCode").value = ""; }
-  catch (err) { $("#codeError").textContent = LOGIN_ERRORS[err.code] || "Code refusé. Réessaie."; $("#loginCode").select(); if (err.code === "auth/totp-challenge-timeout") { showCodeStep(false); $("#loginError").textContent = LOGIN_ERRORS[err.code]; } }
+  try { justLoggedIn = true; await pendingMfa.verify(code); pendingMfa = null; $("#loginCode").value = ""; }
+  catch (err) { justLoggedIn = false; if (/verification-code|invalid/.test(err.code || "")) logTentative("code", $("#loginEmail").value.trim()); $("#codeError").textContent = LOGIN_ERRORS[err.code] || "Code refusé. Réessaie."; $("#loginCode").select(); if (err.code === "auth/totp-challenge-timeout") { showCodeStep(false); $("#loginError").textContent = LOGIN_ERRORS[err.code]; } }
   btn.disabled = false; btn.textContent = "Vérifier";
 });
 $("#loginCode").addEventListener("input", (e) => {
@@ -549,6 +579,8 @@ document.addEventListener("visibilitychange", () => { if (presTimer && document.
 function startApp(user) {
   showCodeStep(false);
   startPresence();
+  if (!api.demo) logConnexion(user);
+  api.listenJournal?.(onJournal);
   $("#loginView").hidden = true;
   updateSecurityBadge();
   $("#appView").hidden = false;
@@ -632,13 +664,14 @@ function ding() {
 /* =========================================================
    NAVIGATION
    ========================================================= */
-const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "nfcchat", "ventes", "promos", "nfc", "stats", "trash", "settings"];
+const VIEWS = ["overview", "list", "kanban", "agenda", "clients", "requests", "chat", "nfcchat", "ventes", "promos", "nfc", "stats", "trash", "settings", "journal"];
 const TITLES = {
   overview: ["Vue d'ensemble", "Ce qu'il faut savoir en un coup d'œil"],
   list: ["Commandes", "Toutes les demandes reçues"],
   kanban: ["Suivi des commandes", "De la demande au site livré"],
   clients: ["Clients actifs", "Abonnements et paiements mensuels"],
   nfcchat: ["Support NFC", "Les demandes de tes clients à propos de leurs cartes NFC"],
+  journal: ["Journal des connexions", "Qui s'est connecté au panel, depuis quel appareil, et les tentatives refusées"],
   ventes: ["Ventes NFC", "Les cartes achetées sur la boutique : paiement, configuration et envoi"],
   nfc: ["Cartes NFC", "Un scan = le client arrive directement sur la page d'avis Google"],
   promos: ["Codes promo", "Une réduction sur le 1er mois, pour les clients au paiement mensuel"],
@@ -759,6 +792,7 @@ function renderAll() {
   if (ui.view === "promos") renderPromos();
   if (ui.view === "nfcchat") renderNfcChat();
   if (ui.view === "ventes") renderVentes();
+  if (ui.view === "journal") renderJournal();
   if (ui.view === "nfc" && !(document.activeElement && document.activeElement.closest?.("#view-nfc") && document.activeElement.id !== "nfcSearch")) renderNfc();
   if (ui.view === "clients") renderClients();
   if (ui.view === "requests" && !(document.activeElement?.id || "").startsWith("rep-")) renderRequests();
@@ -2142,11 +2176,12 @@ function inboxItems(all = false) {
   if (typeof chatInboxItems === "function") out.push(...chatInboxItems());
   if (typeof nfcChatInboxItems === "function") out.push(...nfcChatInboxItems());
   if (typeof venteInboxItems === "function") out.push(...venteInboxItems());
+  if (typeof journalInboxItems === "function") out.push(...journalInboxItems());
   out.push(...payInboxItems());
   return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
 }
 function inboxRowHTML(x) {
-  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.vente ? `data-vente-go="${x.vente}"` : x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
+  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.journal ? `data-goto="journal"` : x.vente ? `data-vente-go="${x.vente}"` : x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
     <span class="ibx-ic" style="--c:${x.c}">${I(x.ic)}</span>
     <div class="prio-main"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
     <div class="ibx-btns">
@@ -3037,6 +3072,94 @@ document.addEventListener("click", async (e) => {
     if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore sur la corbeille pour supprimer le code"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
     api.delPromo(del.dataset.promoDel).then(() => toast("Code supprimé")).catch(() => toast("Suppression impossible"));
   }
+});
+
+/* =========================================================
+   JOURNAL DES CONNEXIONS
+   Chaque connexion (mot de passe + code) et chaque réouverture du panel est notée avec l'appareil.
+   Les tentatives refusées (mauvais mot de passe ou mauvais code) aussi.
+   ========================================================= */
+let justLoggedIn = false;
+let journalC = [], journalT = [], journalLoaded = false;
+function deviceId() {
+  try { let id = localStorage.getItem("lgma_device_id"); if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); localStorage.setItem("lgma_device_id", id); } return id; }
+  catch { return "inconnu"; }
+}
+function deviceInfo() {
+  const ua = navigator.userAgent || "";
+  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox\/|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navigateur";
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "Autre";
+  const mobile = /iPhone|Android.*Mobile|Mobile/.test(ua) && os !== "iPad";
+  let fuseau = ""; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  return { deviceId: deviceId(), appareil: `${nav} · ${os}`, navigateur: nav, os, mobile, ecran: `${screen.width}×${screen.height}`, langue: (navigator.language || "").slice(0, 12), fuseau: fuseau.slice(0, 40) };
+}
+function logConnexion(user) {
+  // une vraie connexion (mot de passe + code) est toujours notée ; une réouverture du panel, au plus une fois toutes les 6 h par appareil
+  const type = justLoggedIn ? "connexion" : "ouverture";
+  justLoggedIn = false;
+  if (type === "ouverture") {
+    try { const last = +localStorage.getItem("lgma_last_open") || 0; if (Date.now() - last < 6 * 3600e3) return; } catch {}
+  }
+  try { localStorage.setItem("lgma_last_open", String(Date.now())); } catch {}
+  api.logConnexion?.({ type, email: String(user.email || "").slice(0, 120), ...deviceInfo() }).catch((e) => console.warn("journal :", e.code || e));
+}
+function logTentative(motif, email) {
+  const d = deviceInfo();
+  api?.logTentative?.({ motif, email: String(email || "").slice(0, 120), deviceId: d.deviceId, appareil: d.appareil }).catch(() => {});
+}
+function onJournal(C, T) {
+  journalC = C; journalT = T; journalLoaded = true;
+  const nv = journalNewDevices();
+  if ($("#setJournalState")) $("#setJournalState").textContent = nv.length ? `${nv.length} nouvel appareil à vérifier` : journalT.filter((t) => Date.now() - t.at < 864e5).length ? "Tentatives refusées aujourd'hui" : (C[0] ? `Dernière connexion ${ago(new Date(C[0].at))}` : "Aucune connexion notée");
+  if (ui.view === "journal") renderJournal();
+  renderInbox();
+}
+// appareils vus pour la première fois ces 7 derniers jours, autres que celui-ci
+function journalNewDevices() {
+  const first = {};
+  [...journalC].sort((a, b) => a.at - b.at).forEach((c) => { if (!(c.deviceId in first)) first[c.deviceId] = c; });
+  let okList = []; try { okList = JSON.parse(localStorage.getItem("lgma_devices_ok") || "[]"); } catch {}
+  return Object.values(first).filter((c) => c.deviceId !== deviceId() && Date.now() - c.at < 7 * 864e5 && !okList.includes(c.deviceId));
+}
+function journalInboxItems() {
+  const out = journalNewDevices().map((c) => ({ key: `jnew:${c.deviceId}`, p: 0, ic: "shield-alert", c: "#f87171", t: `Connexion depuis un nouvel appareil`, s: `${c.appareil} · ${fmtFull(new Date(c.at))}. Si ce n'est pas toi, change ton mot de passe.`, journal: 1 }));
+  const recent = journalT.filter((t) => Date.now() - t.at < 864e5);
+  if (recent.length >= 3) out.push({ key: `jtent:${recent[0].id}`, p: 1, ic: "lock", c: "#fbbf24", t: `${recent.length} tentatives de connexion refusées`, s: `Ces dernières 24 h · dernière ${ago(new Date(recent[0].at))}`, journal: 1 });
+  return out;
+}
+function renderJournal() {
+  if (!$("#journalList")) return;
+  if (!journalLoaded) { $("#journalList").innerHTML = `<div class="empty-state">Chargement…</div>`; return; }
+  const me = deviceId(), nv = new Set(journalNewDevices().map((c) => c.deviceId));
+  const devices = {}; journalC.forEach((c) => { (devices[c.deviceId] ||= { ...c, n: 0, last: 0, first: Infinity }); const d = devices[c.deviceId]; d.n++; d.last = Math.max(d.last, c.at); d.first = Math.min(d.first, c.at); });
+  const dl = Object.values(devices).sort((a, b) => b.last - a.last);
+  const t24 = journalT.filter((t) => Date.now() - t.at < 864e5).length;
+  $("#journalKpis").innerHTML = [
+    { c: "#34d399", ic: "log-in", l: "Dernière connexion", v: journalC[0] ? ago(new Date(journalC[0].at)) : "—", p: journalC[0] ? esc(journalC[0].appareil) : "" },
+    { c: "#a78bfa", ic: "smartphone", l: "Appareils utilisés", v: dl.length, p: nv.size ? `<b style="color:#fca5a5">${nv.size} nouveau${nv.size > 1 ? "x" : ""} à vérifier</b>` : "Aucun appareil inconnu" },
+    { c: t24 ? "#fbbf24" : "#22d3ee", ic: "lock", l: "Refusées (24 h)", v: t24, p: `${journalT.length} au total` },
+  ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong style="font-size:${String(x.v).length > 6 ? "22px" : ""}">${x.v}</strong><p>${x.p}</p></div>`).join("");
+  $("#journalDevices").innerHTML = dl.length ? dl.map((d) => `<div class="jdev ${d.deviceId === me ? "me" : ""} ${nv.has(d.deviceId) ? "new" : ""}">
+      <span class="jdev-ic">${I(d.mobile ? "smartphone" : "monitor")}</span>
+      <div class="prio-main"><b>${esc(d.appareil)} ${d.deviceId === me ? `<em class="jtag ok">Cet appareil</em>` : ""}${nv.has(d.deviceId) ? `<em class="jtag bad">Nouveau</em>` : ""}</b><small>${d.n} connexion${d.n > 1 ? "s" : ""} · dernière ${ago(new Date(d.last))} · écran ${esc(d.ecran || "?")}${d.fuseau ? ` · ${esc(d.fuseau)}` : ""}</small></div>
+      ${nv.has(d.deviceId) ? `<button class="btn btn-ghost btn-sm" data-jok="${esc(d.deviceId)}">${I("check")} C'est moi</button>` : ""}
+    </div>`).join("") : empty("monitor", "Aucune connexion notée pour l'instant.");
+  const rows = [...journalC.map((c) => ({ ...c })), ...journalT.map((t) => ({ ...t }))].sort((a, b) => b.at - a.at).slice(0, 60);
+  $("#journalList").innerHTML = rows.length ? rows.map((r) => {
+    const tent = r.kind === "tentative";
+    const label = tent ? (r.motif === "code" ? "Code A2F refusé" : "Mot de passe refusé") : r.type === "ouverture" ? "Panel rouvert (déjà connecté)" : "Connexion (mot de passe + code)";
+    return `<div class="jrow ${tent ? "bad" : ""}">
+      <span class="jrow-ic">${I(tent ? "shield-x" : r.type === "ouverture" ? "rotate-ccw" : "log-in")}</span>
+      <div class="prio-main"><b>${label}</b><small>${esc(r.appareil || "Appareil inconnu")}${r.deviceId === me ? " · cet appareil" : ""}${tent && r.email ? ` · ${esc(r.email)}` : ""}</small></div>
+      <span class="jrow-at">${fmtFull(new Date(r.at))}</span>
+    </div>`;
+  }).join("") : empty("shield-check", "Rien à signaler.");
+}
+document.addEventListener("click", (e) => {
+  const ok = e.target.closest("[data-jok]");
+  if (ok) { try { const l = JSON.parse(localStorage.getItem("lgma_devices_ok") || "[]"); l.push(ok.dataset.jok); localStorage.setItem("lgma_devices_ok", JSON.stringify(l)); } catch {} toast("Appareil marqué comme le tien"); renderJournal(); renderInbox(); onJournal(journalC, journalT); return; }
+  const cl = e.target.closest("#journalClear");
+  if (cl) { if (!sureClick(cl, "Clique encore pour effacer tout l'historique")) return; api.clearJournal?.().then(() => toast("Historique effacé")).catch(() => toast("Effacement impossible")); }
 });
 
 /* =========================================================
