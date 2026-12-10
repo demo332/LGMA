@@ -1277,3 +1277,23 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .sw.ca-s { background: #8b5cf6; } .sw.ca-n { background: #22d3ee; }
 @media (max-width: 760px) { .ca-chart { gap: 3px; height: 180px; } .ca-col em { font-size: 9px; } .ca-col span { font-size: 9px; } }
 .ca-panel .panel-head { flex-wrap: wrap; gap: 6px 12px; } .ca-total { white-space: nowrap; }
+
+/* ===== Journal des connexions ===== */
+.jdev, .jrow { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.jdev:last-child, .jrow:last-child { border-bottom: 0; }
+.jdev-ic, .jrow-ic { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: rgba(167,139,250,.12); color: #c4b5fd; }
+.jdev-ic svg, .jrow-ic svg { width: 18px; height: 18px; }
+.jdev .prio-main, .jrow .prio-main { flex: 1; min-width: 0; }
+.jdev .prio-main small, .jrow .prio-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jdev.me .jdev-ic { background: rgba(52,211,153,.13); color: #6ee7b7; }
+.jdev.new { background: rgba(248,113,113,.06); border-radius: 12px; padding-inline: 10px; }
+.jdev.new .jdev-ic { background: rgba(248,113,113,.15); color: #fca5a5; }
+.jtag { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+.jtag.ok { color: #6ee7b7; background: rgba(52,211,153,.12); }
+.jtag.bad { color: #fca5a5; background: rgba(248,113,113,.14); }
+.jrow.bad .jrow-ic { background: rgba(251,191,36,.12); color: #fcd34d; }
+.jrow-at { flex: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 760px) { .jrow { flex-wrap: wrap; } .jrow-at { width: 100%; padding-left: 50px; margin-top: -6px; } }
+.jdev .prio-main b, .jdev .prio-main small, .jrow .prio-main b, .jrow .prio-main small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
+@media (max-width: 760px) { .jdev { flex-wrap: wrap; } .jdev .btn { margin-left: 50px; } }
+@media (max-width: 760px) { .jdev .prio-main { flex: 1 1 calc(100% - 60px); } }
