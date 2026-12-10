@@ -304,6 +304,14 @@
 
       <!-- STATISTIQUES -->
       <section class="view" id="view-stats" hidden>
+        <div class="panel ca-panel">
+          <div class="panel-head"><h3><span data-ico="wallet"></span> Chiffre d'affaires</h3><span class="ca-total" id="caTotal"></span></div>
+          <div class="kpis kpis-4" id="caKpis"></div>
+          <div class="ca-chart" id="caChart"></div>
+          <div class="legend-inline ca-legend" id="caLegend"></div>
+          <p class="muted small" style="margin-top:8px">Argent réellement encaissé : factures d'abonnement payées + ventes de cartes NFC vérifiées. Un abonnement annuel compte en entier le mois où il est payé.</p>
+        </div>
+        <p class="set-title" style="margin:6px 0 10px">Activité</p>
         <div class="period" id="statsPeriod">
           <button data-period="30">30 jours</button><button data-period="90">3 mois</button><button data-period="365" class="on">12 mois</button><button data-period="all">Depuis le début</button>
         </div>
