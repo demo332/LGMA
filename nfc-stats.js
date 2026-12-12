@@ -86,7 +86,7 @@
         <div class="ns-k main"><small>${c.now}</small><b>${c.cur}</b><span>scan${c.cur > 1 ? "s" : ""}</span><em class="ns-trend ${c.trend}">${c.trend === "up" ? "▲" : c.trend === "down" ? "▼" : c.trend === "new" ? "✦" : "="} ${c.badge}</em><p>${c.txt}</p></div>
         <div class="ns-k"><small>${c.before.replace(/^./, (x) => x.toUpperCase())}</small><b>${c.prev}</b><span>scan${c.prev > 1 ? "s" : ""}</span></div>
         <div class="ns-k"><small>Sur les ${span}</small><b>${tot}</b><span>scan${tot > 1 ? "s" : ""}</span></div>
-        <div class="ns-k"><small>Depuis le début</small><b>${carte.scans || 0}</b><span>${best.n ? `record : ${best.n} (${best.full})` : "scans au total"}</span></div>
+        <div class="ns-k"><small>Depuis le début</small><b>${carte.scans || 0}</b><span>${best.n ? `pic récent : ${best.n} (${best.full})` : "scans au total"}</span></div>
       </div>
       <div class="ns-chart">${chart(b, opts)}</div>
     </div>`;
