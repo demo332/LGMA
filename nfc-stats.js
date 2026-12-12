@@ -67,7 +67,7 @@
     const grid = [0, 1, 2, 3, 4].map((k) => `<line x1="${L}" x2="${W - R}" y1="${Y(k * step)}" y2="${Y(k * step)}" stroke="rgba(255,255,255,.07)"/><text x="${L - 8}" y="${Y(k * step) + 4}" text-anchor="end" font-size="11" fill="#8b8ba3">${k * step}</text>`).join("");
     const every = narrow ? (b.length > 12 ? 4 : 3) : b.length > 12 ? 2 : 1;
     const labels = b.map((x, i) => (i % every === (b.length - 1) % every ? `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${i === b.length - 1 ? "#d9f99d" : "#8b8ba3"}" ${i === b.length - 1 ? 'font-weight="700"' : ""}>${x.label}</text>` : "")).join("");
-    const dots = pts.map((p, i) => `<g class="pt"><circle cx="${p[0]}" cy="${p[1]}" r="${i === b.length - 1 ? 5.5 : 3.5}" fill="${i === b.length - 1 ? "#c6ff3d" : "#0d0d16"}" stroke="#c6ff3d" stroke-width="2"/><circle cx="${p[0]}" cy="${p[1]}" r="16" fill="transparent"><title>${b[i].n} scan${b[i].n > 1 ? "s" : ""} · ${b[i].full}</title></circle></g>`).join("");
+    const dots = pts.map((p, i) => `<g class="pt" data-tip-n="${b[i].n}" data-tip-l="${b[i].full}"><circle cx="${p[0]}" cy="${p[1]}" r="${i === b.length - 1 ? 5.5 : 3.5}" fill="${i === b.length - 1 ? "#c6ff3d" : "#0d0d16"}" stroke="#c6ff3d" stroke-width="2"/><circle cx="${p[0]}" cy="${p[1]}" r="${narrow ? 14 : 18}" fill="transparent" style="cursor:pointer"/></g>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" class="nfc-chart" role="img" aria-label="Évolution des scans" preserveAspectRatio="none" style="width:100%;height:auto;display:block">
       <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6ff3d" stop-opacity=".35"/><stop offset="1" stop-color="#c6ff3d" stop-opacity="0"/></linearGradient>
       <linearGradient id="${id}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset=".6" stop-color="#22d3ee"/><stop offset="1" stop-color="#c6ff3d"/></linearGradient></defs>
@@ -91,6 +91,48 @@
       <div class="ns-chart">${chart(b, opts)}</div>
     </div>`;
   }
+  // Les 10 derniers scans, avec date et heure (heure de Paris)
+  function lastScans(carte, n = 10) {
+    const d = carte.derniers || {};
+    return Object.values(d).map((v) => (typeof v === "number" ? v : Date.parse(v))).filter((v) => v > 0).sort((a, b) => b - a).slice(0, n);
+  }
+  function history(carte) {
+    const list = lastScans(carte);
+    const fmt = (ms) => {
+      const d = new Date(ms), today = new Date(), y = new Date(Date.now() - DAY);
+      const same = (a, b) => a.toLocaleDateString("fr-FR") === b.toLocaleDateString("fr-FR");
+      const day = same(d, today) ? "Aujourd'hui" : same(d, y) ? "Hier" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }).replace(/^./, (c) => c.toUpperCase());
+      return [day, d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })];
+    };
+    return `<section class="ns-hist">
+      <h3>🕒 Historique des scans <small>les ${list.length > 1 ? list.length + " derniers" : "derniers"}</small></h3>
+      ${list.length ? `<ol>${list.map((ms, i) => { const [d, h] = fmt(ms); return `<li class="${i === 0 ? "last" : ""}"><i></i><span>${d}</span><b>${h}</b>${i === 0 ? "<em>Dernier</em>" : ""}</li>`; }).join("")}</ol>`
+        : `<p>Les prochains scans apparaîtront ici, avec la date et l'heure.</p>`}
+    </section>`;
+  }
+  // Info-bulle sur les points du graphique (souris et doigt)
+  let tip = null;
+  function showTip(g) {
+    if (!tip) { tip = document.createElement("div"); tip.className = "ns-tip"; document.body.appendChild(tip); }
+    const n = +g.dataset.tipN;
+    tip.innerHTML = `<b>${n} scan${n > 1 ? "s" : ""}</b><span>${g.dataset.tipL}</span>`;
+    const r = g.querySelector("circle").getBoundingClientRect();
+    tip.style.display = "block";
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+    const yTop = r.top - h - 10;
+    tip.style.left = x + window.scrollX + "px";
+    tip.style.top = (yTop < 8 ? r.bottom + 10 : yTop) + window.scrollY + "px";
+    document.querySelectorAll(".nfc-chart .pt.on").forEach((e) => e.classList.remove("on")); g.classList.add("on");
+  }
+  function hideTip() { if (tip) tip.style.display = "none"; document.querySelectorAll(".nfc-chart .pt.on").forEach((e) => e.classList.remove("on")); }
+  if (!window.__nsTip) {
+    window.__nsTip = true;
+    document.addEventListener("pointerover", (e) => { const g = e.target.closest && e.target.closest(".nfc-chart .pt"); if (g && e.pointerType === "mouse") showTip(g); });
+    document.addEventListener("pointerout", (e) => { const g = e.target.closest && e.target.closest(".nfc-chart .pt"); if (g && e.pointerType === "mouse" && !g.contains(e.relatedTarget)) hideTip(); });
+    document.addEventListener("click", (e) => { const g = e.target.closest && e.target.closest(".nfc-chart .pt"); if (g) showTip(g); else hideTip(); });
+    window.addEventListener("scroll", hideTip, { passive: true });
+  }
   const CSS = `
   .ns-tabs{display:inline-grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);margin-bottom:14px}
   .ns-tabs button{font:inherit;font-size:13.5px;font-weight:700;padding:8px 16px;border-radius:9px;border:0;background:none;color:#9a9ab0;cursor:pointer;transition:.15s}
@@ -105,8 +147,22 @@
   .ns-trend{display:inline-block;margin-left:6px;font-style:normal;font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:999px;vertical-align:6px}
   .ns-trend.up{color:#052e1c;background:#34d399}.ns-trend.down{color:#fff;background:#f87171}.ns-trend.same{color:#cfcfe0;background:rgba(255,255,255,.1)}.ns-trend.new{color:#0a0a0f;background:#c6ff3d}
   .ns-chart{padding:10px 6px 4px;border-radius:14px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06)}
-  .nfc-chart .pt:hover circle:first-child{r:6}
+  .nfc-chart .pt:hover circle:first-child,.nfc-chart .pt.on circle:first-child{r:7;fill:#c6ff3d}
+  .ns-tip{position:absolute;z-index:9999;display:none;pointer-events:none;padding:9px 13px;border-radius:12px;background:#f2f2f7;color:#0a0a0f;box-shadow:0 12px 30px -8px rgba(0,0,0,.6);text-align:center;white-space:nowrap}
+  .ns-tip b{display:block;font-size:15px;font-weight:800}.ns-tip span{font-size:12px;color:#4b4b5e;font-weight:600}
+  .ns-hist{margin-top:16px;padding:20px;border-radius:22px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035)}
+  .ns-hist h3{font-size:19px;letter-spacing:-.02em;margin-bottom:12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .ns-hist h3 small{font-size:12.5px;color:#9a9ab0;font-weight:700}
+  .ns-hist ol{list-style:none;margin:0;padding:0}
+  .ns-hist li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14.5px}
+  .ns-hist li:last-child{border-bottom:0}
+  .ns-hist li i{width:9px;height:9px;border-radius:50%;background:rgba(198,255,61,.45);flex:none}
+  .ns-hist li span{color:#cfcfe0;font-weight:600}
+  .ns-hist li b{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
+  .ns-hist li em{font-style:normal;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;color:#0a0a0f;background:#c6ff3d}
+  .ns-hist li.last i{background:#c6ff3d;box-shadow:0 0 0 4px rgba(198,255,61,.18)}
+  .ns-hist p{font-size:14px;color:#9a9ab0}
   @media(max-width:760px){.ns-kpis{grid-template-columns:1fr 1fr}.ns-k.main{grid-column:1/-1}.ns-tabs{display:grid;width:100%}}`;
   if (!document.getElementById("nsCss")) { const st = document.createElement("style"); st.id = "nsCss"; st.textContent = CSS; document.head.appendChild(st); }
-  window.NfcStats = { buckets, compare, chart, block, keyOf };
+  window.NfcStats = { buckets, compare, chart, block, keyOf, history, lastScans };
 })();
