@@ -2826,6 +2826,7 @@ function nfcDetailHTML(c) {
   const t = c.suiviToken;
   return `<div class="nfc-detail">
     ${typeof NfcStats !== "undefined" ? NfcStats.block(c, ui.nfcPeriod || "jour", { h: 200 }) : ""}
+    ${typeof NfcStats !== "undefined" && NfcStats.history ? NfcStats.history(c) : ""}
     <div class="nfc-suivi">
       <div class="nfc-suivi-t">${I("eye")} <b>Adresse de suivi pour ton client</b> <span class="muted small">Il voit ces mêmes statistiques (jour, semaine, mois), en direct.</span></div>
       ${t ? `<div class="nfc-prog"><input class="inp" readonly value="${esc(nfcStatsUrl(t))}" /><button class="icon-btn" data-nfc-scopy="${esc(t)}" title="Copier">${I("clipboard")}</button><a class="icon-btn" href="${esc(nfcStatsUrl(t))}" target="_blank" rel="noopener" title="Ouvrir">${I("external-link")}</a></div>
