@@ -218,6 +218,7 @@
         ${shown ? `
         ${cartesL.length > 1 ? `<div class="chips"><button data-carte="all" class="${choix === "all" ? "on" : ""}">Toutes les cartes</button>${cartesL.map((c, i) => `<button data-carte="${esc(c.id)}" class="${choix === c.id ? "on" : ""}">${esc(c.nom || "Carte " + (i + 1))}</button>`).join("")}</div>` : ""}
         <section class="card">${NfcStats.block(shown, period)}</section>
+        ${NfcStats.history ? NfcStats.history(cartesL.length > 1 && !cartesL.find((c) => c.id === choix) ? { derniers: Object.assign({}, ...cartesL.map((c, i) => Object.fromEntries(Object.entries(c.derniers || {}).map(([k, v]) => [c.id + k, v])))) } : shown) : ""}
         ${records(shown)}
         <div class="info">⭐ <span>Chaque scan, c'est un client qui arrive directement sur votre page d'avis Google. <b>Astuce :</b> invitez vos clients à la scanner au moment du paiement, quand ils sont satisfaits de leur visite.</span></div>`
         : `<section class="card wait"><b>📊 Votre tableau de bord arrive bientôt</b>Dès que votre carte sera configurée, vous verrez ici le nombre de scans par jour, semaine et mois.</section>`}
