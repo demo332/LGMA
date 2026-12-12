@@ -40,7 +40,9 @@
   <script>
   (function () {
     // Carte NFC LGMA : lit la configuration de la carte puis redirige (≈ 0,3 s)
-    var id = (new URLSearchParams(location.search).get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var qs = new URLSearchParams(location.search);
+    var id = (qs.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var test = qs.get("test") === "1";   // « Tester ma carte » depuis la page de suivi : ne compte pas de scan
     function fail(t, p, link) {
       document.getElementById("load").hidden = true;
       document.getElementById("err").hidden = false;
@@ -63,8 +65,8 @@
         var actif = !f.actif || f.actif.booleanValue !== false;
         if (!doc) return fail("Carte inconnue", "Cette carte n'existe pas ou a été supprimée.");
         if (!actif || !/^https:\/\//i.test(url || "")) return fail("Carte non activée", "Cette carte n'est pas encore configurée. Revenez un peu plus tard !");
-        // Compteur de scans (ne bloque pas la redirection)
-        try {
+        // Compteur de scans (ne bloque pas la redirection) — sauf en mode test
+        if (!test) try {
           var path = "projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents/cartes/" + id;
           fetch(base + ":commit" + key, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ writes: [{ transform: { document: path, fieldTransforms: [{ fieldPath: "scans", increment: { integerValue: "1" } }, { fieldPath: "jours.`" + new Date().toISOString().slice(0, 10) + "`", increment: { integerValue: "1" } }, { fieldPath: "dernierScan", setToServerValue: "REQUEST_TIME" }] } }] }) }).catch(function () {});
