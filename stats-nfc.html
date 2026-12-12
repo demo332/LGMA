@@ -146,7 +146,7 @@
     }
     document.addEventListener("click", (e) => { if (e.target.closest("[data-chat-open]")) { window.openNfcChat?.(); return; }
       const ch = e.target.closest("[data-carte]"); if (ch) { choix = ch.dataset.carte; render(); return; }
-      if (e.target.closest("[data-livre]")) { colisRecu(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !carte) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
+      if (e.target.closest("[data-livre]")) { colisRecu(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !cartesL.length) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
     if (token.length < 12 || typeof FIREBASE_CONFIG === "undefined") return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif.");
     const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`, key = `?key=${FIREBASE_CONFIG.apiKey}`;
     const get = (p) => fetch(`${base}/${p}${key}`, { cache: "no-store" }).then((r) => (r.status === 404 || r.status === 403 ? null : r.ok ? r.json() : Promise.reject(r.status)));
