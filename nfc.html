@@ -69,7 +69,7 @@
         if (!test) try {
           var path = "projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents/cartes/" + id;
           fetch(base + ":commit" + key, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ writes: [{ transform: { document: path, fieldTransforms: [{ fieldPath: "scans", increment: { integerValue: "1" } }, { fieldPath: "jours.`" + new Date().toISOString().slice(0, 10) + "`", increment: { integerValue: "1" } }, { fieldPath: "dernierScan", setToServerValue: "REQUEST_TIME" }] } }] }) }).catch(function () {});
+            body: JSON.stringify({ writes: [{ transform: { document: path, fieldTransforms: [{ fieldPath: "scans", increment: { integerValue: "1" } }, { fieldPath: "jours.`" + new Date().toISOString().slice(0, 10) + "`", increment: { integerValue: "1" } }, { fieldPath: "dernierScan", setToServerValue: "REQUEST_TIME" }, { fieldPath: "derniers.s" + (((f.scans && +f.scans.integerValue) || 0) % 10), setToServerValue: "REQUEST_TIME" }] } }] }) }).catch(function () {});
         } catch (e) {}
         location.replace(url);
       })
