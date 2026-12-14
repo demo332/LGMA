@@ -261,7 +261,7 @@
       const shown = !cartesL.length ? null : choix === "all" || cartesL.length === 1 ? (cartesL.length === 1 ? cartesL[0] : cumul(cartesL)) : cartesL.find((c) => c.id === choix) || cumul(cartesL);
       $("#app").innerHTML = `
         <span class="kicker">📲 Carte NFC · Avis Google</span>
-        <h1>${esc(vente ? suivi.commerce || "Votre commande" : (shown && shown.nom) || "Votre carte")}</h1>
+        <h1>${esc(suivi.titre || (vente ? suivi.commerce || "Votre commande" : (shown && shown.nom) || "Votre carte"))}</h1>
         ${shown ? `<p class="sub">${shown.dernierScan ? `Dernier scan <b>${ago(shown.dernierScan)}</b> · ` : ""}<b>${shown.scans || 0}</b> scan${(shown.scans || 0) > 1 ? "s" : ""} depuis la mise en service</p>` : `<p class="sub">Votre espace de suivi LGMA</p>`}
         ${vente ? orderHTML() : ""}
         ${reviewHTML()}
