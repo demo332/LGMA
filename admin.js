@@ -283,6 +283,14 @@ async function firebaseApi() {
     delPromo: (code) => fs.deleteDoc(fs.doc(db, "promos", code)),
     setAvis: (id, data) => fs.setDoc(fs.doc(db, "avis", id), data),
     delAvis: (id) => fs.deleteDoc(fs.doc(db, "avis", id)),
+    // Avis laissés à LGMA depuis la page de suivi d'une carte NFC
+    listenAvisNfc(cb) {
+      fs.onSnapshot(fs.collection(db, "avisnfc"), (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, createdAt: ms(x.createdAt) }; })), (err) => console.warn("avis NFC :", err.code));
+    },
+    setAvisNfc: (id, data) => fs.updateDoc(fs.doc(db, "avisnfc", id), data),
+    delAvisNfc: (id) => fs.deleteDoc(fs.doc(db, "avisnfc", id)),
+    pubAvisNfc: (id, data) => fs.setDoc(fs.doc(db, "avisnfcpub", id), data),
+    unpubAvisNfc: (id) => fs.deleteDoc(fs.doc(db, "avisnfcpub", id)),
   };
 }
 
@@ -484,6 +492,19 @@ function demoApi() {
     async setChat(id, data) { const d = window.__demoChat; Object.assign(d.chats.find((c) => c.id === id), data); d.emitC(); },
     async delChat(id) { const d = window.__demoChat; d.chats.splice(d.chats.findIndex((c) => c.id === id), 1); d.emitC(); },
     async delAvis(id) { delete (window.__avis || {})[id]; },
+    listenAvisNfc(cb) {
+      const N = Date.now(), D = 864e5;
+      const st = (window.__avisNfc = { cb, list: [
+        { id: "DemoSuiviRose0000000x3", titre: "Super pratique, on a plein de nouveaux avis !", texte: "Carte reçue rapidement et déjà configurée. Nos clients la scannent à la caisse, on est passés de 12 à 40 avis en un mois.", nom: "Claire · Fleuriste Rose & Co", commerce: "Fleuriste Rose & Co", note: 5, publier: true, statut: "attente", createdAt: N - 3 * 3600e3 },
+        { id: "DemoSuiviPizza000000x9", titre: "Installation rapide", texte: "Ils sont venus la poser eux-mêmes, en 5 minutes c'était réglé.", nom: "Pizzeria Da Marco", commerce: "Pizzeria Da Marco", note: 5, publier: true, statut: "publie", createdAt: N - 12 * D },
+        { id: "DemoSuiviTabac000000x8", titre: "Bien mais", texte: "Ça marche, mais certains vieux téléphones ne la lisent pas.", nom: "Tabac du Centre", commerce: "Tabac du Centre", note: 4, publier: false, statut: "attente", createdAt: N - 20 * D },
+      ] });
+      setTimeout(() => cb(st.list.map((x) => ({ ...x }))), 130);
+    },
+    async setAvisNfc(id, data) { const st = window.__avisNfc; Object.assign(st.list.find((x) => x.id === id), data); st.cb(st.list.map((x) => ({ ...x }))); },
+    async delAvisNfc(id) { const st = window.__avisNfc; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.map((x) => ({ ...x }))); },
+    async pubAvisNfc() {},
+    async unpubAvisNfc() {},
   };
 }
 
@@ -635,6 +656,7 @@ function startApp(user) {
   api.listenNfcChats?.(onNfcChats);
   api.listenVentes?.(onVentes);
   api.listenStock?.(onStock);
+  api.listenAvisNfc?.(onAvisNfc);
 }
 // Corbeille : suppression définitive après 30 jours
 function purgeTrash(list) {
@@ -1897,6 +1919,7 @@ function renderRequests() {
   const avisList = orders.filter((o) => o.avis).sort((a, b) => (a.avis.statut !== "attente") - (b.avis.statut !== "attente") || b.avis.at - a.avis.at);
   $("#avisCount").textContent = avisList.length ? `${avisList.filter((o) => o.avis.statut === "publie").length} publié(s) sur le site` : "";
   $("#avisList").innerHTML = avisList.length ? avisList.map((o) => avisHTML(o)).join("") : empty("star", "Aucun avis pour l'instant.", "Dès qu'un site est en ligne, le client peut laisser un avis depuis son espace.");
+  renderAvisNfc();
 }
 
 /* ---------- Bloc « Espace client » dans la fiche ---------- */
@@ -1930,6 +1953,41 @@ async function setTicket(oid, tid, patch, msg) {
   if (patch.statut) data.historique = addHist(o, `Demande « ${t.titre} » → ${TICKET_ST[patch.statut].label}`);
   try { await api.update(oid, data); syncSuivi(o, data); toast(msg); } catch { toast("Impossible de mettre à jour la demande"); }
 }
+// ---------- Avis cartes NFC (laissés depuis la page de suivi de la carte) ----------
+let avisNfc = [];
+function onAvisNfc(list) {
+  avisNfc = list.sort((a, b) => (a.statut !== "attente") - (b.statut !== "attente") || (b.createdAt || 0) - (a.createdAt || 0));
+  if (ui.view === "requests") renderAvisNfc();
+  renderInbox();
+}
+function renderAvisNfc() {
+  if (!$("#avisNfcList")) return;
+  const pub = avisNfc.filter((a) => a.statut === "publie").length;
+  const notes = avisNfc.map((a) => a.note || 0);
+  const moy = notes.length ? (notes.reduce((a, b) => a + b, 0) / notes.length).toFixed(1).replace(".", ",") : "";
+  $("#avisNfcCount").textContent = avisNfc.length ? `${moy}/5 · ${pub} affiché(s) sur la page cartes NFC` : "";
+  const lab = { attente: ["À valider", "warn"], publie: ["Affiché sur la page cartes NFC", "ok"], masque: ["Non affiché", "none"] };
+  $("#avisNfcList").innerHTML = avisNfc.length ? `<div class="avn-grid">${avisNfc.map((a) => { const st = lab[a.statut] || lab.attente; return `<div class="av">
+    <div class="av-top">${stars(a.note)}<span class="av-st ${st[1]}">${st[0]}</span></div>
+    <b class="avn-t">${esc(a.titre || "")}</b>
+    ${a.texte ? `<p class="av-txt">« ${esc(a.texte)} »</p>` : ""}
+    <small class="muted">${esc(a.nom || "")}${a.commerce && a.commerce !== a.nom ? ` · ${esc(a.commerce)}` : ""} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString("fr-FR") : ""}${a.publier ? "" : " · ⚠️ le client n'a pas accepté la publication"}</small>
+    <div class="av-btns">
+      ${a.statut !== "publie" ? `<button class="btn btn-primary btn-sm" data-avn="${esc(a.id)}|publie" ${a.publier ? "" : "disabled title='Le client n’a pas donné son accord'"}>${I("globe")} Afficher sur la page cartes NFC</button>` : `<button class="btn btn-ghost btn-sm" data-avn="${esc(a.id)}|masque">${I("eye")} Retirer de la page</button>`}
+      ${a.statut === "attente" ? `<button class="btn btn-ghost btn-sm" data-avn="${esc(a.id)}|masque">Ne pas afficher</button>` : ""}
+      <button class="btn btn-ghost btn-sm" data-avn-del="${esc(a.id)}" title="Double-clic pour supprimer">${I("trash-2")} Supprimer</button>
+    </div>
+  </div>`; }).join("")}</div>` : empty("star", "Aucun avis NFC pour l'instant.", "Le commerçant peut laisser un avis depuis sa page de suivi, une fois sa carte reçue (ou installée par toi).");
+}
+async function setAvisNfcStatut(id, statut) {
+  const a = avisNfc.find((x) => x.id === id); if (!a) return;
+  try {
+    if (statut === "publie") await api.pubAvisNfc(id, { titre: a.titre || "", texte: a.texte || "", nom: a.nom || a.commerce || "", commerce: a.commerce || "", note: a.note || 5, at: a.createdAt || Date.now() });
+    else await api.unpubAvisNfc(id).catch(() => {});
+    await api.setAvisNfc(id, { statut });
+    toast(statut === "publie" ? "Avis affiché sur la page cartes NFC ⭐" : "Avis retiré de la page cartes NFC");
+  } catch (e) { console.error(e); toast("Erreur : vérifie que les nouvelles règles Firestore sont publiées"); }
+}
 async function setAvisStatut(oid, statut) {
   const o = orders.find((x) => x.id === oid); if (!o?.avis) return;
   try {
@@ -1954,6 +2012,15 @@ document.addEventListener("click", async (e) => {
   if (tkb) { const [oid, tid, st] = tkb.dataset.tk.split("|"); setTicket(oid, tid, { statut: st }, `Demande → ${TICKET_ST[st].label}`); if (st === "fait") confetti(); return; }
   const rep = e.target.closest("[data-tk-reply]");
   if (rep) { const [oid, tid] = rep.dataset.tkReply.split("|"); const val = document.getElementById("rep-" + tid)?.value.trim() || ""; setTicket(oid, tid, { reponse: val }, val ? "Réponse envoyée sur la page du client" : "Réponse effacée"); return; }
+  const avn = e.target.closest("[data-avn]");
+  if (avn) { const [id, st] = avn.dataset.avn.split("|"); setAvisNfcStatut(id, st); return; }
+  const avd = e.target.closest("[data-avn-del]");
+  if (avd) {
+    if (avd.dataset.armed !== "1") { avd.dataset.armed = "1"; avd.innerHTML = `${I("trash-2")} Confirmer ?`; setTimeout(() => { if (avd.isConnected) { avd.dataset.armed = ""; avd.innerHTML = `${I("trash-2")} Supprimer`; } }, 3000); return; }
+    const id = avd.dataset.avnDel;
+    try { await api.unpubAvisNfc(id).catch(() => {}); await api.delAvisNfc(id); toast("Avis supprimé"); } catch { toast("Impossible de supprimer l'avis"); }
+    return;
+  }
   const av = e.target.closest("[data-avis]");
   if (av) { const [oid, st] = av.dataset.avis.split("|"); setAvisStatut(oid, st); return; }
   const tf = e.target.closest("[data-tkfilter]");
@@ -2176,12 +2243,13 @@ function inboxItems(all = false) {
   if (typeof chatInboxItems === "function") out.push(...chatInboxItems());
   if (typeof nfcChatInboxItems === "function") out.push(...nfcChatInboxItems());
   if (typeof venteInboxItems === "function") out.push(...venteInboxItems());
+  avisNfc.filter((a) => a.statut === "attente").forEach((a) => out.push({ key: `avisnfc:${a.id}`, p: 2, ic: "star", c: "#fbbf24", t: `Avis carte NFC ${a.note}/5 : ${a.commerce || a.nom}`, s: `« ${a.titre} »`, goto: "requests" }));
   if (typeof journalInboxItems === "function") out.push(...journalInboxItems());
   out.push(...payInboxItems());
   return out.filter((x) => all || !inboxDis[x.key]).sort((a, b) => a.p - b.p);
 }
 function inboxRowHTML(x) {
-  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.journal ? `data-goto="journal"` : x.vente ? `data-vente-go="${x.vente}"` : x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
+  return `<div class="ibx ${x.p === 0 ? "urgent" : ""}" ${x.journal ? `data-goto="journal"` : x.goto ? `data-goto="${x.goto}"` : x.vente ? `data-vente-go="${x.vente}"` : x.nchat ? `data-nchat="${x.nchat}"` : x.chat ? `data-chat="${x.chat}"` : `data-open="${x.o.id}" data-dtab="${x.tab}"`}>
     <span class="ibx-ic" style="--c:${x.c}">${I(x.ic)}</span>
     <div class="prio-main"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
     <div class="ibx-btns">
