@@ -3184,7 +3184,7 @@ const sessionRevoked = (sid) => !!sid && ((sessDoc.revoques || []).includes(sid)
 function onSessions(d) {
   sessDoc = d; sessOk = true;
   if (sessionRevoked(mySession)) return kickMe();
-  if (ui.view === "journal") renderJournal();
+  if (journalLoaded) onJournal(journalC, journalT);
 }
 function onSessionsErr(err) { if (err?.code === "permission-denied" && sessOk) kickMe(); }
 function kickMe() {
@@ -3194,7 +3194,15 @@ function kickMe() {
 }
 // sessions vues pour un appareil (la plus récente d'abord)
 const deviceSessions = (did) => [...new Set(journalC.filter((c) => c.deviceId === did && c.session).sort((a, b) => b.at - a.at).map((c) => c.session))];
-const deviceKicked = (did) => { const s = deviceSessions(did); return s.length > 0 && sessionRevoked(s[0]); };
+// un appareil est « déconnecté » si sa dernière session est révoquée
+// (ou, pour une connexion d'avant la mise à jour, s'il ne s'est pas reconnecté depuis « Déconnecter tous les autres »)
+function deviceKicked(did) {
+  if (did === deviceId()) return false;
+  const s = deviceSessions(did);
+  if (s.length) return sessionRevoked(s[0]);
+  const last = Math.max(0, ...journalC.filter((c) => c.deviceId === did).map((c) => c.at));
+  return !!sessDoc.avant && last > 0 && last <= sessDoc.avant;
+}
 let journalC = [], journalT = [], journalLoaded = false;
 function deviceId() {
   try { let id = localStorage.getItem("lgma_device_id"); if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); localStorage.setItem("lgma_device_id", id); } return id; }
@@ -3235,7 +3243,7 @@ function journalNewDevices() {
   const first = {};
   [...journalC].sort((a, b) => a.at - b.at).forEach((c) => { if (!(c.deviceId in first)) first[c.deviceId] = c; });
   let okList = []; try { okList = JSON.parse(localStorage.getItem("lgma_devices_ok") || "[]"); } catch {}
-  return Object.values(first).filter((c) => c.deviceId !== deviceId() && Date.now() - c.at < 7 * 864e5 && !okList.includes(c.deviceId));
+  return Object.values(first).filter((c) => c.deviceId !== deviceId() && Date.now() - c.at < 7 * 864e5 && !okList.includes(c.deviceId) && !deviceKicked(c.deviceId));
 }
 function journalInboxItems() {
   const out = journalNewDevices().map((c) => ({ key: `jnew:${c.deviceId}`, p: 0, ic: "shield-alert", c: "#f87171", t: `Connexion depuis un nouvel appareil`, s: `${c.appareil} · ${fmtFull(new Date(c.at))}. Si ce n'est pas toi, change ton mot de passe.`, journal: 1 }));
@@ -3248,11 +3256,12 @@ function renderJournal() {
   if (!journalLoaded) { $("#journalList").innerHTML = `<div class="empty-state">Chargement…</div>`; return; }
   const me = deviceId(), nv = new Set(journalNewDevices().map((c) => c.deviceId));
   const devices = {}; journalC.forEach((c) => { (devices[c.deviceId] ||= { ...c, n: 0, last: 0, first: Infinity }); const d = devices[c.deviceId]; d.n++; d.last = Math.max(d.last, c.at); d.first = Math.min(d.first, c.at); });
-  const dl = Object.values(devices).sort((a, b) => b.last - a.last);
+  const all = Object.values(devices).sort((a, b) => b.last - a.last);
+  const dl = all.filter((d) => !deviceKicked(d.deviceId)), nOff = all.length - dl.length;
   const t24 = journalT.filter((t) => Date.now() - t.at < 864e5).length;
   $("#journalKpis").innerHTML = [
     { c: "#34d399", ic: "log-in", l: "Dernière connexion", v: journalC[0] ? ago(new Date(journalC[0].at)) : "—", p: journalC[0] ? esc(journalC[0].appareil) : "" },
-    { c: "#a78bfa", ic: "smartphone", l: "Appareils utilisés", v: dl.length, p: nv.size ? `<b style="color:#fca5a5">${nv.size} nouveau${nv.size > 1 ? "x" : ""} à vérifier</b>` : "Aucun appareil inconnu" },
+    { c: "#a78bfa", ic: "smartphone", l: "Appareils connectés", v: dl.length, p: nv.size ? `<b style="color:#fca5a5">${nv.size} nouveau${nv.size > 1 ? "x" : ""} à vérifier</b>` : "Aucun appareil inconnu" },
     { c: t24 ? "#fbbf24" : "#22d3ee", ic: "lock", l: "Refusées (24 h)", v: t24, p: `${journalT.length} au total` },
   ].map((x) => `<div class="kpi" style="--c:${x.c}"><small><span>${x.l}</span><i class="kpi-ic">${I(x.ic)}</i></small><strong style="font-size:${String(x.v).length > 6 ? "22px" : ""}">${x.v}</strong><p>${x.p}</p></div>`).join("");
   $("#journalDevices").innerHTML = dl.length ? dl.map((d) => `<div class="jdev ${d.deviceId === me ? "me" : ""} ${nv.has(d.deviceId) ? "new" : ""}">
@@ -3262,7 +3271,8 @@ function renderJournal() {
       ${nv.has(d.deviceId) && !deviceKicked(d.deviceId) ? `<button class="btn btn-ghost btn-sm" data-jok="${esc(d.deviceId)}">${I("check")} C'est moi</button>` : ""}
       ${d.deviceId === me ? "" : deviceKicked(d.deviceId) ? `<em class="jtag off">${I("log-out")} Déconnecté</em>` : `<button class="btn btn-ghost btn-sm jkick" data-jkick="${esc(d.deviceId)}">${I("log-out")} Déconnecter</button>`}
       </div>
-    </div>`).join("") : empty("monitor", "Aucune connexion notée pour l'instant.");
+    </div>`).join("") + (nOff ? `<p class="muted small jdev-off">${I("log-out")} ${nOff} appareil${nOff > 1 ? "s" : ""} déconnecté${nOff > 1 ? "s" : ""} masqué${nOff > 1 ? "s" : ""}. S'il se reconnecte (mot de passe + code), il réapparaîtra ici.</p>` : "")
+    : empty("monitor", "Aucune connexion notée pour l'instant.");
   const rows = [...journalC.map((c) => ({ ...c })), ...journalT.map((t) => ({ ...t }))].sort((a, b) => b.at - a.at).slice(0, 60);
   $("#journalList").innerHTML = rows.length ? rows.map((r) => {
     const tent = r.kind === "tentative";
