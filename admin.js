@@ -171,6 +171,7 @@ async function firebaseApi() {
       remove: (f) => auth.multiFactor(a.currentUser).unenroll(f),
       sendVerify: () => auth.sendEmailVerification(a.currentUser),
       reload: () => a.currentUser.reload(),
+      changePassword: (np) => auth.updatePassword(a.currentUser, np),
     },
     async logout() {
       stopPresence();
@@ -181,7 +182,7 @@ async function firebaseApi() {
     // Journal des connexions (admin) et tentatives refusées (écrites avant la connexion)
     logConnexion: (d) => fs.addDoc(fs.collection(db, "connexions"), { ...d, at: fs.serverTimestamp() }),
     // Déconnexion à distance : chaque session est repérée par l'heure de sa connexion (auth_time, en secondes)
-    async sessionId() { const r = await a.currentUser?.getIdTokenResult(); return r ? +r.claims.auth_time || 0 : 0; },
+    async sessionId(force) { const r = await a.currentUser?.getIdTokenResult(!!force); return r ? +r.claims.auth_time || 0 : 0; },
     listenSessions: (cb, onErr) => fs.onSnapshot(fs.doc(db, "securite", "sessions"), (d) => { const x = d.exists() ? d.data() : {}; cb({ revoques: x.revoques || [], avant: x.avant?.toMillis ? x.avant.toMillis() : 0, garde: x.garde || 0 }); }, onErr),
     revokeSessions: (ids) => fs.setDoc(fs.doc(db, "securite", "sessions"), { revoques: fs.arrayUnion(...ids), majLe: fs.serverTimestamp() }, { merge: true }),
     revokeAllBut: (garde) => fs.setDoc(fs.doc(db, "securite", "sessions"), { avant: fs.serverTimestamp(), garde, majLe: fs.serverTimestamp() }, { merge: true }),
@@ -552,6 +553,8 @@ const LOGIN_ERRORS = {
   "auth/totp-challenge-timeout": "Le délai est dépassé. Reconnecte-toi.",
   "auth/requires-recent-login": "Par sécurité, reconnecte-toi puis recommence.",
   "need-code": "Entre aussi le code de ton appli d'authentification.",
+  "auth/weak-password": "Nouveau mot de passe trop faible : 8 caractères minimum, avec des lettres et des chiffres.",
+  "auth/password-does-not-meet-requirements": "Le nouveau mot de passe ne respecte pas les règles de sécurité de ton compte (longueur, majuscule, chiffre…).",
   "auth/unverified-email": "Ton adresse e-mail doit d'abord être vérifiée. Clique sur « Envoyer l'e-mail de vérification », ouvre le lien reçu, puis reviens ici.",
 };
 let pendingMfa = null;
@@ -4031,7 +4034,7 @@ function loadQR() {
 }
 function openSecurity() {
   ui.openId = "__sec"; ui.editing = null;
-  sec.step = "home"; sec.err = ""; sec.secret = null; sec.needVerify = false; sec.info = "";
+  sec.step = "home"; sec.err = ""; sec.secret = null; sec.needVerify = false; sec.info = ""; sec.pwDone = ""; sec.pwKeep = null;
   $("#drawer").classList.add("open");
   $("#drawer").setAttribute("aria-hidden", "false");
   document.body.classList.add("lock");
@@ -4098,9 +4101,26 @@ function renderSecurity() {
       ${sec.info ? `<p>${esc(sec.info)}</p>` : `<p>Firebase demande une adresse e-mail vérifiée avant d'activer le code.</p>`}
       <div class="sec-form"><button class="btn btn-primary btn-sm" data-sec="sendverify">${I("send")} Envoyer l'e-mail de vérification</button><button class="btn btn-ghost btn-sm" data-sec="checkverify">${I("check")} J'ai vérifié mon e-mail</button></div></div>` : "";
   $("#drawerPanel").innerHTML = head + `<div class="d-body">${sec.err ? `<div class="sec-err">${esc(sec.err)}</div>` : ""}${verifyBox}${body}
+    ${api && !api.demo && api.mfa ? pwBoxHTML(on) : ""}
     <div class="box"><h4>${I("circle-alert")} Téléphone perdu ?</h4><p class="muted small">Va dans la console Firebase → Authentication → Utilisateurs → ton compte → « Désactiver l'authentification multifacteur ». Tu pourras te reconnecter avec ton seul mot de passe, puis la réactiver.</p></div>
   </div>`;
+  if (sec.pwKeep) { Object.entries(sec.pwKeep).forEach(([id, v]) => { const el = $("#" + id); if (!el) return; if (el.type === "checkbox") el.checked = v; else el.value = v; }); sec.pwKeep = null; }
   if (sec.step === "scan") loadQR().then((qr) => { const q = qr(0, "M"); q.addData(sec.url); q.make(); $("#qrBox").innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); }).catch(() => { $("#qrBox").innerHTML = `<span class="muted small">QR code indisponible : utilise la clé ci-dessous.</span>`; });
+}
+// Changer le mot de passe du compte admin
+function pwBoxHTML(on) {
+  if (sec.pwDone) return `<div class="box sec-ok"><h4>${I("badge-check")} Mot de passe changé</h4><p>${esc(sec.pwDone)}</p></div>`;
+  return `<div class="box"><h4>${I("key-round")} Changer mon mot de passe</h4>
+    <p class="muted small">À faire si tu as le moindre doute (appareil inconnu dans le journal, mot de passe donné à quelqu'un…).</p>
+    <div class="sec-form">
+      <input class="inp" type="password" id="pwOld" placeholder="Mot de passe actuel" autocomplete="current-password" />
+      ${on ? `<input class="inp" id="pwCode" inputmode="numeric" maxlength="6" placeholder="Code à 6 chiffres de l'appli" autocomplete="one-time-code" />` : ""}
+      <input class="inp" type="password" id="pwNew" placeholder="Nouveau mot de passe (8 caractères minimum)" autocomplete="new-password" />
+      <input class="inp" type="password" id="pwNew2" placeholder="Répète le nouveau mot de passe" autocomplete="new-password" />
+      <label class="pw-chk"><input type="checkbox" id="pwKick" checked /> Déconnecter aussi tous mes autres appareils</label>
+      <button class="btn btn-primary btn-sm" data-sec="pw">${I("key-round")} Changer le mot de passe</button>
+    </div>
+  </div>`;
 }
 $$(".js-sec").forEach((b) => b.addEventListener("click", openSecurity));
 $("#secBanner").addEventListener("click", (e) => { if (e.target.closest("[data-open-sec]")) openSecurity(); });
@@ -4128,6 +4148,25 @@ $("#drawerPanel").addEventListener("click", async (e) => {
     else if (act === "sendverify") { setBusy("Envoi…"); await api.mfa.sendVerify(); sec.err = ""; sec.info = "E-mail envoyé ! Ouvre le lien reçu (regarde aussi les spams), puis clique sur « J'ai vérifié mon e-mail »."; renderSecurity(); }
     else if (act === "checkverify") { setBusy("Vérification…"); await api.mfa.reload(); sec.needVerify = false; sec.info = ""; sec.step = "home"; renderSecurity(); toast("Compte mis à jour : tu peux activer la double authentification"); }
     else if (act === "copykey") { navigator.clipboard?.writeText(sec.key).then(() => toast("Clé copiée")); }
+    else if (act === "pw") {
+      const old = $("#pwOld").value, np = $("#pwNew").value, np2 = $("#pwNew2").value, code = ($("#pwCode")?.value || "").replace(/\D/g, ""), kick = $("#pwKick").checked;
+      sec.pwKeep = { pwOld: old, pwNew: np, pwNew2: np2, pwKick: kick }; // gardé si erreur (le code A2F est à retaper)
+      if (!old) { sec.err = "Entre ton mot de passe actuel."; return renderSecurity(); }
+      if (mfaOn() && code.length !== 6) { sec.err = "Entre aussi le code à 6 chiffres de ton appli."; return renderSecurity(); }
+      if (np.length < 8 || !/[a-zA-Z]/.test(np) || !/\d/.test(np)) { sec.err = "Nouveau mot de passe : 8 caractères minimum, avec au moins une lettre et un chiffre."; return renderSecurity(); }
+      if (np !== np2) { sec.err = "Les deux nouveaux mots de passe ne sont pas identiques."; return renderSecurity(); }
+      if (np === old) { sec.err = "Le nouveau mot de passe doit être différent de l'actuel."; return renderSecurity(); }
+      setBusy("Changement…");
+      await api.mfa.reauth(old, code || undefined);
+      await api.mfa.changePassword(np);
+      let kicked = false;
+      if (kick && api.revokeAllBut) {
+        try { mySession = (await api.sessionId(true)) || mySession; await api.revokeAllBut(mySession); kicked = true; } catch (e2) { console.warn(e2); }
+      }
+      sec.pwKeep = null;
+      sec.pwDone = kicked ? "Ton nouveau mot de passe est actif et tous tes autres appareils ont été déconnectés. Sur cet appareil, tu restes connecté." : "Ton nouveau mot de passe est actif. Tes autres appareils devront se reconnecter (Firebase les déconnecte d'ici une heure au plus).";
+      renderSecurity(); toast("Mot de passe changé 🔒");
+    }
     else if (act === "disable") {
       const pass = $("#secPass").value, code = $("#secCode").value.replace(/\D/g, "");
       if (!pass || code.length !== 6) { sec.err = "Entre ton mot de passe et le code à 6 chiffres."; return renderSecurity(); }
