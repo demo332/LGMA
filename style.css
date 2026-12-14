@@ -793,3 +793,23 @@ body.lgma-online .lc-ht small i { background: #34d399; box-shadow: 0 0 0 3px rgb
   .btn-primary:hover, .btn-ghost:hover, .sector:hover, .why-card:hover, .step:hover { transform: none; }
   .btn:hover .arrow { transform: none; }
 }
+
+/* ---------- Téléphones : version allégée ----------
+   Safari iPhone rame avec les grands flous animés, le grain en surimpression et les effets « verre » :
+   la page s'affiche lentement et des appuis sont perdus. Sur mobile, on garde le même look, sans ces effets lourds. */
+@media (hover: none), (max-width: 820px) {
+  .bg-glow { filter: none; animation: none !important; }
+  .noise { display: none; }
+  .bg-grid { -webkit-mask-image: none; mask-image: none; opacity: .5; }
+  .float { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(20,20,34,.96); animation: none !important; }
+  .hero-visual, .cta-logo { animation: none !important; }
+  .cta-logo { filter: none; }
+  .shine { animation: none; filter: none; }
+  .grad { animation: none; }
+  .btn-lg.btn-primary, .live, .sb-dot { animation: none; }
+  .swoosh path { filter: none; }
+  /* le haut de page apparaît plus vite */
+  .hero-title .w { filter: none; animation-duration: .6s; animation-delay: calc(var(--i) * 50ms); }
+  .hero .lead { animation-duration: .5s; animation-delay: .25s; }
+  .hero .hero-cta, .hero .hero-price, .hero-checks { animation-duration: .5s; animation-delay: .35s; }
+}
