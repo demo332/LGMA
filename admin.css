@@ -1313,3 +1313,5 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 #view-journal .panel-head { flex-wrap: wrap; }
 
 .pw-chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; } .pw-chk input { width: 16px; height: 16px; accent-color: #c6ff3d; }
+
+.jdev-off { display: flex; align-items: center; gap: 6px; padding: 12px 4px 2px; } .jdev-off svg { width: 14px; height: 14px; }
