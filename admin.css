@@ -1297,3 +1297,8 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .jdev .prio-main b, .jdev .prio-main small, .jrow .prio-main b, .jrow .prio-main small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
 @media (max-width: 760px) { .jdev { flex-wrap: wrap; } .jdev .btn { margin-left: 50px; } }
 @media (max-width: 760px) { .jdev .prio-main { flex: 1 1 calc(100% - 60px); } }
+
+/* Avis cartes NFC */
+.avn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.avn-grid .av + .av { margin-top: 0; }
+.avn-t { font-size: 15px; font-weight: 800; color: #fff; }
