@@ -29,6 +29,7 @@
       <img data-logo class="login-logo" alt="LGMA" />
       <h1>Espace admin</h1>
       <p class="muted">Connecte-toi pour gérer les commandes.</p>
+      <p class="login-kicked" id="loginKicked" hidden>🔒 Cet appareil a été déconnecté à distance depuis le panel. Pour revenir, il faut le mot de passe et le code de ton appli d'authentification.</p>
       <div id="loginStep1" class="login-step" style="display:contents">
         <label class="field"><span>E-mail</span><input type="email" id="loginEmail" autocomplete="username" required /></label>
         <label class="field"><span>Mot de passe</span><input type="password" id="loginPass" autocomplete="current-password" required /></label>
@@ -366,7 +367,7 @@
       <section class="view" id="view-journal" hidden>
         <div class="kpis kpis-3" id="journalKpis"></div>
         <div class="panel">
-          <div class="panel-head"><h3><span data-ico="smartphone"></span> Appareils connectés au panel</h3></div>
+          <div class="panel-head"><h3><span data-ico="smartphone"></span> Appareils connectés au panel</h3><button class="btn btn-ghost btn-sm" id="jKickAll"><span data-ico="log-out"></span> Déconnecter tous les autres appareils</button></div>
           <div id="journalDevices"></div>
         </div>
         <div class="panel" style="margin-top:16px">
