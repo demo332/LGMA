@@ -1115,7 +1115,9 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .nfc-prog span { font-size: 12px; color: var(--muted); }
 .nfc-prog .inp { flex: 1; min-width: 200px; font-size: 12.5px; padding: 7px 10px; color: #a5f3fc; }
 .nfc-prog .icon-btn { width: 34px; height: 34px; } .nfc-prog .icon-btn .ico { width: 15px; height: 15px; }
-.nfc-edit { display: flex; gap: 6px; flex-wrap: wrap; } .nfc-edit .inp { flex: 1; min-width: 220px; }
+.nfc-edit { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; } .nfc-edit .inp { width: 100%; }
+.nfc-ef { flex: 1 1 240px; display: grid; gap: 4px; } .nfc-ef span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.nfc-ebtn { display: flex; gap: 6px; }
 .nfc-acts { flex: none; }
 @media (max-width: 900px) {
   .nfc-form { grid-template-columns: 1fr; } .nfc-form .nf-url { grid-column: auto; }
