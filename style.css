@@ -274,9 +274,9 @@ h2 { font-family: var(--font-d); font-weight: 800; font-size: clamp(32px, 4.4vw,
 .reveal.in { opacity: 1; transform: none; }
 
 /* ============== MODALE ============== */
-.modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; visibility: hidden; }
+.modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; visibility: hidden; }
 .modal.open { visibility: visible; }
-.modal-backdrop { position: absolute; inset: 0; background: rgba(4,4,8,.75); backdrop-filter: blur(8px); opacity: 0; transition: .3s; }
+.modal-backdrop { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: rgba(4,4,8,.75); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transition: .3s; }
 .modal.open .modal-backdrop { opacity: 1; }
 .modal-panel {
   position: relative; width: min(980px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column;
@@ -783,3 +783,13 @@ body.lgma-online .lc-ht small i { background: #34d399; box-shadow: 0 0 0 3px rgb
 .rline.first { font-size: 15px; color: #fbcfe8; } .rline.first b { color: #f9a8d4; font-size: 17px; }
 .pay-later { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; color: #d1fae5; background: rgba(52,211,153,.07); border: 1px solid rgba(52,211,153,.3); }
 .pay-later .ico { width: 18px; height: 18px; flex: none; color: #34d399; margin-top: 1px; } .pay-later b { color: #fff; }
+
+/* ---------- Écrans tactiles (iPhone, Android) ----------
+   Safari iPhone ignore le premier appui quand un effet de survol fait apparaître quelque chose
+   (reflet du bouton, halo des cartes) : le clic ne partait qu'une fois sur plusieurs.
+   Sur tactile, on coupe donc ces effets de survol. */
+@media (hover: none) {
+  .btn-primary::after, .spot::after { display: none !important; }
+  .btn-primary:hover, .btn-ghost:hover, .sector:hover, .why-card:hover, .step:hover { transform: none; }
+  .btn:hover .arrow { transform: none; }
+}
