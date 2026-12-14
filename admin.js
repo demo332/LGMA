@@ -180,6 +180,11 @@ async function firebaseApi() {
     setPresence: (on) => fs.setDoc(fs.doc(db, "presence", "admin"), { enLigne: on, vu: fs.serverTimestamp() }),
     // Journal des connexions (admin) et tentatives refusées (écrites avant la connexion)
     logConnexion: (d) => fs.addDoc(fs.collection(db, "connexions"), { ...d, at: fs.serverTimestamp() }),
+    // Déconnexion à distance : chaque session est repérée par l'heure de sa connexion (auth_time, en secondes)
+    async sessionId() { const r = await a.currentUser?.getIdTokenResult(); return r ? +r.claims.auth_time || 0 : 0; },
+    listenSessions: (cb, onErr) => fs.onSnapshot(fs.doc(db, "securite", "sessions"), (d) => { const x = d.exists() ? d.data() : {}; cb({ revoques: x.revoques || [], avant: x.avant?.toMillis ? x.avant.toMillis() : 0, garde: x.garde || 0 }); }, onErr),
+    revokeSessions: (ids) => fs.setDoc(fs.doc(db, "securite", "sessions"), { revoques: fs.arrayUnion(...ids), majLe: fs.serverTimestamp() }, { merge: true }),
+    revokeAllBut: (garde) => fs.setDoc(fs.doc(db, "securite", "sessions"), { avant: fs.serverTimestamp(), garde, majLe: fs.serverTimestamp() }, { merge: true }),
     logTentative: (d) => fs.addDoc(fs.collection(db, "tentatives"), { ...d, at: fs.serverTimestamp() }),
     listenJournal(cb) {
       const map = (snap, kind) => snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, kind, at: ms(x.at) }; });
@@ -438,12 +443,16 @@ function demoApi() {
     async delCarte(id) { const st = window.__cartes; st.list = st.list.filter((x) => x.id !== id); st.cb(st.list.slice()); },
     async setPromo(code, data, create) { const st = window.__promos; const p = st.list.find((x) => x.code === code); if (p) Object.assign(p, data); else st.list.push({ code, ...data }); st.cb(st.list.slice()); },
     async logConnexion() {}, async logTentative() {},
+    async sessionId() { return 1765700000; },
+    listenSessions(cb) { const st = (window.__sess = { cb, v: { revoques: [], avant: 0, garde: 0 } }); setTimeout(() => cb({ ...st.v }), 100); },
+    async revokeSessions(ids) { const st = window.__sess; st.v.revoques = [...new Set([...st.v.revoques, ...ids])]; st.cb({ ...st.v }); },
+    async revokeAllBut(garde) { const st = window.__sess; st.v = { ...st.v, avant: Date.now(), garde }; st.cb({ ...st.v }); },
     listenJournal(cb) {
       const N = Date.now(), H = 3600e3, me = deviceInfo();
       const C = [
-        { id: "c1", kind: "connexion", type: "connexion", at: N - .2 * H, ...me },
-        { id: "c2", kind: "connexion", type: "ouverture", at: N - 26 * H, deviceId: "demoPhone0001", appareil: "Safari · iPhone", navigateur: "Safari", os: "iPhone", mobile: true, ecran: "390×844", fuseau: "Europe/Paris", langue: "fr-FR" },
-        { id: "c3", kind: "connexion", type: "connexion", at: N - 3 * 24 * H, deviceId: "demoPhone0001", appareil: "Safari · iPhone", navigateur: "Safari", os: "iPhone", mobile: true, ecran: "390×844", fuseau: "Europe/Paris", langue: "fr-FR" },
+        { id: "c1", kind: "connexion", type: "connexion", at: N - .2 * H, ...me, session: 1765700000 },
+        { id: "c2", kind: "connexion", type: "ouverture", at: N - 26 * H, session: 1765500000, deviceId: "demoPhone0001", appareil: "Safari · iPhone", navigateur: "Safari", os: "iPhone", mobile: true, ecran: "390×844", fuseau: "Europe/Paris", langue: "fr-FR" },
+        { id: "c3", kind: "connexion", type: "connexion", at: N - 3 * 24 * H, session: 1765500000, deviceId: "demoPhone0001", appareil: "Safari · iPhone", navigateur: "Safari", os: "iPhone", mobile: true, ecran: "390×844", fuseau: "Europe/Paris", langue: "fr-FR" },
         { id: "c4", kind: "connexion", type: "connexion", at: N - 9 * 24 * H, ...me },
       ];
       const T = [{ id: "t1", kind: "tentative", motif: "mdp", email: "admin@exemple.fr", at: N - 2 * 24 * H, deviceId: "inconnu00001", appareil: "Chrome · Android" }];
@@ -585,6 +594,7 @@ $("#loginCode").addEventListener("input", (e) => {
 $("#codeBack").addEventListener("click", () => { pendingMfa = null; showCodeStep(false); });
 $("#demoBtn").addEventListener("click", () => { api = demoApi(); startApp({ email: "demo@lgma-services.com", uid: "demo" }); });
 $$(".js-logout").forEach((b) => b.addEventListener("click", () => api.logout()));
+try { if (sessionStorage.getItem("lgma_kicked")) { sessionStorage.removeItem("lgma_kicked"); $("#loginKicked").hidden = false; } } catch {}
 
 /* ---------- Statut « en ligne » affiché sur le site ---------- */
 let presTimer = null;
@@ -600,7 +610,11 @@ document.addEventListener("visibilitychange", () => { if (presTimer && document.
 function startApp(user) {
   showCodeStep(false);
   startPresence();
-  if (!api.demo) logConnexion(user);
+  (api.sessionId ? api.sessionId().catch(() => 0) : Promise.resolve(0)).then((sid) => {
+    mySession = sid || 0;
+    if (!api.demo) logConnexion(user);
+    api.listenSessions?.(onSessions, onSessionsErr);
+  });
   api.listenJournal?.(onJournal);
   $("#loginView").hidden = true;
   updateSecurityBadge();
@@ -636,6 +650,7 @@ function startApp(user) {
       console.error(err);
       $("#livePill").classList.add("off");
       ui.loading = false;
+      if (err.code === "permission-denied" && sessOk && !api.demo) return kickMe(); // session révoquée à distance
       if (err.code === "permission-denied") {
         // On vide les anciennes données et on explique quoi faire, sans casser l'accueil
         allOrders = []; orders = []; trash = [];
@@ -3158,6 +3173,25 @@ document.addEventListener("click", async (e) => {
    Les tentatives refusées (mauvais mot de passe ou mauvais code) aussi.
    ========================================================= */
 let justLoggedIn = false;
+// ---------- Déconnexion d'un appareil à distance ----------
+// Les règles Firestore refusent toute donnée à une session révoquée : l'appareil perd l'accès tout de suite,
+// et s'il a le panel ouvert, il est déconnecté. Pour revenir, il faudra le mot de passe ET le code A2F.
+let mySession = 0, sessDoc = { revoques: [], avant: 0, garde: 0 }, sessOk = false, kicked = false;
+const sessionRevoked = (sid) => !!sid && ((sessDoc.revoques || []).includes(sid) || (!!sessDoc.avant && sid * 1000 <= sessDoc.avant && sid !== sessDoc.garde));
+function onSessions(d) {
+  sessDoc = d; sessOk = true;
+  if (sessionRevoked(mySession)) return kickMe();
+  if (ui.view === "journal") renderJournal();
+}
+function onSessionsErr(err) { if (err?.code === "permission-denied" && sessOk) kickMe(); }
+function kickMe() {
+  if (kicked || api.demo) return; kicked = true;
+  try { sessionStorage.setItem("lgma_kicked", "1"); } catch {}
+  api.logout().finally(() => location.reload());
+}
+// sessions vues pour un appareil (la plus récente d'abord)
+const deviceSessions = (did) => [...new Set(journalC.filter((c) => c.deviceId === did && c.session).sort((a, b) => b.at - a.at).map((c) => c.session))];
+const deviceKicked = (did) => { const s = deviceSessions(did); return s.length > 0 && sessionRevoked(s[0]); };
 let journalC = [], journalT = [], journalLoaded = false;
 function deviceId() {
   try { let id = localStorage.getItem("lgma_device_id"); if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); localStorage.setItem("lgma_device_id", id); } return id; }
@@ -3179,7 +3213,7 @@ function logConnexion(user) {
     try { const last = +localStorage.getItem("lgma_last_open") || 0; if (Date.now() - last < 6 * 3600e3) return; } catch {}
   }
   try { localStorage.setItem("lgma_last_open", String(Date.now())); } catch {}
-  api.logConnexion?.({ type, email: String(user.email || "").slice(0, 120), ...deviceInfo() }).catch((e) => console.warn("journal :", e.code || e));
+  api.logConnexion?.({ type, email: String(user.email || "").slice(0, 120), ...deviceInfo(), ...(mySession ? { session: mySession } : {}) }).catch((e) => console.warn("journal :", e.code || e));
 }
 function logTentative(motif, email) {
   const d = deviceInfo();
@@ -3220,7 +3254,10 @@ function renderJournal() {
   $("#journalDevices").innerHTML = dl.length ? dl.map((d) => `<div class="jdev ${d.deviceId === me ? "me" : ""} ${nv.has(d.deviceId) ? "new" : ""}">
       <span class="jdev-ic">${I(d.mobile ? "smartphone" : "monitor")}</span>
       <div class="prio-main"><b>${esc(d.appareil)} ${d.deviceId === me ? `<em class="jtag ok">Cet appareil</em>` : ""}${nv.has(d.deviceId) ? `<em class="jtag bad">Nouveau</em>` : ""}</b><small>${d.n} connexion${d.n > 1 ? "s" : ""} · dernière ${ago(new Date(d.last))} · écran ${esc(d.ecran || "?")}${d.fuseau ? ` · ${esc(d.fuseau)}` : ""}</small></div>
-      ${nv.has(d.deviceId) ? `<button class="btn btn-ghost btn-sm" data-jok="${esc(d.deviceId)}">${I("check")} C'est moi</button>` : ""}
+      <div class="jdev-btns">
+      ${nv.has(d.deviceId) && !deviceKicked(d.deviceId) ? `<button class="btn btn-ghost btn-sm" data-jok="${esc(d.deviceId)}">${I("check")} C'est moi</button>` : ""}
+      ${d.deviceId === me ? "" : deviceKicked(d.deviceId) ? `<em class="jtag off">${I("log-out")} Déconnecté</em>` : `<button class="btn btn-ghost btn-sm jkick" data-jkick="${esc(d.deviceId)}">${I("log-out")} Déconnecter</button>`}
+      </div>
     </div>`).join("") : empty("monitor", "Aucune connexion notée pour l'instant.");
   const rows = [...journalC.map((c) => ({ ...c })), ...journalT.map((t) => ({ ...t }))].sort((a, b) => b.at - a.at).slice(0, 60);
   $("#journalList").innerHTML = rows.length ? rows.map((r) => {
@@ -3236,6 +3273,21 @@ function renderJournal() {
 document.addEventListener("click", (e) => {
   const ok = e.target.closest("[data-jok]");
   if (ok) { try { const l = JSON.parse(localStorage.getItem("lgma_devices_ok") || "[]"); l.push(ok.dataset.jok); localStorage.setItem("lgma_devices_ok", JSON.stringify(l)); } catch {} toast("Appareil marqué comme le tien"); renderJournal(); renderInbox(); onJournal(journalC, journalT); return; }
+  const kb = e.target.closest("[data-jkick]");
+  if (kb) {
+    const ids = deviceSessions(kb.dataset.jkick).filter((x) => x !== mySession);
+    if (!ids.length) { toast("Cet appareil s'est connecté avant la mise à jour : utilise « Déconnecter tous les autres appareils »"); return; }
+    if (!sureClick(kb, "Clique encore pour déconnecter cet appareil")) return;
+    api.revokeSessions?.(ids).then(() => toast("Appareil déconnecté à distance 🔒")).catch(() => toast("Impossible : vérifie que les nouvelles règles Firestore sont publiées"));
+    return;
+  }
+  const ka = e.target.closest("#jKickAll");
+  if (ka) {
+    if (!mySession && !api.demo) { toast("Recharge la page puis réessaie"); return; }
+    if (!sureClick(ka, "Clique encore : tous les autres appareils seront déconnectés")) return;
+    api.revokeAllBut?.(mySession).then(() => toast("Tous les autres appareils sont déconnectés 🔒")).catch(() => toast("Impossible : vérifie que les nouvelles règles Firestore sont publiées"));
+    return;
+  }
   const cl = e.target.closest("#journalClear");
   if (cl) { if (!sureClick(cl, "Clique encore pour effacer tout l'historique")) return; api.clearJournal?.().then(() => toast("Historique effacé")).catch(() => toast("Effacement impossible")); }
 });
