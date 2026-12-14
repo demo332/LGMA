@@ -109,6 +109,14 @@
     .secure { text-align: center; color: var(--muted); font-size: 13px; margin-top: 18px; }
     .secure b { color: #d6d6e6; }
 
+    /* Avis clients (publiés depuis le panel) */
+    .reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .review { padding: 22px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+    .review .st { color: #fbbf24; font-size: 17px; letter-spacing: 3px; } .review .st i { font-style: normal; color: rgba(255,255,255,.15); }
+    .review b { font-family: "Bricolage Grotesque", sans-serif; font-size: 19px; letter-spacing: -.02em; line-height: 1.25; }
+    .review p { color: #c9c9da; font-size: 14.5px; line-height: 1.6; }
+    .review small { margin-top: auto; padding-top: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+    .rv-note { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); color: #fde68a; font-weight: 800; font-size: 14px; }
     .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
     .faq details { border-radius: 18px; border: 1px solid var(--line); background: var(--card); padding: 16px 20px; }
     .faq summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
@@ -283,6 +291,13 @@
         <p class="secure">🔒 Paiement sécurisé par <b>Stripe</b> · Carte bancaire, Apple Pay, Google Pay</p>
       </section>
 
+      <!-- ===== Avis clients (affichés seulement s'il y en a) ===== -->
+      <section id="avis" hidden>
+        <h2>Ils ont adopté la carte</h2>
+        <p class="h2-sub"><span class="rv-note" id="avisNote"></span></p>
+        <div class="reviews" id="avisList"></div>
+      </section>
+
       <!-- ===== FAQ ===== -->
       <section>
         <h2>Questions fréquentes</h2>
@@ -413,6 +428,26 @@
         });
       }
       if (FB.projectId) readStock().catch(function () {});
+
+      // ----- Avis des commerçants (publiés depuis le panel admin) -----
+      function loadAvis() {
+        fetch(BASE + "/avisnfcpub" + KEY + "&pageSize=60", { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !j.documents || !j.documents.length) return;
+            var e = function (x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+            var list = j.documents.map(function (d) { var f = d.fields || {}; return { titre: (f.titre || {}).stringValue || "", texte: (f.texte || {}).stringValue || "", nom: (f.nom || {}).stringValue || "", note: +((f.note || {}).integerValue || 5), at: +((f.at || {}).integerValue || 0) }; })
+              .sort(function (a, b) { return b.at - a.at; });
+            var moy = list.reduce(function (s, a) { return s + a.note; }, 0) / list.length;
+            document.getElementById("avisNote").textContent = "★ " + moy.toFixed(1).replace(".", ",") + "/5 · " + list.length + " avis de commerçants";
+            document.getElementById("avisList").innerHTML = list.map(function (a) {
+              var st = ""; for (var i = 1; i <= 5; i++) st += i <= a.note ? "★" : "<i>★</i>";
+              return '<div class="review"><div class="st">' + st + '</div><b>' + e(a.titre) + '</b>' + (a.texte ? '<p>« ' + e(a.texte) + ' »</p>' : "") + '<small>' + e(a.nom) + '</small></div>';
+            }).join("");
+            document.getElementById("avis").hidden = false;
+          }).catch(function () {});
+      }
+      if (FB.projectId) loadAvis();
 
       // ----- Mode test (cartes-nfc.html?test=1) : paiement avec le lien Stripe de test -----
       var TEST = params.get("test") === "1" && /^https:\/\/buy\.stripe\.com\/test_/.test(B.lienTest || "");
