@@ -103,6 +103,22 @@
     .promo-site p { font-size: 14px; color: #cfcfe0; margin-top: 3px; line-height: 1.5; }
     .promo-site a { margin-left: auto; flex: none; padding: 12px 20px; border-radius: 999px; background: #c6ff3d; color: #0b0b12; font-weight: 800; font-size: 14px; text-decoration: none; white-space: nowrap; }
     @media (max-width: 600px) { .promo-site { display: grid; grid-template-columns: auto 1fr; gap: 14px; } .promo-site a { grid-column: 1 / -1; margin: 0; text-align: center; } .rec-grid b { font-size: 20px; } .month b { font-size: 28px; } }
+    /* Avis sur LGMA */
+    .rv { margin-bottom: 16px; padding: 22px; border-radius: 22px; border: 1px solid rgba(251,191,36,.35); background: linear-gradient(160deg, rgba(251,191,36,.08), rgba(109,40,217,.08)); }
+    .rv h2 { font-family: "Bricolage Grotesque", sans-serif; font-size: 21px; letter-spacing: -.02em; }
+    .rv > p { font-size: 14px; color: #cfcfe0; margin: 4px 0 14px; line-height: 1.5; }
+    .rv-stars { display: flex; gap: 6px; } .rv-stars button { width: 46px; height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #4b4b60; font-size: 26px; cursor: pointer; transition: .15s; }
+    .rv-stars button.on { color: #fbbf24; border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.1); }
+    .rv-lab { font-size: 13px; font-weight: 700; color: #fcd34d; margin: 8px 0 12px; min-height: 18px; }
+    .rv label.f { display: block; margin-bottom: 12px; } .rv label.f span { display: block; font-size: 13px; font-weight: 700; color: #cfcfe0; margin-bottom: 6px; } .rv label.f em { font-style: normal; color: #9a9ab0; font-weight: 600; }
+    .rv input[type=text], .rv textarea { width: 100%; padding: 13px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.3); color: #fff; font: 500 15px "Manrope", sans-serif; outline: none; resize: vertical; }
+    .rv input[type=text]:focus, .rv textarea:focus { border-color: #fbbf24; }
+    .rv #rvTitre { font-weight: 800; }
+    .rv .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: #cfcfe0; margin: 4px 0 14px; cursor: pointer; line-height: 1.45; } .rv .chk input { width: 18px; height: 18px; margin-top: 1px; accent-color: #c6ff3d; flex: none; }
+    .rv .rv-err { color: #fca5a5; font-size: 13px; font-weight: 700; min-height: 16px; margin-bottom: 8px; }
+    .rv-send { width: 100%; padding: 15px; border-radius: 999px; border: 0; cursor: pointer; font: 800 15px "Manrope", sans-serif; background: #fbbf24; color: #1a1205; }
+    .rv-send:disabled { opacity: .6; cursor: default; }
+    .rv-ok { text-align: center; } .rv-ok b { display: block; font-family: "Bricolage Grotesque", sans-serif; font-size: 21px; margin-bottom: 4px; } .rv-ok p { color: #cfcfe0; font-size: 14px; }
     .err { text-align: center; margin-top: 14vh; } .err h1 { font-size: 30px; } .err p { color: #9a9ab0; margin-top: 8px; }
   </style>
 </head>
@@ -128,6 +144,8 @@
     const fail = (t, p) => { $("#live").hidden = true; $("#app").innerHTML = `<div class="err"><h1>${t}</h1><p>${p}</p></div>`; };
     function ago(ms) { const s = (Date.now() - ms) / 1000; if (s < 60) return "à l'instant"; if (s < 3600) return `il y a ${Math.floor(s / 60)} min`; if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`; if (s < 172800) return "hier"; return `le ${new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`; }
     let suivi = null, cartesL = [], choix = "all", livreBusy = false;
+    const rv = { note: 0, busy: false, sent: false, err: "" };
+    const rvLocal = () => { try { return localStorage.getItem("lgma_nfc_avis_" + token) === "1"; } catch { return false; } };
     // Plusieurs cartes (pack) → on additionne pour la vue « Toutes »
     function cumul(list) {
       const jours = {};
@@ -195,6 +213,49 @@
                : `<div class="goal"><small><span>Tous les paliers sont débloqués 💎 Bravo !</span></small></div>`}
       </section>`;
     }
+    // ---------- Avis sur LGMA (après réception de la carte, ou carte installée par LGMA)
+    const RV_LAB = ["", "Pas satisfait", "Peut mieux faire", "Correct", "Très bien", "Excellent !"];
+    function reviewHTML() {
+      if (rv.sent) return `<section class="rv rv-ok"><b>Merci beaucoup pour votre avis 💛</b><p>Il compte énormément pour notre petite entreprise.</p></section>`;
+      if (suivi.avisDonne || rvLocal()) return "";
+      const recue = suivi.venteId ? suivi.colisLivre === true : cartesL.length > 0;
+      if (!recue) return "";
+      const n = rv.note;
+      const keep = (id) => esc(document.getElementById(id)?.value ?? "");
+      const pub = document.getElementById("rvPub"); const pubOn = pub ? pub.checked : true;
+      return `<section class="rv" id="rv">
+        <h2>⭐ Laissez un avis à LGMA</h2>
+        <p>Votre carte vous plaît ? En 30 secondes, dites-nous ce que vous en pensez. Ça nous aide énormément.</p>
+        <div class="rv-stars">${[1, 2, 3, 4, 5].map((i) => `<button type="button" class="${i <= n ? "on" : ""}" data-rvstar="${i}" aria-label="${i} étoile${i > 1 ? "s" : ""}">★</button>`).join("")}</div>
+        <div class="rv-lab">${RV_LAB[n] || "Touchez une étoile"}</div>
+        ${n ? `<label class="f"><span>Titre de votre avis</span><input type="text" id="rvTitre" maxlength="90" placeholder="Ex. : Super pratique, on a plein de nouveaux avis !" value="${keep("rvTitre")}" /></label>
+        <label class="f"><span>Votre avis <em>(facultatif)</em></span><textarea id="rvTexte" rows="3" maxlength="1200" placeholder="Ce que vous avez aimé : la carte, la mise en place, le suivi…">${keep("rvTexte")}</textarea></label>
+        <label class="f"><span>Nom affiché</span><input type="text" id="rvNom" maxlength="70" value="${document.getElementById("rvNom") ? keep("rvNom") : esc(suivi.commerce || (cartesL[0] && cartesL[0].nom) || "")}" /></label>
+        <label class="chk"><input type="checkbox" id="rvPub" ${pubOn ? "checked" : ""} /> J'autorise LGMA à publier mon avis sur son site.</label>
+        <div class="rv-err">${esc(rv.err)}</div>
+        <button type="button" class="rv-send" data-rvsend ${rv.busy ? "disabled" : ""}>${rv.busy ? "Envoi en cours…" : "Envoyer mon avis"}</button>` : ""}
+      </section>`;
+    }
+    async function sendReview() {
+      if (rv.busy) return;
+      const v = (id) => (document.getElementById(id)?.value || "").trim().replace(/[ \t]+/g, " ");
+      const titre = v("rvTitre"), texte = v("rvTexte"), nom = v("rvNom") || suivi.commerce || "Client LGMA", publier = !!document.getElementById("rvPub")?.checked;
+      if (titre.length < 3) { rv.err = "Donnez un titre à votre avis (quelques mots suffisent)."; render(); document.getElementById("rvTitre")?.focus(); return; }
+      rv.err = ""; rv.busy = true; render();
+      const P = `projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`, s = (x) => ({ stringValue: x });
+      const writes = [
+        { update: { name: `${P}/avisnfc/${token}`, fields: { titre: s(titre.slice(0, 90)), texte: s(texte.slice(0, 1200)), nom: s(nom.slice(0, 70)), commerce: s(String(suivi.commerce || (cartesL[0] && cartesL[0].nom) || "").slice(0, 120)), note: { integerValue: String(rv.note) }, publier: { booleanValue: publier }, statut: s("attente") } },
+          currentDocument: { exists: false }, updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }] },
+        { update: { name: `${P}/nfcsuivi/${token}`, fields: { avisDonne: { booleanValue: true } } }, updateMask: { fieldPaths: ["avisDonne"] }, currentDocument: { exists: true } },
+      ];
+      try {
+        const r = await fetch(`${base}:commit${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ writes }) });
+        if (!r.ok) throw new Error(r.status);
+        try { localStorage.setItem("lgma_nfc_avis_" + token, "1"); } catch {}
+        suivi.avisDonne = true; rv.sent = true; rv.busy = false; render();
+        document.querySelector(".rv-ok")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (e) { rv.busy = false; rv.err = "Oups, l'avis n'a pas pu être envoyé. Réessayez dans un instant."; render(); }
+    }
     function render() {
       const vente = !!suivi.venteId;
       const shown = !cartesL.length ? null : choix === "all" || cartesL.length === 1 ? (cartesL.length === 1 ? cartesL[0] : cumul(cartesL)) : cartesL.find((c) => c.id === choix) || cumul(cartesL);
@@ -203,6 +264,7 @@
         <h1>${esc(vente ? suivi.commerce || "Votre commande" : (shown && shown.nom) || "Votre carte")}</h1>
         ${shown ? `<p class="sub">${shown.dernierScan ? `Dernier scan <b>${ago(shown.dernierScan)}</b> · ` : ""}<b>${shown.scans || 0}</b> scan${(shown.scans || 0) > 1 ? "s" : ""} depuis la mise en service</p>` : `<p class="sub">Votre espace de suivi LGMA</p>`}
         ${vente ? orderHTML() : ""}
+        ${reviewHTML()}
         ${shown ? monthSummary(shown) : ""}
         ${shown ? `
         <div class="facts">
@@ -230,7 +292,9 @@
     }
     document.addEventListener("click", (e) => { if (e.target.closest("[data-chat-open]")) { window.openNfcChat?.(); return; }
       const ch = e.target.closest("[data-carte]"); if (ch) { choix = ch.dataset.carte; render(); return; }
-      if (e.target.closest("[data-livre]")) { colisRecu(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !cartesL.length) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
+      if (e.target.closest("[data-livre]")) { colisRecu(); return; }
+      const st = e.target.closest("[data-rvstar]"); if (st) { rv.note = +st.dataset.rvstar; render(); return; }
+      if (e.target.closest("[data-rvsend]")) { sendReview(); return; } const b = e.target.closest("[data-nsp]"); if (!b || !cartesL.length) return; period = b.dataset.nsp; try { localStorage.setItem("lgma_ns_period", period); } catch {} render(); });
     if (token.length < 12 || typeof FIREBASE_CONFIG === "undefined") return fail("Lien introuvable", "Ce lien de statistiques n'existe pas ou n'est plus actif.");
     const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`, key = `?key=${FIREBASE_CONFIG.apiKey}`;
     const get = (p) => fetch(`${base}/${p}${key}`, { cache: "no-store" }).then((r) => (r.status === 404 || r.status === 403 ? null : r.ok ? r.json() : Promise.reject(r.status)));
@@ -244,7 +308,7 @@
         const docs = await Promise.all(ids.map((id) => get(`cartes/${id}`).then((c) => (c ? { ...fields(c), id } : null)).catch(() => null)));
         cartesL = docs.filter(Boolean);
         if (!suivi.venteId && !cartesL.length) return fail("Carte introuvable", "Cette carte n'existe plus.");
-        $("#live").hidden = false; render();
+        $("#live").hidden = false; if (first || !document.activeElement?.closest?.("#rv")) render();
         window.nfcChatReady?.(token, carteId, cartesL[0] || { nom: suivi.commerce || "Commande carte NFC" });
       } catch (e) { if (first) fail("Connexion impossible", "Vérifiez votre connexion internet puis rechargez la page."); }
     }
