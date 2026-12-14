@@ -2936,12 +2936,12 @@ function renderNfc() {
       <div class="nfc-main">
         <div class="nfc-title"><b>${hl(c.nom)}</b><span class="promo-st ${on ? "on" : "off"}">${on ? "Active" : "Désactivée"}</span>${(() => { const b = typeof NfcStats !== "undefined" ? NfcStats.compare(NfcStats.buckets(c.jours, "jour"), "jour") : null; return b ? `<span class="nfc-today">${b.cur} aujourd'hui <em class="ns-trend ${b.trend}">${b.badge}</em></span>` : ""; })()}${c.suiviToken ? `<span class="nfc-has-suivi" title="Adresse de suivi client active">${I("eye")} Suivi client</span>` : ""}<button class="nfc-more" data-nfc-open="${c.id}">${open ? "Masquer les stats" : "Voir les stats"} ${I(open ? "chevron-up" : "chevron-down")}</button></div>
         <small>${o ? `<b class="nfc-client">${I("user-round")} ${hl(o.client.nom + (o.client.entreprise ? " · " + o.client.entreprise : ""))}</b> · ` : ""}Carte <code>${hl(c.id)}</code> · ${c.scans || 0} scan${(c.scans || 0) > 1 ? "s" : ""}${c.dernierScan ? ` · dernier ${ago(new Date(c.dernierScan))}` : ""}</small>
-        ${editing ? `<div class="nfc-edit"><input class="inp" id="nfcEditUrl" value="${esc(c.url || "")}" placeholder="https://g.page/r/…/review" /><button class="btn btn-primary btn-sm" data-nfc-save="${c.id}">Enregistrer</button><button class="btn btn-ghost btn-sm" data-nfc-cancel>Annuler</button></div>`
+        ${editing ? `<div class="nfc-edit"><label class="nfc-ef"><span>Nom de la carte</span><input class="inp" id="nfcEditNom" maxlength="80" value="${esc(c.nom || "")}" placeholder="Ex. : Comptoir · Boulangerie Le Fournil" /></label><label class="nfc-ef"><span>Destination (page d'avis Google)</span><input class="inp" id="nfcEditUrl" value="${esc(c.url || "")}" placeholder="https://g.page/r/…/review" /></label><div class="nfc-ebtn"><button class="btn btn-primary btn-sm" data-nfc-save="${c.id}">Enregistrer</button><button class="btn btn-ghost btn-sm" data-nfc-cancel>Annuler</button></div></div>`
           : `<a class="nfc-dest" href="${esc(c.url || "#")}" target="_blank" rel="noopener">${I("star")} ${esc((c.url || "Aucune destination").replace(/^https?:\/\//, "").slice(0, 60))}</a>`}
         <div class="nfc-prog" ${open ? "" : "hidden"}><span>Lien à écrire sur la carte :</span><input class="inp" readonly value="${esc(nfcUrl(c.id))}" /><button class="icon-btn" data-nfc-copy="${c.id}" title="Copier">${I("clipboard")}</button><a class="icon-btn" href="${esc(nfcUrl(c.id))}" target="_blank" rel="noopener" title="Tester la carte">${I("external-link")}</a></div>
       </div>
       <div class="promo-acts nfc-acts">
-        <button class="btn btn-ghost btn-sm" data-nfc-edit="${c.id}">${I("pencil")}<span class="hide-sm"> Destination</span></button>
+        <button class="btn btn-ghost btn-sm" data-nfc-edit="${c.id}">${I("pencil")}<span class="hide-sm"> Modifier</span></button>
         <button class="btn btn-ghost btn-sm" data-nfc-toggle="${c.id}">${on ? "Désactiver" : "Activer"}</button>
         <button class="icon-btn" data-nfc-del="${c.id}" title="Supprimer">${I("trash-2")}</button>
       </div>
@@ -3011,7 +3011,7 @@ document.addEventListener("submit", async (e) => {
       if (v) {
         const ids = [...(v.carteIds || []), id];
         api.setVente(v.id, { cartesCreees: (v.cartesCreees || 0) + 1, carteIds: ids }).catch(() => {});
-        if (v.suiviToken) { api.setCarte(id, { suiviToken: v.suiviToken }).catch(() => {}); syncSuivi(v, { carteIds: ids, carteId: ids[0] }); }
+        if (v.suiviToken) { api.setCarte(id, { suiviToken: v.suiviToken }).catch(() => {}); syncNfcSuivi(v, { carteIds: ids, carteId: ids[0] }); }
       }
       ui.nfcFromVente = "";
     }
@@ -3023,13 +3023,22 @@ document.addEventListener("click", async (e) => {
   const cp = e.target.closest("[data-nfc-copy]");
   if (cp) { navigator.clipboard?.writeText(nfcUrl(cp.dataset.nfcCopy)).then(() => toast("Lien de la carte copié")); return; }
   const ed = e.target.closest("[data-nfc-edit]");
-  if (ed) { ui.nfcEdit = ed.dataset.nfcEdit; renderNfc(); setTimeout(() => $("#nfcEditUrl")?.focus(), 30); return; }
+  if (ed) { ui.nfcEdit = ed.dataset.nfcEdit; renderNfc(); setTimeout(() => $("#nfcEditNom")?.focus(), 30); return; }
   if (e.target.closest("[data-nfc-cancel]")) { ui.nfcEdit = null; renderNfc(); return; }
   const sv = e.target.closest("[data-nfc-save]");
   if (sv) {
-    const url = $("#nfcEditUrl").value.trim();
-    if (!okUrl(url)) { toast("Colle un lien complet (https://…)"); return; }
-    try { await api.setCarte(sv.dataset.nfcSave, { url }); ui.nfcEdit = null; toast("Destination mise à jour : pas besoin de reprogrammer la carte"); } catch { toast("Impossible d'enregistrer"); }
+    const url = $("#nfcEditUrl").value.trim(), nom = $("#nfcEditNom").value.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!nom) { toast("Donne un nom à la carte"); $("#nfcEditNom").focus(); return; }
+    if (!okUrl(url)) { toast("Colle un lien complet (https://…)"); $("#nfcEditUrl").focus(); return; }
+    const c = cartes.find((x) => x.id === sv.dataset.nfcSave); if (!c) return;
+    const renomme = nom !== (c.nom || ""), dest = url !== (c.url || "");
+    if (!renomme && !dest) { ui.nfcEdit = null; renderNfc(); return; }
+    try {
+      await api.setCarte(c.id, { nom, url });
+      if (renomme) await renameNfcSuivi(c, nom);
+      ui.nfcEdit = null;
+      toast(renomme && dest ? "Nom et destination mis à jour, aussi sur la page du client" : renomme ? (c.suiviToken ? "Carte renommée, aussi sur la page de suivi du client" : "Carte renommée") : "Destination mise à jour : pas besoin de reprogrammer la carte");
+    } catch (err) { console.error(err); toast("Impossible d'enregistrer"); }
     return;
   }
   const tg = e.target.closest("[data-nfc-toggle]");
@@ -3039,7 +3048,7 @@ document.addEventListener("click", async (e) => {
     if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("danger-on"); toast("Clique encore pour supprimer : la carte ne fonctionnera plus"); setTimeout(() => { delete del.dataset.sure; del.classList.remove("danger-on"); }, 4000); return; }
     const dc = cartes.find((x) => x.id === del.dataset.nfcDel);
     const dv = venteByToken(dc?.suiviToken);
-    if (dv) { const ids = (dv.carteIds || []).filter((x) => x !== dc.id); api.setVente(dv.id, { carteIds: ids, cartesCreees: Math.max(0, (dv.cartesCreees || 1) - 1) }).catch(() => {}); syncSuivi(dv, { carteIds: ids, carteId: ids[0] || "" }); }
+    if (dv) { const ids = (dv.carteIds || []).filter((x) => x !== dc.id); api.setVente(dv.id, { carteIds: ids, cartesCreees: Math.max(0, (dv.cartesCreees || 1) - 1) }).catch(() => {}); syncNfcSuivi(dv, { carteIds: ids, carteId: ids[0] || "" }); }
     else if (dc?.suiviToken) { api.delNfcSuivi(dc.suiviToken).catch(() => {}); }
     api.delCarte(del.dataset.nfcDel).then(() => toast("Carte supprimée")).catch(() => toast("Suppression impossible"));
   }
@@ -3063,7 +3072,7 @@ document.addEventListener("click", async (e) => {
     const c = cartes.find((x) => x.id === sd.dataset.nfcSdel);
     const dv = venteByToken(c?.suiviToken);
     try {
-      if (dv) { const ids = (dv.carteIds || []).filter((x) => x !== c.id); await syncSuivi(dv, { carteIds: ids, carteId: ids[0] || "" }); await api.setVente(dv.id, { carteIds: ids }); }
+      if (dv) { const ids = (dv.carteIds || []).filter((x) => x !== c.id); await syncNfcSuivi(dv, { carteIds: ids, carteId: ids[0] || "" }); await api.setVente(dv.id, { carteIds: ids }); }
       else if (c?.suiviToken) await api.delNfcSuivi(c.suiviToken);
       await api.setCarte(sd.dataset.nfcSdel, { suiviToken: "" }); toast(dv ? "Carte retirée de la page de suivi de la commande" : "Adresse de suivi supprimée");
     } catch { toast("Suppression impossible"); }
@@ -3074,7 +3083,7 @@ document.addEventListener("click", async (e) => {
   const row = e.target.closest("[data-nfc-open]");
   if (row) { ui.nfcOpen = ui.nfcOpen === row.dataset.nfcOpen ? null : row.dataset.nfcOpen; renderNfc(); }
 });
-document.addEventListener("keydown", (e) => { if (e.target.id === "nfcEditUrl" && e.key === "Enter") { e.preventDefault(); $("[data-nfc-save]")?.click(); } });
+document.addEventListener("keydown", (e) => { if ((e.target.id === "nfcEditUrl" || e.target.id === "nfcEditNom") && e.key === "Enter") { e.preventDefault(); $("[data-nfc-save]")?.click(); } });
 
 /* =========================================================
    CODES PROMO (réduction sur le 1er mois, paiement mensuel)
@@ -3301,7 +3310,15 @@ function vState(v) {
 const vInTab = (v, t) => { const k = vState(v).k; return t === "toutes" || (t === "traiter" ? ["verif", "payee"].includes(k) : t === "expediees" ? ["expediee", "livree"].includes(k) : ["nonfin", "encours", "annulee"].includes(k)); };
 const venteByToken = (t) => (t ? ventes.find((v) => v.suiviToken === t) : null);
 // Met à jour la page de suivi du client (stats-nfc.html?t=…) quand la commande avance
-function syncSuivi(v, patch) {
+// Renommer une carte : le titre de la page de suivi du client suit (si c'est sa seule carte)
+async function renameNfcSuivi(c, nom) {
+  const t = c.suiviToken; if (!t) return;
+  const v = venteByToken(t);
+  const seule = !v || (v.carteIds || []).filter(Boolean).length <= 1;
+  if (seule) await api.mergeNfcSuivi(t, { titre: nom }).catch((e) => console.warn("suivi :", e));
+  if (nfcChats.some((x) => x.id === t)) api.setNfcChat(t, { nom }).catch(() => {});
+}
+function syncNfcSuivi(v, patch) {
   if (!v?.suiviToken) return Promise.resolve();
   return api.mergeNfcSuivi(v.suiviToken, { venteId: v.id, commerce: v.commerce, qte: vQte(v), ...patch }).catch((e) => console.warn("suivi :", e));
 }
@@ -3405,7 +3422,7 @@ document.addEventListener("click", async (e) => {
     const tok = v.suiviToken || nfcToken();
     api.setVente(v.id, { statut: "payee", payeeLe: Date.now(), suiviToken: tok, ...(deduire ? { stockDeduit: true } : {}) })
       .then(() => (deduire ? api.addStock(-vQte(v)) : null))
-      .then(() => syncSuivi({ ...v, suiviToken: tok }, { statut: "payee", carteIds: v.carteIds || [], carteId: (v.carteIds || [])[0] || "", ...(v.suiviToken ? {} : { createdAt: Date.now() }) }))
+      .then(() => syncNfcSuivi({ ...v, suiviToken: tok }, { statut: "payee", carteIds: v.carteIds || [], carteId: (v.carteIds || [])[0] || "", ...(v.suiviToken ? {} : { createdAt: Date.now() }) }))
       .then(() => { toast(`Paiement confirmé ✅${deduire ? ` · ${vQte(v)} carte${vQte(v) > 1 ? "s" : ""} retirée${vQte(v) > 1 ? "s" : ""} du stock` : ""}`); confetti(); })
       .catch(() => toast("Action impossible (règles Firestore ?)")); return;
   }
@@ -3425,17 +3442,17 @@ document.addEventListener("click", async (e) => {
   if (sh) {
     const id = sh.dataset.venteShip, num = ($(`#vs-${id}`)?.value || "").trim().slice(0, 40);
     const v = ventes.find((x) => x.id === id), at = Date.now();
-    api.setVente(id, { statut: "expediee", expedieeLe: at, numSuivi: num }).then(() => syncSuivi(v, { statut: "expediee", expedieeLe: at, numSuivi: num }))
+    api.setVente(id, { statut: "expediee", expedieeLe: at, numSuivi: num }).then(() => syncNfcSuivi(v, { statut: "expediee", expedieeLe: at, numSuivi: num }))
       .then(() => { toast(num ? "Expédiée 🚚 Le n° de suivi est visible sur la page du client" : "Commande marquée expédiée 🚚"); confetti(); }).catch(() => toast("Action impossible")); return;
   }
   const us = e.target.closest("[data-vente-unship]");
-  if (us) { const v = ventes.find((x) => x.id === us.dataset.venteUnship); api.setVente(v.id, { statut: "payee", expedieeLe: 0, colisLivre: false }).then(() => syncSuivi(v, { statut: "payee", expedieeLe: 0, numSuivi: "", colisLivre: false })).then(() => toast("Remise dans « À envoyer »")).catch(() => toast("Action impossible")); return; }
+  if (us) { const v = ventes.find((x) => x.id === us.dataset.venteUnship); api.setVente(v.id, { statut: "payee", expedieeLe: 0, colisLivre: false }).then(() => syncNfcSuivi(v, { statut: "payee", expedieeLe: 0, numSuivi: "", colisLivre: false })).then(() => toast("Remise dans « À envoyer »")).catch(() => toast("Action impossible")); return; }
   const cn = e.target.closest("[data-vente-cancel]");
   if (cn) { if (!sureClick(cn, "Clique encore pour annuler cette commande (pense à rembourser dans Stripe si elle était payée)")) return; const v = ventes.find((x) => x.id === cn.dataset.venteCancel); if (!v) return;
     const remettre = stock && v.stockDeduit;
     api.setVente(v.id, { statut: "annulee", ...(remettre ? { stockDeduit: false } : {}) })
       .then(() => (remettre ? api.addStock(vQte(v)) : null))
-      .then(() => syncSuivi(v, { statut: "annulee" }))
+      .then(() => syncNfcSuivi(v, { statut: "annulee" }))
       .then(() => toast(`Commande annulée${remettre ? ` · ${vQte(v)} carte${vQte(v) > 1 ? "s" : ""} remise${vQte(v) > 1 ? "s" : ""} en stock` : ""}`)).catch(() => toast("Action impossible")); return; }
   const dl = e.target.closest("[data-vente-del]");
   if (dl) { if (!sureClick(dl, "Clique encore sur la corbeille pour supprimer définitivement")) return; api.delVente(dl.dataset.venteDel).then(() => { toast("Commande supprimée"); ui.vOpen = ""; }).catch(() => toast("Suppression impossible")); }
