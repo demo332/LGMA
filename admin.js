@@ -3226,6 +3226,7 @@ function onJournal(C, T) {
   journalC = C; journalT = T; journalLoaded = true;
   const nv = journalNewDevices();
   if ($("#setJournalState")) $("#setJournalState").textContent = nv.length ? `${nv.length} nouvel appareil à vérifier` : journalT.filter((t) => Date.now() - t.at < 864e5).length ? "Tentatives refusées aujourd'hui" : (C[0] ? `Dernière connexion ${ago(new Date(C[0].at))}` : "Aucune connexion notée");
+  if ($("#badgeJournal")) $("#badgeJournal").textContent = journalInboxItems().filter((x) => !inboxDis[x.key]).length || "";
   if (ui.view === "journal") renderJournal();
   renderInbox();
 }
