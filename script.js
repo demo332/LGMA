@@ -180,6 +180,7 @@ onScroll();
 // Projecteur qui suit la souris sur les cartes
 $$(".sector, .step, .why-card, .offer-config, .offer-base, .faq details").forEach((el) => el.classList.add("spot"));
 document.addEventListener("pointermove", (e) => {
+  if (e.pointerType && e.pointerType !== "mouse") return; // pas sur écran tactile (évite les clics « avalés » par Safari iPhone)
   const el = e.target.closest?.(".spot");
   if (!el) return;
   const r = el.getBoundingClientRect();
@@ -289,8 +290,7 @@ function openOrder({ cat, fromConfig } = {}) {
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("lock");
-  render();
-  refreshTotal();
+  try { render(); refreshTotal(); } catch (err) { console.error("Commande :", err); }
   setTimeout(() => $("#bizSearch")?.focus({ preventScroll: true }), 300);
 }
 function closeOrder() {
@@ -298,7 +298,13 @@ function closeOrder() {
   modal.setAttribute("aria-hidden", "true");
   document.body.classList.remove("lock");
 }
-$$("[data-order]").forEach((b) => b.addEventListener("click", () => openOrder({ fromConfig: b.hasAttribute("data-from-config") })));
+// Un seul écouteur pour tous les boutons « Commander » (plus fiable sur Safari iPhone)
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-order]");
+  if (!b) return;
+  e.preventDefault();
+  openOrder({ fromConfig: b.hasAttribute("data-from-config") });
+});
 $$("[data-close]").forEach((b) => b.addEventListener("click", closeOrder));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("open")) closeOrder(); });
 
