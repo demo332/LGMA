@@ -3013,17 +3013,96 @@ document.addEventListener("click", (e) => {
   }
 });
 const okUrl = (u) => /^https:\/\/\S+\.\S+/i.test(u);
+// ---------- Recherche de commerces Google pour configurer une carte ----------
+const GP = window.GOOGLE_PLACES || {};
+const REVIEW_URL = (pid) => "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(pid);
+const isPlaceId = (v) => /^[A-Za-z0-9_-]{20,}$/.test(v) && !/^https?:/i.test(v);
+const gs = { res: [], pick: -1, busy: false };
+const gsKey = () => "lgma_gs_" + new Date().toLocaleDateString("fr-CA");
+const gsCount = () => { try { return +localStorage.getItem(gsKey()) || 0; } catch { return 0; } };
+const gsInc = () => { try { localStorage.setItem(gsKey(), gsCount() + 1); } catch {} };
+const gsMax = () => +GP.parJour || 120;
+let gsLib = null;
+function loadPlaces() {
+  if (gsLib) return gsLib;
+  gsLib = new Promise((res, rej) => {
+    window.__gsReady = () => google.maps.importLibrary("places").then(res, rej);
+    window.gm_authFailure = () => { gsLib = null; gsMsg("err", "Google refuse la clé : vérifie dans Google Cloud qu'elle autorise bien lgma-services.com et « Places API (New) »."); };
+    const sc = document.createElement("script");
+    sc.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(GP.key) + "&v=weekly&language=fr&region=FR&loading=async&callback=__gsReady";
+    sc.async = true;
+    sc.onerror = () => { gsLib = null; rej(new Error("chargement")); };
+    document.head.appendChild(sc);
+  });
+  return gsLib;
+}
+function gsMsg(kind, txt) { const el = $("#gsInfo"); if (el) el.innerHTML = txt ? `<span class="gs-${kind}">${esc(txt)}</span>` : `${gsCount()}/${gsMax()} recherches aujourd'hui`; }
+function gsRender() {
+  $("#gsRes").innerHTML = gs.res.length ? `<div class="gs-list">${gs.res.map((p, i) => `<button type="button" class="gs-item ${i === gs.pick ? "on" : ""}" data-gs="${i}">${I(i === gs.pick ? "check" : "store")}<span><b>${esc(p.nom)}</b><small>${esc(p.adresse)}</small></span></button>`).join("")}</div>` : "";
+}
+function setReviewUrl(url) {
+  const inp = $("#nfcUrlNew"); if (!inp) return;
+  inp.value = url; updateTest();
+}
+function updateTest() {
+  const inp = $("#nfcUrlNew"), t = $("#nfcTest"); if (!inp || !t) return;
+  let v = inp.value.trim();
+  if (isPlaceId(v)) { v = REVIEW_URL(v); inp.value = v; }
+  t.hidden = !okUrl(v); t.href = okUrl(v) ? v : "#";
+}
+async function gsSearch() {
+  const q = $("#gsQ").value.trim().replace(/\s+/g, " ");
+  if (q.length < 3) { gsMsg("err", "Tape au moins le nom du commerce et la ville."); $("#gsQ").focus(); return; }
+  if (gs.busy) return;
+  if (!api.demo && !GP.key) { gsMsg("err", "Pas de clé Google dans firebase-config.js."); return; }
+  if (gsCount() >= gsMax()) { gsMsg("err", `Limite de ${gsMax()} recherches atteinte pour aujourd'hui. Colle le lien à la main, ou réessaie demain.`); return; }
+  gs.busy = true; $("#gsBtn").disabled = true; gsMsg("ok", "Recherche…");
+  try {
+    let list;
+    if (api.demo) {
+      await new Promise((r) => setTimeout(r, 400));
+      list = [{ id: "ChIJDemoKebabLaSeine0001", nom: "Kebab La Seine", adresse: "12 Quai de Paris, 76000 Rouen, France" }, { id: "ChIJDemoKebabLaSeine0002", nom: "La Seine Kebab & Tacos", adresse: "45 Rue Jeanne d'Arc, 76000 Rouen, France" }];
+    } else {
+      const { Place } = await loadPlaces();
+      gsInc();
+      const { places } = await Place.searchByText({ textQuery: q, fields: ["id", "displayName", "formattedAddress"], language: "fr", region: "fr", maxResultCount: 8 });
+      list = (places || []).map((p) => ({ id: p.id, nom: p.displayName || "", adresse: p.formattedAddress || "" }));
+    }
+    gs.res = list; gs.pick = -1; gsRender();
+    if (!list.length) gsMsg("err", "Aucun commerce trouvé. Essaie avec le nom exact et la ville, ou colle le lien à la main.");
+    else gsMsg("", "");
+  } catch (err) {
+    console.warn("Recherche Google :", err);
+    const m = String(err && (err.message || err.code) || err);
+    if (/RESOURCE_EXHAUSTED|quota|429/i.test(m)) gsMsg("err", "Limite de recherches Google atteinte pour aujourd'hui. Colle le lien à la main, ou réessaie demain.");
+    else if (/PERMISSION_DENIED|REQUEST_DENIED|Referer|API key|403|not authorized|billing/i.test(m)) gsMsg("err", "Google refuse la recherche : vérifie la clé (sites autorisés, Places API (New) activée, facturation associée).");
+    else gsMsg("err", "La recherche n'a pas marché. Vérifie ta connexion et réessaie.");
+  } finally { gs.busy = false; $("#gsBtn").disabled = false; }
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#gsBtn")) { gsSearch(); return; }
+  const it = e.target.closest("[data-gs]"); if (!it) return;
+  const p = gs.res[+it.dataset.gs]; if (!p) return;
+  gs.pick = +it.dataset.gs; gsRender();
+  setReviewUrl(REVIEW_URL(p.id));
+  const f = $("#nfcForm"); if (f && !f.nom.value.trim()) f.nom.value = p.nom.slice(0, 80);
+  gsMsg("ok", "✓ Lien d'avis rempli. Clique sur « Tester » pour vérifier, puis crée la carte.");
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "gsQ") { e.preventDefault(); gsSearch(); } });
+document.addEventListener("input", (e) => { if (e.target.id === "nfcUrlNew") updateTest(); });
+document.addEventListener("toggle", (e) => { if (e.target.id === "nfcCreate" && e.target.open) gsMsg("", ""); }, true);
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "nfcForm") return;
   e.preventDefault();
   const f = e.target;
+  if (isPlaceId(f.url.value.trim())) f.url.value = REVIEW_URL(f.url.value.trim());
   const nom = f.nom.value.trim(), url = f.url.value.trim();
   if (!nom) { toast("Donne un nom à la carte"); f.nom.focus(); return; }
   if (!okUrl(url)) { toast("Colle le lien complet de la page d'avis (https://…)"); f.url.focus(); return; }
   let id = nfcId(); while (cartes.some((c) => c.id === id)) id = nfcId();
   try {
     await api.setCarte(id, { nom: nom.slice(0, 80), url: url.slice(0, 600), actif: true, scans: 0, orderId: f.client.value || "", createdAt: Date.now() }, true);
-    f.reset(); $("#nfcCreate").open = false; ui.nfcOpen = id; ui.nfcQ = ""; if ($("#nfcSearch")) $("#nfcSearch").value = "";
+    f.reset(); gs.res = []; gs.pick = -1; gsRender(); $("#gsQ").value = ""; updateTest(); $("#nfcCreate").open = false; ui.nfcOpen = id; ui.nfcQ = ""; if ($("#nfcSearch")) $("#nfcSearch").value = "";
     if (ui.nfcFromVente) {
       const v = ventes.find((x) => x.id === ui.nfcFromVente);
       if (v) {
