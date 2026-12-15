@@ -2954,7 +2954,8 @@ function renderNfc() {
       <div class="nfc-main">
         <div class="nfc-title"><b>${hl(c.nom)}</b><span class="promo-st ${on ? "on" : "off"}">${on ? "Active" : "Désactivée"}</span>${(() => { const b = typeof NfcStats !== "undefined" ? NfcStats.compare(NfcStats.buckets(c.jours, "jour"), "jour") : null; return b ? `<span class="nfc-today">${b.cur} aujourd'hui <em class="ns-trend ${b.trend}">${b.badge}</em></span>` : ""; })()}${c.suiviToken ? `<span class="nfc-has-suivi" title="Adresse de suivi client active">${I("eye")} Suivi client</span>` : ""}<button class="nfc-more" data-nfc-open="${c.id}">${open ? "Masquer les stats" : "Voir les stats"} ${I(open ? "chevron-up" : "chevron-down")}</button></div>
         <small>${o ? `<b class="nfc-client">${I("user-round")} ${hl(o.client.nom + (o.client.entreprise ? " · " + o.client.entreprise : ""))}</b> · ` : ""}Carte <code>${hl(c.id)}</code> · ${c.scans || 0} scan${(c.scans || 0) > 1 ? "s" : ""}${c.dernierScan ? ` · dernier ${ago(new Date(c.dernierScan))}` : ""}</small>
-        ${editing ? `<div class="nfc-edit"><label class="nfc-ef"><span>Nom de la carte</span><input class="inp" id="nfcEditNom" maxlength="80" value="${esc(c.nom || "")}" placeholder="Ex. : Comptoir · Boulangerie Le Fournil" /></label><label class="nfc-ef"><span>Destination (page d'avis Google)</span><input class="inp" id="nfcEditUrl" value="${esc(c.url || "")}" placeholder="https://g.page/r/…/review" /></label><div class="nfc-ebtn"><button class="btn btn-primary btn-sm" data-nfc-save="${c.id}">Enregistrer</button><button class="btn btn-ghost btn-sm" data-nfc-cancel>Annuler</button></div></div>`
+        ${editing ? `<div class="nfc-edit"><label class="nfc-ef"><span>Nom de la carte</span><input class="inp" id="nfcEditNom" maxlength="80" value="${esc(c.nom || "")}" placeholder="Ex. : Comptoir · Boulangerie Le Fournil" /></label><label class="nfc-ef"><span>Lien d'avis Google</span><input class="inp" id="nfcEditUrl" value="${esc(c.url || "")}" placeholder="https://g.page/r/…/review" /></label><div class="pe-wrap">${peHTML("edit", c)}</div><div class="nfc-ebtn"><button class="btn btn-primary btn-sm" data-nfc-save="${c.id}">Enregistrer</button><button class="btn btn-ghost btn-sm" data-nfc-cancel>Annuler</button></div></div>`
+          : c.mode === "page" ? `<a class="nfc-dest nfc-dest-page" href="${esc(nfcUrl(c.id))}?test=1" target="_blank" rel="noopener">${I("list")} Page LGMA · ${(c.page?.liens || []).length} bouton${(c.page?.liens || []).length > 1 ? "s" : ""}${(() => { const k = Object.values(c.clics || {}).reduce((a, b) => a + (+b || 0), 0); return k ? ` · ${k} clic${k > 1 ? "s" : ""}` : ""; })()}</a>`
           : `<a class="nfc-dest" href="${esc(c.url || "#")}" target="_blank" rel="noopener">${I("star")} ${esc((c.url || "Aucune destination").replace(/^https?:\/\//, "").slice(0, 60))}</a>`}
         <div class="nfc-prog" ${open ? "" : "hidden"}><span>Lien à écrire sur la carte :</span><input class="inp" readonly value="${esc(nfcUrl(c.id))}" /><button class="icon-btn" data-nfc-copy="${c.id}" title="Copier">${I("clipboard")}</button><a class="icon-btn" href="${esc(nfcUrl(c.id))}" target="_blank" rel="noopener" title="Tester la carte">${I("external-link")}</a></div>
       </div>
@@ -3013,39 +3014,80 @@ document.addEventListener("click", (e) => {
   }
 });
 const okUrl = (u) => /^https:\/\/\S+\.\S+/i.test(u);
-// Carte créée depuis une vente du site : on réutilise le lien de suivi de la commande (pas de 2e lien)
-function setFromVente(on) {
-  const chk = $("#nfcForm .nf-chk"); if (!chk) return;
-  chk.classList.toggle("is-vente", !!on);
-  chk.querySelector("input").hidden = !!on;
-  chk.lastChild.textContent = on ? " Commande du site : le lien de suivi de la commande est réutilisé (pas de nouveau lien)" : " Créer aussi le lien de suivi client et le message WhatsApp";
+// ---------- Page LGMA (linktree) : ce que la carte ouvre ----------
+// mode "avis" = redirection directe vers la page d'avis Google ; mode "page" = page LGMA avec plusieurs boutons
+const PE_TYPES = [
+  { t: "instagram", l: "Instagram", ph: "@moncommerce ou lien" },
+  { t: "tiktok", l: "TikTok", ph: "@moncommerce ou lien" },
+  { t: "snapchat", l: "Snapchat", ph: "pseudo ou lien" },
+  { t: "facebook", l: "Facebook", ph: "nom de la page ou lien" },
+  { t: "whatsapp", l: "WhatsApp", ph: "06 12 34 56 78" },
+  { t: "tel", l: "Appeler", ph: "06 12 34 56 78" },
+  { t: "site", l: "Site web", ph: "https://…" },
+  { t: "maps", l: "Itinéraire", ph: "lien Google Maps" },
+  { t: "menu", l: "Menu / carte", ph: "https://… (PDF ou page)" },
+  { t: "resa", l: "Réserver", ph: "https://…" },
+  { t: "autre", l: "Autre lien", ph: "https://…" },
+];
+function peNorm(t, v) {
+  v = String(v || "").trim(); if (!v) return "";
+  const handle = (x) => x.replace(/^@/, "").replace(/\s+/g, "");
+  const digits = (x) => { let d = x.replace(/[^\d+]/g, ""); if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2); else if (d.startsWith("0")) d = "33" + d.slice(1); return d; };
+  if (t === "tel") { const d = digits(v); return d.length >= 8 ? "tel:+" + d : null; }
+  if (t === "whatsapp") { if (/^https:\/\//i.test(v)) return v; const d = digits(v); return d.length >= 8 ? "https://wa.me/" + d : null; }
+  if (/^https?:\/\//i.test(v)) return okUrl(v.replace(/^http:/i, "https:")) ? v.replace(/^http:/i, "https:") : null;
+  if (t === "instagram") return "https://www.instagram.com/" + handle(v);
+  if (t === "tiktok") return "https://www.tiktok.com/@" + handle(v);
+  if (t === "snapchat") return "https://www.snapchat.com/add/" + handle(v);
+  if (t === "facebook") return "https://www.facebook.com/" + handle(v);
+  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v)) return "https://" + v;
+  return null;
 }
-// ---------- Carte créée : récap + message WhatsApp prêt ----------
-const nfcMsg = (nom, tok) => tok
-  ? `Bonjour, votre carte avis Google LGMA est prête ✅\nSuivez ses scans en direct ici : ${nfcStatsUrl(tok)}\nÀ bientôt, LGMA`
-  : `Bonjour, votre carte avis Google LGMA est prête ✅\nVos clients n'ont plus qu'à l'approcher de leur téléphone pour laisser un avis.\nÀ bientôt, LGMA`;
-function showNfcDone(id, nom, tok) {
-  const box = $("#nfcDone"); if (!box) return;
-  const msg = nfcMsg(nom, tok);
-  box.innerHTML = `<div class="panel-head"><h3>${I("circle-check")} Carte ${esc(id)} créée · ${esc(nom)}</h3><button class="icon-btn" data-done-x title="Fermer">${I("x")}</button></div>
-    <div class="nd-grid">
-      <div class="nd-f"><span>1. Lien à écrire sur la carte avec NFC Tools <em>(déjà copié)</em></span><div class="nd-row"><input class="inp" readonly value="${esc(nfcUrl(id))}" /><button class="btn btn-ghost btn-sm" data-done-copy="${esc(nfcUrl(id))}">${I("clipboard")} Copier</button></div></div>
-      ${tok ? `<div class="nd-f"><span>2. Lien de suivi du client</span><div class="nd-row"><input class="inp" readonly value="${esc(nfcStatsUrl(tok))}" /><button class="btn btn-ghost btn-sm" data-done-copy="${esc(nfcStatsUrl(tok))}">${I("clipboard")} Copier</button><a class="btn btn-ghost btn-sm" href="${esc(nfcStatsUrl(tok))}" target="_blank" rel="noopener">${I("external-link")} Voir</a></div></div>` : ""}
-      <div class="nd-f"><span>${tok ? "3" : "2"}. Message pour le commerçant <em>(tu peux le modifier)</em></span><textarea class="inp" id="ndMsg" rows="3">${esc(msg)}</textarea>
-        <div class="nd-row nd-btns"><button class="btn btn-primary btn-sm nd-wa" data-done-wa>${I("message-circle")} Envoyer sur WhatsApp</button><button class="btn btn-ghost btn-sm" data-done-sms>${I("smartphone")} SMS</button><button class="btn btn-ghost btn-sm" data-done-msg>${I("clipboard")} Copier le message</button></div></div>
-    </div>`;
-  box.hidden = false;
-  box.scrollIntoView({ behavior: "smooth", block: "start" });
+function peHTML(key, c) {
+  const pg = (c && c.page) || {}, mode = (c && c.mode) || "avis", byT = {};
+  (pg.liens || []).forEach((x) => { if (!byT[x.t]) byT[x.t] = x; });
+  const avisOn = !c || !c.page || (pg.liens || []).some((x) => x.t === "avis");
+  return `<div class="pe" data-pe="${key}">
+    <div class="pe-mode" role="radiogroup" aria-label="Ce que la carte ouvre">
+      <label class="pe-opt"><input type="radio" name="pe-${key}" value="avis" ${mode !== "page" ? "checked" : ""} /><span><b>${I("star")} Avis Google direct</b><small>La carte ouvre directement la page d'avis</small></span></label>
+      <label class="pe-opt"><input type="radio" name="pe-${key}" value="page" ${mode === "page" ? "checked" : ""} /><span><b>${I("list")} Page LGMA</b><small>Avis Google + Insta, TikTok, Snap…</small></span></label>
+    </div>
+    <div class="pe-body" ${mode === "page" ? "" : "hidden"}>
+      <div class="pe-top">
+        <label class="pe-f"><span>Titre de la page</span><input class="inp" data-pe-titre maxlength="60" value="${esc(pg.titre || "")}" placeholder="Nom du commerce" /></label>
+        <label class="pe-f"><span>Petit texte <i>(facultatif)</i></span><input class="inp" data-pe-texte maxlength="120" value="${esc(pg.texte || "")}" placeholder="Merci de votre visite ! Un avis nous aide beaucoup 🙏" /></label>
+        <label class="pe-f pe-col"><span>Couleur</span><input type="color" data-pe-couleur value="${esc(/^#[0-9a-f]{6}$/i.test(pg.couleur || "") ? pg.couleur : "#c6ff3d")}" /></label>
+      </div>
+      <label class="pe-avis"><input type="checkbox" data-pe-avis ${avisOn ? "checked" : ""} /> ${I("star")} Bouton « Laisser un avis Google » en premier <i>(utilise le lien d'avis ci-dessus)</i></label>
+      <div class="pe-links">${PE_TYPES.map((x) => `<label class="pe-l"><span>${x.l}</span>${x.t === "autre" ? `<input class="inp pe-lab" data-pe-lab maxlength="30" value="${esc(byT.autre?.l || "")}" placeholder="Texte du bouton" />` : ""}<input class="inp" data-pe-v="${x.t}" value="${esc(byT[x.t]?.src || byT[x.t]?.v || "")}" placeholder="${x.ph}" /></label>`).join("")}</div>
+      <small class="muted">Remplis seulement les liens à afficher. Les boutons apparaissent dans cet ordre.</small>
+    </div>
+  </div>`;
 }
-document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-done-x]")) { $("#nfcDone").hidden = true; return; }
-  const c = e.target.closest("[data-done-copy]");
-  if (c) { navigator.clipboard?.writeText(c.dataset.doneCopy).then(() => toast("Copié")); return; }
-  const m = $("#ndMsg")?.value || "";
-  if (e.target.closest("[data-done-msg]")) { navigator.clipboard?.writeText(m).then(() => toast("Message copié : colle-le où tu veux")); return; }
-  if (e.target.closest("[data-done-wa]")) { window.open("https://wa.me/?text=" + encodeURIComponent(m), "_blank", "noopener"); return; }
-  if (e.target.closest("[data-done-sms]")) { location.href = "sms:?&body=" + encodeURIComponent(m); return; }
+// lit l'éditeur → { mode, page } ou { err }
+function peRead(root, nomDefaut, url) {
+  const mode = root.querySelector(`input[name="pe-${root.dataset.pe}"]:checked`)?.value || "avis";
+  if (mode !== "page") return { mode: "avis", page: null };
+  const liens = [];
+  if (root.querySelector("[data-pe-avis]").checked) { if (!okUrl(url)) return { err: "Ajoute le lien d'avis Google (ou décoche le bouton Avis Google)" }; liens.push({ t: "avis", v: url }); }
+  for (const x of PE_TYPES) {
+    const inp = root.querySelector(`[data-pe-v="${x.t}"]`), raw = inp.value.trim(); if (!raw) continue;
+    const v = peNorm(x.t, raw);
+    if (!v) { inp.focus(); return { err: `Lien ${x.l} pas valide : vérifie-le` }; }
+    const o = { t: x.t, v: v.slice(0, 600), src: raw.slice(0, 200) };
+    if (x.t === "autre") o.l = (root.querySelector("[data-pe-lab]").value.trim() || "Voir le lien").slice(0, 30);
+    liens.push(o);
+  }
+  if (!liens.length) return { err: "Ajoute au moins un lien sur la page LGMA" };
+  return { mode: "page", page: { titre: (root.querySelector("[data-pe-titre]").value.trim() || nomDefaut || "").slice(0, 60), texte: root.querySelector("[data-pe-texte]").value.trim().slice(0, 120), couleur: root.querySelector("[data-pe-couleur]").value, liens } };
+}
+document.addEventListener("change", (e) => {
+  const r = e.target.closest(".pe-mode input"); if (!r) return;
+  const pe = r.closest(".pe"); pe.querySelector(".pe-body").hidden = r.value !== "page";
+  const t = pe.querySelector("[data-pe-titre]");
+  if (r.value === "page" && t && !t.value) t.value = (pe.dataset.pe === "new" ? $("#nfcForm").nom.value : $("#nfcEditNom")?.value || "").replace(/^(Comptoir|Carte \d+)\s*·\s*/, "");
 });
+function peReset() { const w = $("#peNew"); if (w) w.innerHTML = peHTML("new", null); }
 // ---------- Recherche de commerces Google pour configurer une carte ----------
 const GP = window.GOOGLE_PLACES || {};
 const REVIEW_URL = (pid) => "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(pid);
@@ -3126,7 +3168,7 @@ document.addEventListener("input", (e) => { if (e.target.id === "nfcUrlNew") upd
 document.addEventListener("toggle", (e) => {
   if (e.target.id !== "nfcCreate") return;
   if (e.target.open) gsMsg("", "");
-  else if (ui.nfcFromVente) { ui.nfcFromVente = ""; setFromVente(false); } // formulaire fermé sans créer : on oublie la vente
+  else if (ui.nfcFromVente) { ui.nfcFromVente = ""; } // formulaire fermé sans créer : on oublie la vente
 }, true);
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "nfcForm") return;
@@ -3135,29 +3177,22 @@ document.addEventListener("submit", async (e) => {
   if (isPlaceId(f.url.value.trim())) f.url.value = REVIEW_URL(f.url.value.trim());
   const nom = f.nom.value.trim(), url = f.url.value.trim();
   if (!nom) { toast("Donne un nom à la carte"); f.nom.focus(); return; }
-  if (!okUrl(url)) { toast("Colle le lien complet de la page d'avis (https://…)"); f.url.focus(); return; }
+  const pe = peRead($("#peNew .pe"), nom, url);
+  if (pe.err) { toast(pe.err); return; }
+  if (pe.mode === "avis" && !okUrl(url)) { toast("Colle le lien complet de la page d'avis (https://…)"); f.url.focus(); return; }
   let id = nfcId(); while (cartes.some((c) => c.id === id)) id = nfcId();
-  const wantSuivi = !!f.suivi?.checked;
-  let tok = "";
   try {
-    await api.setCarte(id, { nom: nom.slice(0, 80), url: url.slice(0, 600), actif: true, scans: 0, orderId: f.client.value || "", createdAt: Date.now() }, true);
-    f.reset(); gs.res = []; gs.pick = -1; gsRender(); $("#gsQ").value = ""; updateTest(); $("#nfcCreate").open = false; ui.nfcOpen = id; ui.nfcQ = ""; if ($("#nfcSearch")) $("#nfcSearch").value = "";
+    await api.setCarte(id, { nom: nom.slice(0, 80), url: url.slice(0, 600), mode: pe.mode, ...(pe.page ? { page: pe.page } : {}), actif: true, scans: 0, orderId: f.client.value || "", createdAt: Date.now() }, true);
+    f.reset(); peReset(); gs.res = []; gs.pick = -1; gsRender(); $("#gsQ").value = ""; updateTest(); $("#nfcCreate").open = false; ui.nfcOpen = id; ui.nfcQ = ""; if ($("#nfcSearch")) $("#nfcSearch").value = "";
     if (ui.nfcFromVente) {
       const v = ventes.find((x) => x.id === ui.nfcFromVente);
       if (v) {
         const ids = [...(v.carteIds || []), id];
         api.setVente(v.id, { cartesCreees: (v.cartesCreees || 0) + 1, carteIds: ids }).catch(() => {});
         if (v.suiviToken) { api.setCarte(id, { suiviToken: v.suiviToken }).catch(() => {}); syncNfcSuivi(v, { carteIds: ids, carteId: ids[0] }); }
-        tok = v.suiviToken || "";
       }
-      ui.nfcFromVente = ""; setFromVente(false);
-    } else if (wantSuivi) {
-      // Création express : le lien de suivi client est créé en même temps que la carte
-      tok = nfcToken();
-      try { await api.setNfcSuivi(tok, { carteId: id, createdAt: Date.now() }); await api.setCarte(id, { suiviToken: tok }); }
-      catch (e2) { console.warn("suivi :", e2); tok = ""; toast("Carte créée, mais le lien de suivi n'a pas pu être créé : refais-le depuis la fiche de la carte"); }
+      ui.nfcFromVente = "";
     }
-    showNfcDone(id, nom.slice(0, 80), tok);
     toast("Carte créée et son lien copié ! Écris-le sur la carte NFC");
     setTimeout(() => navigator.clipboard?.writeText(nfcUrl(id)).catch(() => {}), 50);
   } catch (err) { console.error(err); toast("Impossible de créer la carte (règles Firestore ?)"); }
@@ -3172,12 +3207,14 @@ document.addEventListener("click", async (e) => {
   if (sv) {
     const url = $("#nfcEditUrl").value.trim(), nom = $("#nfcEditNom").value.trim().replace(/\s+/g, " ").slice(0, 80);
     if (!nom) { toast("Donne un nom à la carte"); $("#nfcEditNom").focus(); return; }
-    if (!okUrl(url)) { toast("Colle un lien complet (https://…)"); $("#nfcEditUrl").focus(); return; }
     const c = cartes.find((x) => x.id === sv.dataset.nfcSave); if (!c) return;
-    const renomme = nom !== (c.nom || ""), dest = url !== (c.url || "");
+    const pe = peRead($('.pe[data-pe="edit"]'), nom, url);
+    if (pe.err) { toast(pe.err); return; }
+    if (pe.mode === "avis" && !okUrl(url)) { toast("Colle un lien complet (https://…)"); $("#nfcEditUrl").focus(); return; }
+    const renomme = nom !== (c.nom || ""), dest = url !== (c.url || "") || pe.mode !== (c.mode || "avis") || JSON.stringify(pe.page || null) !== JSON.stringify(c.page || null);
     if (!renomme && !dest) { ui.nfcEdit = null; renderNfc(); return; }
     try {
-      await api.setCarte(c.id, { nom, url });
+      await api.setCarte(c.id, { nom, url, mode: pe.mode, page: pe.page || null });
       if (renomme) await renameNfcSuivi(c, nom);
       ui.nfcEdit = null;
       toast(renomme && dest ? "Nom et destination mis à jour, aussi sur la page du client" : renomme ? (c.suiviToken ? "Carte renommée, aussi sur la page de suivi du client" : "Carte renommée") : "Destination mise à jour : pas besoin de reprogrammer la carte");
@@ -3222,7 +3259,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   // Clic sur la carte (hors boutons et champs) = ouvrir / fermer les stats
-  if (e.target.closest("button:not([data-nfc-open]), a, input, select, .nfc-detail")) return;
+  if (e.target.closest("button:not([data-nfc-open]), a, input, select, label, textarea, .pe, .nfc-edit, .nfc-detail")) return;
   const row = e.target.closest("[data-nfc-open]");
   if (row) { ui.nfcOpen = ui.nfcOpen === row.dataset.nfcOpen ? null : row.dataset.nfcOpen; renderNfc(); }
 });
@@ -3626,7 +3663,6 @@ document.addEventListener("click", async (e) => {
     f.nom.value = `${vQte(v) > 1 ? (n === 1 ? "Comptoir" : "Carte " + n) : "Comptoir"} · ${v.commerce}`.slice(0, 80);
     f.url.value = v.lienGoogle || ""; updateTest();
     $("#gsQ").value = [v.commerce, v.ville].filter(Boolean).join(" ");
-    setFromVente(true);
     (v.lienGoogle ? f.nom : f.url).focus();
     toast(v.lienGoogle ? "Formulaire prérempli : vérifie et crée la carte" : "Trouve le lien d'avis Google du commerce et colle-le");
     return;
@@ -4363,3 +4399,5 @@ setInterval(() => { if (orders.length && !$("#appView").hidden && !($("#drawerPa
 
 boot();
 setView("overview");
+
+try { peReset(); } catch (e) { console.warn(e); }
