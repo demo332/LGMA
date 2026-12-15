@@ -408,6 +408,7 @@
 
   <script src="firebase-config.js"></script>
   <script src="icons.js"></script>
+  <script src="vocal.js"></script>
   <script>
   (function () {
     const $ = (s, r = document) => r.querySelector(s);
@@ -713,7 +714,7 @@
           const dt = new Date(m.at), k = dt.toDateString();
           const sep = k !== lastDay ? `<div class="chat-day">${dt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
           lastDay = k;
-          return `${sep}<div class="bub ${m.from === "client" ? "me" : "them"} ${m.pending ? "pending" : ""}">${m.from !== "client" && typeof LGMA_FAVICON !== "undefined" ? `<img src="${LGMA_FAVICON}" alt=""/>` : ""}<div><p>${esc(m.texte)}</p><small>${m.pending ? "Envoi…" : `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`}${m.from !== "client" ? " · LGMA" : ""}</small></div></div>`;
+          return `${sep}<div class="bub ${m.from === "client" ? "me" : "them"} ${m.pending ? "pending" : ""}">${m.from !== "client" && typeof LGMA_FAVICON !== "undefined" ? `<img src="${LGMA_FAVICON}" alt=""/>` : ""}<div>${m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${m.pending ? "Envoi…" : `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`}${m.from !== "client" ? " · LGMA" : ""}</small></div></div>`;
         }).join("") : `<div class="chat-empty">${I("message-circle")}<span>Pas encore de message. Écrivez-nous, on répond vite !</span></div>`}</div>
         <div class="chat-in"><textarea class="in" id="mText" data-keep rows="1" maxlength="1900" placeholder="Votre message…"></textarea><button class="btn btn-primary" data-act="msend" ${ui.busy === "msg" ? "disabled" : ""} aria-label="Envoyer">${I(ui.busy === "msg" ? "loader-circle" : "send")}</button></div>
         <span class="err-msg" id="mErr"></span>
@@ -811,7 +812,39 @@
       </section>`;
     }
 
+    // ---------- Messages vocaux ----------
+    let renderWait = null;
+    document.addEventListener("lgma-vocal-fin", () => { if (renderWait) { const x = renderWait; renderWait = null; render(x); } });
+    const vocMem = {};
+    if (window.LGMAVocal) LGMAVocal.setLoader(async (id) => {
+      if (vocMem[id]) return vocMem[id];
+      if (isDemo || !fb) return null;
+      const s = await fb.fs.getDoc(fb.fs.doc(fb.db, "vocaux", id));
+      return s.exists() ? s.data() : null;
+    });
+    function mountVocal() {
+      const host = document.querySelector(".chat-in");
+      if (!host || !window.LGMAVocal) return;
+      LGMAVocal.mount(host, {
+        before: host.querySelector('[data-act="msend"]'),
+        onError: (m) => fail("mErr", m),
+        onSend: async (v) => {
+          if ((local.msgs || []).filter((m) => Date.now() - m.at < 3600000).length >= 20) throw new Error("trop");
+          const texte = LGMAVocal.label(v.duree), at = Date.now();
+          vocMem[v.id] = { data: v.data, mime: v.mime };
+          if (isDemo) {
+            D.messages = [...(D.messages || []), { id: "x" + at, from: "client", texte, vocal: v.id, duree: v.duree, at }];
+            rerender();
+          } else {
+            await fb.fs.setDoc(fb.fs.doc(fb.db, "vocaux", v.id), { k: "site", t: token, from: "client", mime: v.mime, data: v.data, duree: v.duree, at: fb.fs.serverTimestamp() });
+            await send("message", { texte, vocal: v.id, duree: v.duree });
+            local.msgs = [...(local.msgs || []), { texte, at, vocal: v.id, duree: v.duree }].slice(-30); saveLocal();
+          }
+        },
+      });
+    }
     function render(d) {
+      if (window.LGMAVocal && LGMAVocal.isRecording()) { renderWait = d; return; }
       D = d;
       const kept = firstRender ? null : keepForm();
       const steps = d.etapes || [];
@@ -887,6 +920,7 @@
       document.title = `${espace ? "Mon espace" : "Suivi de votre site"} · ${nom} · LGMA`;
       if (kept) restoreForm(kept);
       const ch = $("#chat"); if (ch) ch.scrollTop = ch.scrollHeight;
+      mountVocal();
       if (ui.tab === "accueil" && !espace && (lastPct !== pct || ui.animRing)) {
         const from = ui.animRing ? 0 : lastPct == null ? 0 : lastPct; lastPct = pct; ui.animRing = false;
         requestAnimationFrame(() => setTimeout(() => {
