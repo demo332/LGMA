@@ -258,7 +258,7 @@ async function firebaseApi() {
     },
     listenNfcChatMsgs(id, cb) {
       return fs.onSnapshot(fs.query(fs.collection(db, "chatsnfc", id, "messages"), fs.orderBy("at")),
-        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, from: x.from, texte: x.texte, at: ms(x.at), ...(x.vocal ? { vocal: x.vocal, duree: x.duree || 0 } : {}) }; })), (err) => console.warn("support NFC :", err.code));
+        (snap) => cb(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, from: x.from, texte: x.texte, at: ms(x.at), ...(x.vocal ? { vocal: x.vocal, duree: x.duree || 0 } : {}), ...(x.photo ? { photo: x.photo } : {}) }; })), (err) => console.warn("support NFC :", err.code));
     },
     async sendNfcChat(id, texte, voc) {
       await fs.addDoc(fs.collection(db, "chatsnfc", id, "messages"), { from: "lgma", texte, at: fs.serverTimestamp(), ...(voc || {}) });
@@ -267,6 +267,11 @@ async function firebaseApi() {
     // Messages vocaux
     addVocal: (id, d) => fs.setDoc(fs.doc(db, "vocaux", id), { ...d, at: fs.serverTimestamp() }),
     async getVocal(id) { const x = await fs.getDoc(fs.doc(db, "vocaux", id)); return x.exists() ? x.data() : null; },
+    addPhoto: (id, d) => fs.setDoc(fs.doc(db, "photoschat", id), { ...d, at: fs.serverTimestamp() }),
+    async getPhoto(id) { const x = await fs.getDoc(fs.doc(db, "photoschat", id)); return x.exists() ? x.data() : null; },
+    // « Vu » / « en train d'écrire »
+    listenEtat: (k, cb) => fs.onSnapshot(fs.doc(db, "chatetat", k), (x) => cb(x.exists() ? x.data() : null), () => {}),
+    setEtat: (k, field) => fs.setDoc(fs.doc(db, "chatetat", k), { [field]: fs.serverTimestamp() }, { merge: true }),
     markNfcChatRead: (id) => fs.updateDoc(fs.doc(db, "chatsnfc", id), { nonLuAdmin: false }),
     setNfcChat: (id, data) => fs.updateDoc(fs.doc(db, "chatsnfc", id), data),
     async delNfcChat(id) {
@@ -442,6 +447,10 @@ function demoApi() {
     listenNfcChatMsgs(id, cb) { const d = window.__demoNfcChat; (d.subs[id] ||= []).push(cb); setTimeout(() => cb((d.msgs[id] || []).slice()), 120); return () => { d.subs[id] = d.subs[id].filter((x) => x !== cb); }; },
     async addVocal(id, d) { (window.__voc ||= {})[id] = d; },
     async getVocal(id) { return (window.__voc || {})[id] || null; },
+    async addPhoto(id, d) { (window.__pho ||= {})[id] = d; },
+    async getPhoto(id) { return (window.__pho || {})[id] || null; },
+    listenEtat(k, cb) { const t = setTimeout(() => cb({ clientVu: Date.now() - 60000, clientTape: 0 }), 200); const t2 = setTimeout(() => cb({ clientVu: Date.now(), clientTape: Date.now() }), 2500); return () => { clearTimeout(t); clearTimeout(t2); }; },
+    async setEtat() {},
     async sendNfcChat(id, texte, voc) { const d = window.__demoNfcChat; (d.msgs[id] ||= []).push({ id: "x" + Date.now(), from: "lgma", texte, at: Date.now(), ...(voc || {}) }); Object.assign(d.chats.find((c) => c.id === id), { majLe: Date.now(), preview: texte, lastFrom: "lgma", nonLuAdmin: false }); d.emitC(); d.emitM(id); },
     async markNfcChatRead(id) { const d = window.__demoNfcChat; const c = d.chats.find((x) => x.id === id); if (c && c.nonLuAdmin) { c.nonLuAdmin = false; d.emitC(); } },
     async setNfcChat(id, data) { const d = window.__demoNfcChat; Object.assign(d.chats.find((c) => c.id === id), data); d.emitC(); },
@@ -1623,7 +1632,7 @@ function buildSuivi(o) {
     maquettes: maqVersions(o),
     paiement: o.statut === "annulee" ? null : (() => { const p = payOf(o), f = firstPayment(o); return { valide: maqValidee(o), statut: p.statut, moyen: p.moyen, at: p.at || 0, montant: f.montant, quoi: f.quoi, ensuite: f.ensuite, annuel: isAnnual(o), promo: f.promo ? { code: f.promo.code, pct: f.promo.pct } : null, lien: stripeUrl(o), choix: p.choix, choixMoyen: p.choixMoyen, declareAt: p.declareAt || 0 }; })(),
     livraison: o.livraison && o.livraisonVisible !== false && !["terminee", "annulee"].includes(o.statut) ? o.livraison : "",
-    messages: o.messages.slice(-150).map((m) => ({ id: m.id, from: m.from, texte: m.texte, at: m.at, ...(m.vocal ? { vocal: m.vocal, duree: m.duree || 0 } : {}) })),
+    messages: o.messages.slice(-150).map((m) => ({ id: m.id, from: m.from, texte: m.texte, at: m.at, ...(m.vocal ? { vocal: m.vocal, duree: m.duree || 0 } : {}), ...(m.photo ? { photo: m.photo } : {}) })),
     formule: { lignes: [{ name: "Site internet professionnel", price: o.base }, ...o.options.map((x) => ({ name: x.name, price: +x.price || 0 }))], remise: o.remise || 0, total: o.total, annuel: isAnnual(o), prixAnnuel: prixAnnuel(o), mensuelEff: mensuelEff(o) },
     debut: o.createdAt.getTime(), majLe: Date.now(),
     contact: { email: COMPANY.email || "", site: COMPANY.site || "" },
@@ -1777,7 +1786,7 @@ async function applyRetour(o, r) {
     }
   } else if (r.type === "message") {
     const texte = String(r.texte || "").trim(); if (!texte) return;
-    const voc = /^[A-Za-z0-9]{20}$/.test(r.vocal || "") ? { vocal: r.vocal, duree: +r.duree || 0 } : {};
+    const voc = /^[A-Za-z0-9]{20}$/.test(r.vocal || "") ? { vocal: r.vocal, duree: +r.duree || 0 } : /^[A-Za-z0-9]{20}$/.test(r.photo || "") ? { photo: r.photo } : {};
     const d2 = { messages: [...o.messages, { id: r.id, from: "client", texte, at, lu: false, ...voc }].slice(-300) };
     await api.update(o.id, d2); syncSuivi(o, d2);
     toast(`💬 ${p} : ${texte.slice(0, 60)}${texte.length > 60 ? "…" : ""}`); ding();
@@ -2152,7 +2161,7 @@ function chatBubbles(o) {
     const d = new Date(m.at), dayK = toDateInput(d);
     const sep = dayK !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
     lastDay = dayK;
-    return `${sep}<div class="bubble ${m.from === "client" ? "b-them" : "b-me"}">${m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${pad(d.getHours())}:${pad(d.getMinutes())}${m.from === "client" ? ` · ${esc(firstName(o))}` : ""}</small></div>`;
+    return `${sep}<div class="bubble ${m.from === "client" ? "b-them" : "b-me"}" data-at="${+m.at || 0}">${m.photo && window.LGMAPhoto ? LGMAPhoto.html(m.photo) : m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${pad(d.getHours())}:${pad(d.getMinutes())}${m.from === "client" ? ` · ${esc(firstName(o))}` : ""}</small></div>`;
   }).join("");
 }
 function chatHTML(o) {
@@ -2876,7 +2885,7 @@ function renderNfcChatMsgs() {
     const d = new Date(m.at), k = toDateInput(d);
     const sep = k !== lastDay ? `<div class="chat-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
     lastDay = k;
-    return `${sep}<div class="bubble ${m.from === "client" ? "b-them" : "b-me"}">${m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>${i === firstIdx ? `<div class="bubble b-me b-auto"><p>Merci d'avoir contacté le support NFC LGMA 👋 Votre message est bien reçu, on vous répond très rapidement ici, sur cette page.</p><small>${pad(d.getHours())}:${pad(d.getMinutes())} · Message automatique</small></div>` : ""}`;
+    return `${sep}<div class="bubble ${m.from === "client" ? "b-them" : "b-me"}" data-at="${+m.at || 0}">${m.photo && window.LGMAPhoto ? LGMAPhoto.html(m.photo) : m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${pad(d.getHours())}:${pad(d.getMinutes())}</small></div>${i === firstIdx ? `<div class="bubble b-me b-auto"><p>Merci d'avoir contacté le support NFC LGMA 👋 Votre message est bien reçu, on vous répond très rapidement ici, sur cette page.</p><small>${pad(d.getHours())}:${pad(d.getMinutes())} · Message automatique</small></div>` : ""}`;
   }).join("") : `<div class="chat-empty">${I("loader-circle", "ico spin")}<span>Chargement…</span></div>`;
   if (atEnd || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
 }
@@ -2905,7 +2914,63 @@ if (window.LGMAVocal) {
       },
     });
   };
-  new MutationObserver(() => mountAll()).observe(document.body, { childList: true, subtree: true });
+  // Photos
+  if (window.LGMAPhoto) LGMAPhoto.setLoader((id) => api.getPhoto(id));
+  const mountPhotos = () => {
+    if (!window.LGMAPhoto) return;
+    const site = document.querySelector("#chatBox .chat-in");
+    if (site && !site.querySelector(".lp-btn")) LGMAPhoto.mount(site, {
+      before: site.querySelector(".lv-mic") || site.querySelector("[data-chat-send]"), onError: (m) => toast(m),
+      onSend: async (v) => {
+        const o = orders.find((x) => x.id === ui.openId); if (!o?.suivi?.token) throw new Error("pas de suivi");
+        await api.addPhoto(v.id, { k: "site", t: o.suivi.token, from: "lgma", mime: v.mime, data: v.data });
+        const cur = orders.find((x) => x.id === o.id) || o;
+        const messages = [...cur.messages, { id: "m" + Date.now(), from: "lgma", texte: LGMAPhoto.label, photo: v.id, at: Date.now(), lu: true }].slice(-300);
+        await api.update(o.id, { messages }); syncSuivi(cur, { messages }); toast("Photo envoyée 📷");
+      },
+    });
+    const nfc = document.querySelector("#ncvThread .cv-in");
+    if (nfc && !nfc.querySelector(".lp-btn")) LGMAPhoto.mount(nfc, {
+      before: nfc.querySelector(".lv-mic") || nfc.querySelector("[data-ncsend]"), onError: (m) => toast(m),
+      onSend: async (v) => {
+        const id = ui.ncId; if (!id) throw new Error("pas de conversation");
+        await api.addPhoto(v.id, { k: "nfc", t: id, from: "lgma", mime: v.mime, data: v.data });
+        await api.sendNfcChat(id, LGMAPhoto.label, { photo: v.id }); toast("Photo envoyée 📷");
+      },
+    });
+  };
+  // « Vu » et « le client écrit… » pour la conversation ouverte
+  let etatK = null, etatUnsub = null, etatLastVu = 0;
+  const etatTr = window.LGMAChat ? LGMAChat.tracker("clientVu", "clientTape", () => paintEtat()) : null;
+  function activeChat() {
+    if (document.querySelector("#chatBox #chatList")) { const o = orders.find((x) => x.id === ui.openId); return o?.suivi?.token ? { k: "s-" + o.suivi.token, list: $("#chatList"), msgs: o.messages } : null; }
+    if (document.querySelector("#ncvThread #ncvMsgs") && ui.ncId) return { k: "n-" + ui.ncId, list: $("#ncvMsgs"), msgs: nfcMsgs };
+    return null;
+  }
+  function paintEtat() {
+    const a = activeChat(); if (!a || !etatTr || a.k !== etatK) return;
+    const e = etatTr.get();
+    LGMAChat.paint(a.list, { mine: ".bubble.b-me:not(.b-auto)", vu: e.vu, typing: e.typing ? "Le client est en train d'écrire…" : "" });
+  }
+  function syncEtat() {
+    const a = activeChat(), k = a ? a.k : null;
+    if (k !== etatK) {
+      if (etatUnsub) { try { etatUnsub(); } catch (e) {} etatUnsub = null; }
+      etatK = k; etatLastVu = 0;
+      if (k && api.listenEtat && etatTr) { etatTr.reset(); etatUnsub = api.listenEtat(k, (d) => etatTr.update(d)); }
+    }
+    if (!a) return;
+    if (window.LGMAPhoto) LGMAPhoto.hydrate(a.list);
+    paintEtat();
+    // Tu as la conversation sous les yeux → « Vu » pour le client
+    const lastClient = Math.max(0, ...(a.msgs || []).filter((m) => m.from === "client").map((m) => +m.at || 0));
+    if (document.visibilityState === "visible" && lastClient && lastClient > etatLastVu - 1) { etatLastVu = Date.now(); api.setEtat?.(k, "lgmaVu").catch?.(() => {}); }
+  }
+  const tape = window.LGMAChat ? LGMAChat.throttle(() => { if (etatK) api.setEtat?.(etatK, "lgmaTape").catch?.(() => {}); }, 3000) : () => {};
+  document.addEventListener("input", (e) => { if (e.target.id === "chatInput" || e.target.id === "ncvInput") tape(); });
+  document.addEventListener("visibilitychange", () => { etatLastVu = 0; syncEtat(); });
+  let moPending = false;
+  new MutationObserver(() => { mountAll(); mountPhotos(); if (!moPending) { moPending = true; requestAnimationFrame(() => { moPending = false; syncEtat(); }); } }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("lgma-vocal-fin", () => setTimeout(() => { try { renderDrawer(); } catch (e) {} }, 50));
 }
 async function sendNfcChat() {
