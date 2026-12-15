@@ -3058,12 +3058,55 @@ function peHTML(key, c) {
         <label class="pe-f"><span>Petit texte <i>(facultatif)</i></span><input class="inp" data-pe-texte maxlength="120" value="${esc(pg.texte || "")}" placeholder="Merci de votre visite ! Un avis nous aide beaucoup 🙏" /></label>
         <label class="pe-f pe-col"><span>Couleur</span><input type="color" data-pe-couleur value="${esc(/^#[0-9a-f]{6}$/i.test(pg.couleur || "") ? pg.couleur : "#c6ff3d")}" /></label>
       </div>
+      <div class="pe-logo">
+        <span class="pe-lp" data-pe-prev>${okLogo(pg.logo) ? `<img src="${esc(pg.logo)}" alt="" />` : I("image")}</span>
+        <div><b>Logo du commerce</b><small>Facultatif. Sinon, la page affiche la 1re lettre du nom.</small>
+          <span class="pe-lb"><label class="btn btn-ghost btn-sm">${I("upload")} Choisir une image<input type="file" accept="image/*" data-pe-file hidden /></label>${okLogo(pg.logo) ? `<button type="button" class="btn btn-ghost btn-sm" data-pe-rm>Retirer</button>` : ""}</span></div>
+        <input type="hidden" data-pe-logo value="${okLogo(pg.logo) ? esc(pg.logo) : ""}" />
+      </div>
       <label class="pe-avis"><input type="checkbox" data-pe-avis ${avisOn ? "checked" : ""} /> ${I("star")} Bouton « Laisser un avis Google » en premier <i>(utilise le lien d'avis ci-dessus)</i></label>
       <div class="pe-links">${PE_TYPES.map((x) => `<label class="pe-l"><span>${x.l}</span>${x.t === "autre" ? `<input class="inp pe-lab" data-pe-lab maxlength="30" value="${esc(byT.autre?.l || "")}" placeholder="Texte du bouton" />` : ""}<input class="inp" data-pe-v="${x.t}" value="${esc(byT[x.t]?.src || byT[x.t]?.v || "")}" placeholder="${x.ph}" /></label>`).join("")}</div>
       <small class="muted">Remplis seulement les liens à afficher. Les boutons apparaissent dans cet ordre.</small>
     </div>
   </div>`;
 }
+// Logo : réduit dans le navigateur (256 px max) et enregistré avec la carte (pas besoin de stockage de fichiers)
+const okLogo = (v) => typeof v === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 200000;
+function logoReduce(file) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) return rej(new Error("type"));
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(u);
+      const m = 256, k = Math.min(1, m / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      let out = cv.toDataURL("image/webp", 0.85);
+      if (!/^data:image\/webp/.test(out) || out.length > 150000) out = cv.toDataURL("image/png");
+      if (out.length > 150000) { const c2 = cv.getContext("2d"); c2.globalCompositeOperation = "destination-over"; c2.fillStyle = "#fff"; c2.fillRect(0, 0, w, h); out = cv.toDataURL("image/jpeg", 0.85); }
+      okLogo(out) ? res(out) : rej(new Error("taille"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("lecture")); };
+    img.src = u;
+  });
+}
+document.addEventListener("change", async (e) => {
+  const inp = e.target.closest("[data-pe-file]"); if (!inp) return;
+  const pe = inp.closest(".pe");
+  try {
+    const d = await logoReduce(inp.files[0]);
+    pe.querySelector("[data-pe-logo]").value = d;
+    pe.querySelector("[data-pe-prev]").innerHTML = `<img src="${d}" alt="" />`;
+    if (!pe.querySelector("[data-pe-rm]")) inp.closest(".pe-lb").insertAdjacentHTML("beforeend", `<button type="button" class="btn btn-ghost btn-sm" data-pe-rm>Retirer</button>`);
+    toast("Logo ajouté : enregistre la carte pour l'appliquer");
+  } catch { toast("Image impossible à utiliser : essaie un PNG ou un JPG"); }
+  inp.value = "";
+});
+document.addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-pe-rm]"); if (!rm) return;
+  const pe = rm.closest(".pe");
+  pe.querySelector("[data-pe-logo]").value = ""; pe.querySelector("[data-pe-prev]").innerHTML = I("image"); rm.remove();
+});
 // lit l'éditeur → { mode, page } ou { err }
 function peRead(root, nomDefaut, url) {
   const mode = root.querySelector(`input[name="pe-${root.dataset.pe}"]:checked`)?.value || "avis";
@@ -3079,7 +3122,7 @@ function peRead(root, nomDefaut, url) {
     liens.push(o);
   }
   if (!liens.length) return { err: "Ajoute au moins un lien sur la page LGMA" };
-  return { mode: "page", page: { titre: (root.querySelector("[data-pe-titre]").value.trim() || nomDefaut || "").slice(0, 60), texte: root.querySelector("[data-pe-texte]").value.trim().slice(0, 120), couleur: root.querySelector("[data-pe-couleur]").value, liens } };
+  return { mode: "page", page: { titre: (root.querySelector("[data-pe-titre]").value.trim() || nomDefaut || "").slice(0, 60), texte: root.querySelector("[data-pe-texte]").value.trim().slice(0, 120), couleur: root.querySelector("[data-pe-couleur]").value, ...(okLogo(root.querySelector("[data-pe-logo]").value) ? { logo: root.querySelector("[data-pe-logo]").value } : {}), liens } };
 }
 document.addEventListener("change", (e) => {
   const r = e.target.closest(".pe-mode input"); if (!r) return;
