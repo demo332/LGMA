@@ -1328,3 +1328,14 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .gs-item b { display: block; font-size: 14px; } .gs-item small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .gs-err { color: #fca5a5; font-size: 13px; font-weight: 700; } .gs-ok { color: #bef264; font-size: 13px; font-weight: 700; }
 .nf-url-row { display: flex; gap: 8px; align-items: center; } .nf-url-row .inp { flex: 1; min-width: 0; } .nf-url-row .btn { flex: none; height: 44px; }
+
+/* Création express : récap après création d'une carte */
+.nf-chk { grid-column: 1 / -1; display: flex !important; grid-auto-flow: column; align-items: center; gap: 8px; font-size: 13.5px; color: #cfcfe0; cursor: pointer; } .nf-chk input { width: 18px; height: 18px; accent-color: #c6ff3d; }
+.nfc-done { border-color: rgba(198,255,61,.45); background: linear-gradient(160deg, rgba(198,255,61,.06), transparent 60%); }
+.nfc-done h3 svg { color: #c6ff3d; }
+.nd-grid { display: grid; gap: 14px; }
+.nd-f { display: grid; gap: 6px; } .nd-f > span { font-size: 12.5px; font-weight: 700; color: #cfcfe0; } .nd-f em { font-style: normal; font-weight: 500; color: var(--muted); }
+.nd-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .nd-row .inp { flex: 1; min-width: 200px; }
+.nd-f textarea.inp { resize: vertical; line-height: 1.5; }
+.nd-wa { background: #25d366 !important; color: #052e16 !important; border-color: #25d366 !important; }
+.nf-chk.is-vente { color: #bef264; font-weight: 700; cursor: default; }
