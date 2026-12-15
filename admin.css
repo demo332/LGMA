@@ -1329,13 +1329,25 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .gs-err { color: #fca5a5; font-size: 13px; font-weight: 700; } .gs-ok { color: #bef264; font-size: 13px; font-weight: 700; }
 .nf-url-row { display: flex; gap: 8px; align-items: center; } .nf-url-row .inp { flex: 1; min-width: 0; } .nf-url-row .btn { flex: none; height: 44px; }
 
-/* Création express : récap après création d'une carte */
-.nf-chk { grid-column: 1 / -1; display: flex !important; grid-auto-flow: column; align-items: center; gap: 8px; font-size: 13.5px; color: #cfcfe0; cursor: pointer; } .nf-chk input { width: 18px; height: 18px; accent-color: #c6ff3d; }
-.nfc-done { border-color: rgba(198,255,61,.45); background: linear-gradient(160deg, rgba(198,255,61,.06), transparent 60%); }
-.nfc-done h3 svg { color: #c6ff3d; }
-.nd-grid { display: grid; gap: 14px; }
-.nd-f { display: grid; gap: 6px; } .nd-f > span { font-size: 12.5px; font-weight: 700; color: #cfcfe0; } .nd-f em { font-style: normal; font-weight: 500; color: var(--muted); }
-.nd-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .nd-row .inp { flex: 1; min-width: 200px; }
-.nd-f textarea.inp { resize: vertical; line-height: 1.5; }
-.nd-wa { background: #25d366 !important; color: #052e16 !important; border-color: #25d366 !important; }
-.nf-chk.is-vente { color: #bef264; font-weight: 700; cursor: default; }
+
+/* Page LGMA (linktree) : choix de ce que la carte ouvre */
+.pe-wrap { grid-column: 1 / -1; }
+.nfc-form .pf-btn { grid-column: 1 / -1; }
+.nfc-edit .pe-wrap { flex: 1 1 100%; }
+.pe { display: grid; gap: 12px; }
+.pe-mode { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.pe-opt { display: flex !important; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.02); cursor: pointer; }
+.pe-opt input { margin-top: 3px; accent-color: #c6ff3d; width: 16px; height: 16px; flex: none; }
+.pe-opt b { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #fff; } .pe-opt b svg { width: 15px; height: 15px; color: #c6ff3d; }
+.pe-opt small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; font-weight: 500; }
+.pe-opt:has(input:checked) { border-color: #c6ff3d; background: rgba(198,255,61,.07); }
+.pe-body { display: grid; gap: 12px; padding: 14px; border-radius: 14px; border: 1px dashed rgba(198,255,61,.3); }
+.pe-top { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 10px; align-items: end; }
+.pe-f { display: grid !important; gap: 5px; } .pe-f > span { font-size: 12.5px; font-weight: 700; color: #cfcfe0; } .pe-f i { font-style: normal; color: var(--muted); font-weight: 500; }
+.pe-col input[type=color] { width: 54px; height: 44px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
+.pe-avis { display: flex !important; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: #fde68a; cursor: pointer; } .pe-avis input { width: 16px; height: 16px; accent-color: #fbbf24; } .pe-avis svg { width: 14px; height: 14px; } .pe-avis i { font-style: normal; font-weight: 500; color: var(--muted); }
+.pe-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.pe-l { display: flex !important; align-items: center; gap: 8px; } .pe-l > span { flex: none; width: 92px; font-size: 13px; font-weight: 700; color: #cfcfe0; }
+.pe-l .inp { flex: 1; min-width: 0; height: 40px; } .pe-l .pe-lab { flex: 0 0 110px; }
+.nfc-dest-page { color: #d9f99d !important; }
+@media (max-width: 640px) { .pe-top { grid-template-columns: 1fr; } }
