@@ -1315,3 +1315,16 @@ body[data-view="settings"] .top-actions, body[data-view="settings"] .demo-banner
 .pw-chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; } .pw-chk input { width: 16px; height: 16px; accent-color: #c6ff3d; }
 
 .jdev-off { display: flex; align-items: center; gap: 6px; padding: 12px 4px 2px; } .jdev-off svg { width: 14px; height: 14px; }
+
+/* Recherche de commerces Google (nouvelle carte NFC) */
+.nf-gs { grid-column: 1 / -1; display: grid; gap: 8px; padding: 14px; border-radius: 16px; border: 1px dashed rgba(198,255,61,.35); background: rgba(198,255,61,.04); }
+.nf-gs-t { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #d9f99d; } .nf-gs-t svg { width: 15px; height: 15px; }
+.nf-gs-row { display: flex; gap: 8px; } .nf-gs-row .inp { flex: 1; min-width: 0; }
+.gs-list { display: grid; gap: 6px; }
+.gs-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: inherit; font: inherit; cursor: pointer; }
+.gs-item:hover { border-color: rgba(198,255,61,.5); background: rgba(198,255,61,.06); }
+.gs-item.on { border-color: #c6ff3d; background: rgba(198,255,61,.1); }
+.gs-item svg { width: 18px; height: 18px; flex: none; color: #c6ff3d; }
+.gs-item b { display: block; font-size: 14px; } .gs-item small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.gs-err { color: #fca5a5; font-size: 13px; font-weight: 700; } .gs-ok { color: #bef264; font-size: 13px; font-weight: 700; }
+.nf-url-row { display: flex; gap: 8px; align-items: center; } .nf-url-row .inp { flex: 1; min-width: 0; } .nf-url-row .btn { flex: none; height: 44px; }
