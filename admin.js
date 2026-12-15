@@ -3013,6 +3013,39 @@ document.addEventListener("click", (e) => {
   }
 });
 const okUrl = (u) => /^https:\/\/\S+\.\S+/i.test(u);
+// Carte créée depuis une vente du site : on réutilise le lien de suivi de la commande (pas de 2e lien)
+function setFromVente(on) {
+  const chk = $("#nfcForm .nf-chk"); if (!chk) return;
+  chk.classList.toggle("is-vente", !!on);
+  chk.querySelector("input").hidden = !!on;
+  chk.lastChild.textContent = on ? " Commande du site : le lien de suivi de la commande est réutilisé (pas de nouveau lien)" : " Créer aussi le lien de suivi client et le message WhatsApp";
+}
+// ---------- Carte créée : récap + message WhatsApp prêt ----------
+const nfcMsg = (nom, tok) => tok
+  ? `Bonjour, votre carte avis Google LGMA est prête ✅\nSuivez ses scans en direct ici : ${nfcStatsUrl(tok)}\nÀ bientôt, LGMA`
+  : `Bonjour, votre carte avis Google LGMA est prête ✅\nVos clients n'ont plus qu'à l'approcher de leur téléphone pour laisser un avis.\nÀ bientôt, LGMA`;
+function showNfcDone(id, nom, tok) {
+  const box = $("#nfcDone"); if (!box) return;
+  const msg = nfcMsg(nom, tok);
+  box.innerHTML = `<div class="panel-head"><h3>${I("circle-check")} Carte ${esc(id)} créée · ${esc(nom)}</h3><button class="icon-btn" data-done-x title="Fermer">${I("x")}</button></div>
+    <div class="nd-grid">
+      <div class="nd-f"><span>1. Lien à écrire sur la carte avec NFC Tools <em>(déjà copié)</em></span><div class="nd-row"><input class="inp" readonly value="${esc(nfcUrl(id))}" /><button class="btn btn-ghost btn-sm" data-done-copy="${esc(nfcUrl(id))}">${I("clipboard")} Copier</button></div></div>
+      ${tok ? `<div class="nd-f"><span>2. Lien de suivi du client</span><div class="nd-row"><input class="inp" readonly value="${esc(nfcStatsUrl(tok))}" /><button class="btn btn-ghost btn-sm" data-done-copy="${esc(nfcStatsUrl(tok))}">${I("clipboard")} Copier</button><a class="btn btn-ghost btn-sm" href="${esc(nfcStatsUrl(tok))}" target="_blank" rel="noopener">${I("external-link")} Voir</a></div></div>` : ""}
+      <div class="nd-f"><span>${tok ? "3" : "2"}. Message pour le commerçant <em>(tu peux le modifier)</em></span><textarea class="inp" id="ndMsg" rows="3">${esc(msg)}</textarea>
+        <div class="nd-row nd-btns"><button class="btn btn-primary btn-sm nd-wa" data-done-wa>${I("message-circle")} Envoyer sur WhatsApp</button><button class="btn btn-ghost btn-sm" data-done-sms>${I("smartphone")} SMS</button><button class="btn btn-ghost btn-sm" data-done-msg>${I("clipboard")} Copier le message</button></div></div>
+    </div>`;
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-done-x]")) { $("#nfcDone").hidden = true; return; }
+  const c = e.target.closest("[data-done-copy]");
+  if (c) { navigator.clipboard?.writeText(c.dataset.doneCopy).then(() => toast("Copié")); return; }
+  const m = $("#ndMsg")?.value || "";
+  if (e.target.closest("[data-done-msg]")) { navigator.clipboard?.writeText(m).then(() => toast("Message copié : colle-le où tu veux")); return; }
+  if (e.target.closest("[data-done-wa]")) { window.open("https://wa.me/?text=" + encodeURIComponent(m), "_blank", "noopener"); return; }
+  if (e.target.closest("[data-done-sms]")) { location.href = "sms:?&body=" + encodeURIComponent(m); return; }
+});
 // ---------- Recherche de commerces Google pour configurer une carte ----------
 const GP = window.GOOGLE_PLACES || {};
 const REVIEW_URL = (pid) => "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(pid);
@@ -3090,7 +3123,11 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "gsQ") { e.preventDefault(); gsSearch(); } });
 document.addEventListener("input", (e) => { if (e.target.id === "nfcUrlNew") updateTest(); });
-document.addEventListener("toggle", (e) => { if (e.target.id === "nfcCreate" && e.target.open) gsMsg("", ""); }, true);
+document.addEventListener("toggle", (e) => {
+  if (e.target.id !== "nfcCreate") return;
+  if (e.target.open) gsMsg("", "");
+  else if (ui.nfcFromVente) { ui.nfcFromVente = ""; setFromVente(false); } // formulaire fermé sans créer : on oublie la vente
+}, true);
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "nfcForm") return;
   e.preventDefault();
@@ -3100,6 +3137,8 @@ document.addEventListener("submit", async (e) => {
   if (!nom) { toast("Donne un nom à la carte"); f.nom.focus(); return; }
   if (!okUrl(url)) { toast("Colle le lien complet de la page d'avis (https://…)"); f.url.focus(); return; }
   let id = nfcId(); while (cartes.some((c) => c.id === id)) id = nfcId();
+  const wantSuivi = !!f.suivi?.checked;
+  let tok = "";
   try {
     await api.setCarte(id, { nom: nom.slice(0, 80), url: url.slice(0, 600), actif: true, scans: 0, orderId: f.client.value || "", createdAt: Date.now() }, true);
     f.reset(); gs.res = []; gs.pick = -1; gsRender(); $("#gsQ").value = ""; updateTest(); $("#nfcCreate").open = false; ui.nfcOpen = id; ui.nfcQ = ""; if ($("#nfcSearch")) $("#nfcSearch").value = "";
@@ -3109,9 +3148,16 @@ document.addEventListener("submit", async (e) => {
         const ids = [...(v.carteIds || []), id];
         api.setVente(v.id, { cartesCreees: (v.cartesCreees || 0) + 1, carteIds: ids }).catch(() => {});
         if (v.suiviToken) { api.setCarte(id, { suiviToken: v.suiviToken }).catch(() => {}); syncNfcSuivi(v, { carteIds: ids, carteId: ids[0] }); }
+        tok = v.suiviToken || "";
       }
-      ui.nfcFromVente = "";
+      ui.nfcFromVente = ""; setFromVente(false);
+    } else if (wantSuivi) {
+      // Création express : le lien de suivi client est créé en même temps que la carte
+      tok = nfcToken();
+      try { await api.setNfcSuivi(tok, { carteId: id, createdAt: Date.now() }); await api.setCarte(id, { suiviToken: tok }); }
+      catch (e2) { console.warn("suivi :", e2); tok = ""; toast("Carte créée, mais le lien de suivi n'a pas pu être créé : refais-le depuis la fiche de la carte"); }
     }
+    showNfcDone(id, nom.slice(0, 80), tok);
     toast("Carte créée et son lien copié ! Écris-le sur la carte NFC");
     setTimeout(() => navigator.clipboard?.writeText(nfcUrl(id)).catch(() => {}), 50);
   } catch (err) { console.error(err); toast("Impossible de créer la carte (règles Firestore ?)"); }
@@ -3578,7 +3624,9 @@ document.addEventListener("click", async (e) => {
     const f = $("#nfcForm"); $("#nfcCreate").open = true;
     const n = (v.cartesCreees || 0) + 1;
     f.nom.value = `${vQte(v) > 1 ? (n === 1 ? "Comptoir" : "Carte " + n) : "Comptoir"} · ${v.commerce}`.slice(0, 80);
-    f.url.value = v.lienGoogle || "";
+    f.url.value = v.lienGoogle || ""; updateTest();
+    $("#gsQ").value = [v.commerce, v.ville].filter(Boolean).join(" ");
+    setFromVente(true);
     (v.lienGoogle ? f.nom : f.url).focus();
     toast(v.lienGoogle ? "Formulaire prérempli : vérifie et crée la carte" : "Trouve le lien d'avis Google du commerce et colle-le");
     return;
