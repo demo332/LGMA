@@ -64,10 +64,12 @@
         const d = new Date(m.at || Date.now()), k = d.toDateString();
         const sep = k !== lastDay ? `<div class="ncs-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
         lastDay = k;
-        return `${sep}<div class="ncs-b ${m.from === "lgma" ? "them" : "me"}">${m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>${i === firstIdx ? `<div class="ncs-b them auto"><p>${AUTO}</p><small>${hhmm(d)} · Message automatique</small></div>` : ""}`;
+        return `${sep}<div class="ncs-b ${m.from === "lgma" ? "them" : "me"}" data-at="${+m.at || 0}">${m.photo && window.LGMAPhoto ? LGMAPhoto.html(m.photo) : m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>${i === firstIdx ? `<div class="ncs-b them auto"><p>${AUTO}</p><small>${hhmm(d)} · Message automatique</small></div>` : ""}`;
       }).join("")}
       ${msgs.length ? "" : `<div class="ncs-quick">${QUICK.map((q) => `<button type="button" data-ncs-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}`;
     box2.scrollTop = box2.scrollHeight;
+    if (window.LGMAPhoto) LGMAPhoto.hydrate(box2);
+    paintEtat(); markVu();
   }
   const SEEN = () => "lgma_ncs_seen_" + token;
   function badge() {
@@ -99,8 +101,9 @@
     const { fs, db } = await initFb();
     fs.onSnapshot(fs.doc(db, "presence", "admin"), (snap) => { const x = snap.exists() ? snap.data({ serverTimestamps: "estimate" }) : {}; presOn = !!x.enLigne; presVu = x.vu?.toMillis ? x.vu.toMillis() : 0; presence(); }, () => {});
     unsub = fs.onSnapshot(fs.query(fs.collection(db, "chatsnfc", token, "messages"), fs.orderBy("at")), (snap) => {
-      msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { from: x.from, texte: x.texte, vocal: x.vocal || "", duree: x.duree || 0, at: x.at?.toMillis ? x.at.toMillis() : Date.now() }; });
+      msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { from: x.from, texte: x.texte, vocal: x.vocal || "", duree: x.duree || 0, photo: x.photo || "", at: x.at?.toMillis ? x.at.toMillis() : Date.now() }; });
       exists = exists || msgs.length > 0;
+      startEtat();
       render(); if (opened) seenNow(); else badge();
     }, () => {});
   }
@@ -131,7 +134,7 @@
         if (log.length >= 15) throw new Error("trop");
         const texte = LGMAVocal.label(v.duree);
         vocMem[v.id] = { data: v.data, mime: v.mime };
-        if (DEMO) { msgs.push({ from: "client", texte, vocal: v.id, duree: v.duree, at: Date.now() }); render(); return; }
+        if (DEMO) { msgs.push({ from: "client", texte, vocal: v.id, duree: v.duree, at: Date.now() }); render(); demoReply(); return; }
         const { fs, db } = await initFb();
         const ref = fs.doc(db, "chatsnfc", token);
         await ensureChat(fs, db, ref, texte);
@@ -142,6 +145,63 @@
       },
     });
   }
+  // ---------- Photos ----------
+  const photoMem = {};
+  if (window.LGMAPhoto) {
+    LGMAPhoto.setLoader(async (id) => {
+      if (photoMem[id]) return photoMem[id];
+      if (DEMO) return null;
+      const { fs, db } = await initFb();
+      const x = await fs.getDoc(fs.doc(db, "photoschat", id));
+      return x.exists() ? x.data() : null;
+    });
+    LGMAPhoto.mount(box.querySelector(".ncs-send"), {
+      before: box.querySelector(".ncs-send .lv-mic") || box.querySelector(".ncs-send button:not(.lv-mic)"),
+      onError: (m) => { document.getElementById("ncsErr").textContent = m; },
+      onSend: async (v) => {
+        document.getElementById("ncsErr").textContent = "";
+        const texte = LGMAPhoto.label;
+        photoMem[v.id] = { data: v.data, mime: v.mime };
+        if (DEMO) { msgs.push({ from: "client", texte, photo: v.id, at: Date.now() }); render(); demoReply(); return; }
+        const { fs, db } = await initFb();
+        const ref = fs.doc(db, "chatsnfc", token);
+        await ensureChat(fs, db, ref, texte);
+        await fs.setDoc(fs.doc(db, "photoschat", v.id), { k: "nfc", t: token, from: "client", mime: v.mime, data: v.data, at: fs.serverTimestamp() });
+        await fs.addDoc(fs.collection(db, "chatsnfc", token, "messages"), { from: "client", texte, photo: v.id, at: fs.serverTimestamp() });
+        await fs.updateDoc(ref, { preview: texte, majLe: fs.serverTimestamp(), lastFrom: "client", nonLuAdmin: true });
+      },
+    });
+  }
+  // ---------- « Vu » et « LGMA écrit… » ----------
+  const etat = window.LGMAChat ? LGMAChat.tracker("lgmaVu", "lgmaTape", () => paintEtat()) : null;
+  function paintEtat() {
+    if (!etat) return;
+    const e = etat.get();
+    LGMAChat.paint(document.getElementById("ncsMsgs"), { mine: ".ncs-b.me", vu: e.vu, typing: e.typing ? "LGMA est en train d'écrire…" : "" });
+  }
+  let etatOn = false, lastVuW = 0;
+  async function startEtat() {
+    if (etatOn || DEMO || !etat || !token) return; etatOn = true;
+    const { fs, db } = await initFb();
+    fs.onSnapshot(fs.doc(db, "chatetat", "n-" + token), (x) => etat.update(x.exists() ? x.data() : null), () => {});
+  }
+  async function writeEtat(field) {
+    if (DEMO || !token || !exists) return; // pas de conversation encore : rien à marquer
+    try { const { fs, db } = await initFb(); await fs.setDoc(fs.doc(db, "chatetat", "n-" + token), { [field]: fs.serverTimestamp() }, { merge: true }); } catch (e) {}
+  }
+  function markVu() {
+    if (!opened || document.visibilityState !== "visible") return;
+    const lastLgma = Math.max(0, ...msgs.filter((m) => m.from === "lgma").map((m) => +m.at || 0));
+    if (lastVuW && lastLgma <= lastVuW && Date.now() - lastVuW < 60000) return;
+    lastVuW = Date.now(); writeEtat("clientVu");
+  }
+  document.addEventListener("visibilitychange", () => { lastVuW = 0; markVu(); });
+  const tapeEtat = window.LGMAChat ? LGMAChat.throttle(() => writeEtat("clientTape"), 3000) : () => {};
+  function demoReply() {
+    if (!etat) return;
+    setTimeout(() => etat.update({ lgmaVu: Date.now() + 1000, lgmaTape: 0 }), 600);
+    setTimeout(() => etat.update({ lgmaVu: Date.now() + 1000, lgmaTape: Date.now() }), 1100);
+  }
   async function send(texte) {
     texte = texte.trim(); if (!texte || busy) return;
     const err = document.getElementById("ncsErr"); err.textContent = "";
@@ -151,8 +211,8 @@
     busy = true; box.querySelector(".ncs-send button").disabled = true;
     try {
       if (DEMO) {
-        msgs.push({ from: "client", texte, at: Date.now() }); render();
-        setTimeout(() => { msgs.push({ from: "lgma", texte: "Bien reçu 👍 (démo : dans la vraie version, c'est toi qui réponds depuis le panel, onglet Support NFC)", at: Date.now() }); render(); badge(); }, 2000);
+        msgs.push({ from: "client", texte, at: Date.now() }); render(); demoReply();
+        setTimeout(() => { etat && etat.stopTyping(); msgs.push({ from: "lgma", texte: "Bien reçu 👍 (démo : dans la vraie version, c'est toi qui réponds depuis le panel, onglet Support NFC)", at: Date.now() }); render(); badge(); }, 2000);
       } else {
         const { fs, db } = await initFb();
         const ref = fs.doc(db, "chatsnfc", token);
@@ -168,7 +228,7 @@
   function open() {
     if (!token) return;
     opened = true; box.hidden = false; requestAnimationFrame(() => box.classList.add("open"));
-    btn.classList.add("hide"); document.body.classList.add("ncs-lock"); seenNow(); render();
+    btn.classList.add("hide"); document.body.classList.add("ncs-lock"); seenNow(); lastVuW = 0; render();
     if (innerWidth > 760) setTimeout(() => box.querySelector("textarea").focus(), 150);
   }
   function close() {
@@ -185,7 +245,7 @@
     if (e.key === "Escape") close();
     if (e.key === "Enter" && !e.shiftKey && e.target.tagName === "TEXTAREA" && innerWidth > 760) { e.preventDefault(); send(e.target.value); }
   });
-  box.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") { e.target.style.height = "auto"; e.target.style.height = Math.min(120, e.target.scrollHeight) + "px"; } });
+  box.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") { tapeEtat(); e.target.style.height = "auto"; e.target.style.height = Math.min(120, e.target.scrollHeight) + "px"; } });
 
   window.openNfcChat = open;
   window.nfcChatReady = function (t, cid, c) {
