@@ -165,9 +165,15 @@
         <details class="panel promo-new nfc-create" id="nfcCreate">
           <summary class="nfc-create-sum"><span class="btn btn-primary btn-sm"><span data-ico="plus"></span> Nouvelle carte</span><span class="muted small">Créer une carte, puis écrire son lien dessus avec NFC Tools</span></summary>
           <form id="nfcForm" class="nfc-form" autocomplete="off">
+            <div class="nf-gs">
+              <span class="nf-gs-t"><span data-ico="search"></span> Trouver le commerce sur Google</span>
+              <div class="nf-gs-row"><input class="inp" id="gsQ" placeholder="Ex : kebab la seine rouen" autocomplete="off" /><button type="button" class="btn btn-ghost btn-sm" id="gsBtn"><span data-ico="search"></span> Rechercher</button></div>
+              <div id="gsRes"></div>
+              <small class="muted" id="gsInfo"></small>
+            </div>
             <label><span>Nom de la carte</span><input class="inp" name="nom" required maxlength="80" placeholder="Ex : Comptoir · Salon Studio Léa" /></label>
             <label><span>Client <i>(facultatif)</i></span><select class="inp" name="client" id="nfcClient"></select></label>
-            <label class="nf-url"><span>Lien de la page d'avis Google</span><input class="inp" name="url" required placeholder="https://g.page/r/…/review" /></label>
+            <label class="nf-url"><span>Lien de la page d'avis Google <i>(ou colle un Place ID)</i></span><span class="nf-url-row"><input class="inp" name="url" id="nfcUrlNew" required placeholder="https://g.page/r/…/review" /><a class="btn btn-ghost btn-sm" id="nfcTest" href="#" target="_blank" rel="noopener" hidden><span data-ico="external-link"></span> Tester</a></span></label>
             <button class="btn btn-primary pf-btn" type="submit"><span data-ico="plus"></span> Créer la carte</button>
           </form>
           <details class="nfc-help">
