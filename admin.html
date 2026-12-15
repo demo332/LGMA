@@ -174,7 +174,8 @@
             <label><span>Nom de la carte</span><input class="inp" name="nom" required maxlength="80" placeholder="Ex : Comptoir · Salon Studio Léa" /></label>
             <label><span>Client <i>(facultatif)</i></span><select class="inp" name="client" id="nfcClient"></select></label>
             <label class="nf-url"><span>Lien de la page d'avis Google <i>(ou colle un Place ID)</i></span><span class="nf-url-row"><input class="inp" name="url" id="nfcUrlNew" required placeholder="https://g.page/r/…/review" /><a class="btn btn-ghost btn-sm" id="nfcTest" href="#" target="_blank" rel="noopener" hidden><span data-ico="external-link"></span> Tester</a></span></label>
-            <button class="btn btn-primary pf-btn" type="submit"><span data-ico="plus"></span> Créer la carte</button>
+            <button class="btn btn-primary pf-btn" type="submit"><span data-ico="zap"></span> Tout créer</button>
+            <label class="nf-chk"><input type="checkbox" name="suivi" checked /> Créer aussi le lien de suivi client et le message WhatsApp</label>
           </form>
           <details class="nfc-help">
             <summary><span data-ico="info"></span> Comment ça marche ? (lien Google + programmer la carte)</summary>
@@ -187,6 +188,7 @@
             <p>Le lien écrit sur la carte ne change jamais : tu peux changer sa destination ici quand tu veux, sans reprogrammer la carte. Cartes conseillées : <b>NTAG213</b> ou <b>NTAG215</b>. Astuce : dans NFC Tools, tu peux aussi <b>verrouiller</b> la carte pour que personne ne la réécrive (attention, c'est définitif).</p>
           </details>
         </details>
+        <div class="panel nfc-done" id="nfcDone" hidden></div>
         <div class="panel">
           <div class="panel-head"><h3><span data-ico="nfc"></span> Mes cartes</h3><span class="muted small" id="nfcCount"></span></div>
           <div class="nfc-tools">
