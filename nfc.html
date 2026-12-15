@@ -19,6 +19,19 @@
     a.btn { display: inline-block; margin-top: 20px; padding: 13px 20px; border-radius: 14px; background: #c6ff3d; color: #0a0a0f; font-weight: 800; text-decoration: none; }
     .stars { font-size: 26px; letter-spacing: 4px; color: #fbbf24; margin-bottom: 8px; }
     [hidden] { display: none !important; }
+    /* Page LGMA (plusieurs liens) */
+    .pg { width: 100%; max-width: 420px; align-self: start; padding-top: 6vh; }
+    .pg-av { width: 92px; height: 92px; margin: 0 auto 16px; border-radius: 28px; display: grid; place-items: center; font-size: 40px; font-weight: 800; color: #0a0a0f; background: var(--c); box-shadow: 0 18px 50px -16px var(--c); }
+    .pg h1 { font-size: 26px; letter-spacing: -.02em; }
+    .pg > p { margin: 8px auto 0; max-width: 320px; }
+    .pg-list { display: grid; gap: 10px; margin-top: 26px; }
+    .pg-b { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 18px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #f2f2f7; text-decoration: none; font-weight: 700; font-size: 16px; text-align: left; transition: transform .12s; }
+    .pg-b:active { transform: scale(.98); }
+    .pg-b svg { width: 22px; height: 22px; flex: none; color: var(--c); }
+    .pg-b span { flex: 1; } .pg-b i { font-style: normal; opacity: .5; font-size: 18px; }
+    .pg-b.avis { flex-direction: column; gap: 4px; padding: 20px 18px; background: var(--c); color: var(--on); border: 0; text-align: center; font-size: 18px; box-shadow: 0 16px 40px -18px var(--c); }
+    .pg-b.avis small { font-size: 13px; font-weight: 600; opacity: .8; } .pg-b.avis .st { font-size: 22px; letter-spacing: 4px; }
+    .pg-foot { margin-top: 30px; font-size: 12.5px; color: #8b8ba3; } .pg-foot a { color: #c9c9da; font-weight: 700; text-decoration: none; }
     @keyframes r { to { transform: rotate(360deg); } } @keyframes pop { from { transform: scale(.6); opacity: 0; } }
   </style>
 </head>
@@ -29,6 +42,13 @@
     <div class="spin"></div>
     <h1>Un instant…</h1>
     <p>On vous emmène vers la page d'avis.</p>
+  </div>
+  <div class="pg" id="pg" hidden>
+    <div class="pg-av" id="pgAv"></div>
+    <h1 id="pgT"></h1>
+    <p id="pgP" hidden></p>
+    <div class="pg-list" id="pgList"></div>
+    <div class="pg-foot">Propulsé par <a href="https://lgma-services.com/cartes-nfc.html">LGMA</a> · cartes avis Google</div>
   </div>
   <div class="box" id="err" hidden>
     <div class="logo"></div>
@@ -51,6 +71,56 @@
       if (link) document.getElementById("errA").href = link;
       document.title = "LGMA";
     }
+    // ---------- Page LGMA : plusieurs boutons (avis Google, Instagram…) ----------
+    var ICONS = {
+      avis: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+      instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
+      tiktok: '<path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>',
+      snapchat: '<path d="M4 6h16v10H8l-4 4z"/>',
+      facebook: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4.1 1.6 4.6 4.5"/>',
+      whatsapp: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
+      tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+      site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+      maps: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+      menu: '<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/>',
+      resa: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+      autre: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+    };
+    var LAB = { instagram: "Instagram", tiktok: "TikTok", snapchat: "Snapchat", facebook: "Facebook", whatsapp: "WhatsApp", tel: "Appeler", site: "Site web", maps: "Itinéraire", menu: "Voir le menu", resa: "Réserver" };
+    function sv(x) { return (x && x.stringValue) || ""; }
+    function readPage(m) {
+      var p = (m && m.mapValue && m.mapValue.fields) || {};
+      var liens = ((p.liens && p.liens.arrayValue && p.liens.arrayValue.values) || []).map(function (v) { var g = (v.mapValue && v.mapValue.fields) || {}; return { t: sv(g.t), v: sv(g.v), l: sv(g.l) }; })
+        .filter(function (x) { return ICONS[x.t] && /^(https:\/\/|tel:\+)/i.test(x.v); });
+      return liens.length ? { titre: sv(p.titre), texte: sv(p.texte), couleur: /^#[0-9a-f]{6}$/i.test(sv(p.couleur)) ? sv(p.couleur) : "#c6ff3d", liens: liens } : null;
+    }
+    function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    function lum(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000; }
+    function clic(t) {
+      if (test) return;
+      try {
+        var path = "projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents/cartes/" + id;
+        fetch(base + ":commit" + key, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ writes: [{ transform: { document: path, fieldTransforms: [{ fieldPath: "clics." + t, increment: { integerValue: "1" } }] } }] }) }).catch(function () {});
+      } catch (e) {}
+    }
+    function showPage(p) {
+      var root = document.getElementById("pg");
+      root.style.setProperty("--c", p.couleur);
+      root.style.setProperty("--on", lum(p.couleur) > 150 ? "#0a0a0f" : "#ffffff");
+      document.getElementById("pgAv").textContent = (p.titre || "L").trim().charAt(0).toUpperCase();
+      document.getElementById("pgT").textContent = p.titre || "";
+      if (p.texte) { var pp = document.getElementById("pgP"); pp.textContent = p.texte; pp.hidden = false; }
+      document.getElementById("pgList").innerHTML = p.liens.map(function (x) {
+        var ext = x.t !== "tel" ? ' target="_blank" rel="noopener"' : "";
+        if (x.t === "avis") return '<a class="pg-b avis" data-t="avis" href="' + esc(x.v) + '"' + ext + '><span class="st">★★★★★</span>Laisser un avis Google<small>30 secondes, ça nous aide énormément</small></a>';
+        return '<a class="pg-b" data-t="' + x.t + '" href="' + esc(x.v) + '"' + ext + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[x.t] + '</svg><span>' + esc(x.t === "autre" ? (x.l || "Voir le lien") : LAB[x.t]) + '</span><i>›</i></a>';
+      }).join("");
+      document.getElementById("pgList").addEventListener("click", function (e) { var a = e.target.closest("[data-t]"); if (a) clic(a.dataset.t); });
+      document.title = p.titre || "LGMA";
+      document.getElementById("load").hidden = true;
+      root.hidden = false;
+    }
     if (!/^[A-Z0-9]{6,12}$/.test(id) || typeof FIREBASE_CONFIG === "undefined") return fail("Carte inconnue", "Ce lien de carte n'est pas valide.");
     var base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents";
     var key = "?key=" + FIREBASE_CONFIG.apiKey;
@@ -63,15 +133,16 @@
         var f = (doc && doc.fields) || {};
         var url = f.url && f.url.stringValue;
         var actif = !f.actif || f.actif.booleanValue !== false;
+        var page = f.mode && f.mode.stringValue === "page" ? readPage(f.page) : null;
         if (!doc) return fail("Carte inconnue", "Cette carte n'existe pas ou a été supprimée.");
-        if (!actif || !/^https:\/\//i.test(url || "")) return fail("Carte non activée", "Cette carte n'est pas encore configurée. Revenez un peu plus tard !");
+        if (!actif || (!page && !/^https:\/\//i.test(url || ""))) return fail("Carte non activée", "Cette carte n'est pas encore configurée. Revenez un peu plus tard !");
         // Compteur de scans (ne bloque pas la redirection) — sauf en mode test
         if (!test) try {
           var path = "projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents/cartes/" + id;
           fetch(base + ":commit" + key, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ writes: [{ transform: { document: path, fieldTransforms: [{ fieldPath: "scans", increment: { integerValue: "1" } }, { fieldPath: "jours.`" + new Date().toISOString().slice(0, 10) + "`", increment: { integerValue: "1" } }, { fieldPath: "dernierScan", setToServerValue: "REQUEST_TIME" }, { fieldPath: "derniers.s" + (((f.scans && +f.scans.integerValue) || 0) % 10), setToServerValue: "REQUEST_TIME" }] } }] }) }).catch(function () {});
         } catch (e) {}
-        location.replace(url);
+        if (page) showPage(page); else location.replace(url);
       })
       .catch(function () { done = true; clearTimeout(slow); fail("Oups, pas de connexion", "Vérifiez votre connexion internet puis scannez à nouveau la carte."); });
   })();
