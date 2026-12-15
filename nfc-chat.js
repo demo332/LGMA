@@ -64,7 +64,7 @@
         const d = new Date(m.at || Date.now()), k = d.toDateString();
         const sep = k !== lastDay ? `<div class="ncs-day">${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>` : "";
         lastDay = k;
-        return `${sep}<div class="ncs-b ${m.from === "lgma" ? "them" : "me"}"><p>${esc(m.texte)}</p><small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>${i === firstIdx ? `<div class="ncs-b them auto"><p>${AUTO}</p><small>${hhmm(d)} · Message automatique</small></div>` : ""}`;
+        return `${sep}<div class="ncs-b ${m.from === "lgma" ? "them" : "me"}">${m.vocal && window.LGMAVocal ? LGMAVocal.html(m.vocal, m.duree) : `<p>${esc(m.texte)}</p>`}<small>${hhmm(d)}${m.from === "lgma" ? " · LGMA" : ""}</small></div>${i === firstIdx ? `<div class="ncs-b them auto"><p>${AUTO}</p><small>${hhmm(d)} · Message automatique</small></div>` : ""}`;
       }).join("")}
       ${msgs.length ? "" : `<div class="ncs-quick">${QUICK.map((q) => `<button type="button" data-ncs-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}`;
     box2.scrollTop = box2.scrollHeight;
@@ -99,10 +99,48 @@
     const { fs, db } = await initFb();
     fs.onSnapshot(fs.doc(db, "presence", "admin"), (snap) => { const x = snap.exists() ? snap.data({ serverTimestamps: "estimate" }) : {}; presOn = !!x.enLigne; presVu = x.vu?.toMillis ? x.vu.toMillis() : 0; presence(); }, () => {});
     unsub = fs.onSnapshot(fs.query(fs.collection(db, "chatsnfc", token, "messages"), fs.orderBy("at")), (snap) => {
-      msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { from: x.from, texte: x.texte, at: x.at?.toMillis ? x.at.toMillis() : Date.now() }; });
+      msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { from: x.from, texte: x.texte, vocal: x.vocal || "", duree: x.duree || 0, at: x.at?.toMillis ? x.at.toMillis() : Date.now() }; });
       exists = exists || msgs.length > 0;
       render(); if (opened) seenNow(); else badge();
     }, () => {});
+  }
+  // Crée la conversation si c'est le premier message
+  async function ensureChat(fs, db, ref, apercu) {
+    if (exists) return;
+    const snap = await fs.getDoc(ref).catch(() => null);
+    if (!snap || !snap.exists()) await fs.setDoc(ref, { carteId, nom: String(carte?.nom || "Carte NFC").slice(0, 80), createdAt: fs.serverTimestamp(), majLe: fs.serverTimestamp(), preview: apercu.slice(0, 180), lastFrom: "client", nonLuAdmin: true });
+    exists = true;
+  }
+  // ---------- Messages vocaux ----------
+  const vocMem = {};
+  if (window.LGMAVocal) {
+    LGMAVocal.setLoader(async (id) => {
+      if (vocMem[id]) return vocMem[id];
+      if (DEMO) return null;
+      const { fs, db } = await initFb();
+      const x = await fs.getDoc(fs.doc(db, "vocaux", id));
+      return x.exists() ? x.data() : null;
+    });
+    LGMAVocal.mount(box.querySelector(".ncs-send"), {
+      before: box.querySelector(".ncs-send button"),
+      onError: (m) => { document.getElementById("ncsErr").textContent = m; },
+      onSend: async (v) => {
+        document.getElementById("ncsErr").textContent = "";
+        let log = []; try { log = JSON.parse(localStorage.getItem("lgma_ncs_rate") || "[]"); } catch {}
+        log = log.filter((t) => Date.now() - t < 3600000);
+        if (log.length >= 15) throw new Error("trop");
+        const texte = LGMAVocal.label(v.duree);
+        vocMem[v.id] = { data: v.data, mime: v.mime };
+        if (DEMO) { msgs.push({ from: "client", texte, vocal: v.id, duree: v.duree, at: Date.now() }); render(); return; }
+        const { fs, db } = await initFb();
+        const ref = fs.doc(db, "chatsnfc", token);
+        await ensureChat(fs, db, ref, texte);
+        await fs.setDoc(fs.doc(db, "vocaux", v.id), { k: "nfc", t: token, from: "client", mime: v.mime, data: v.data, duree: v.duree, at: fs.serverTimestamp() });
+        await fs.addDoc(fs.collection(db, "chatsnfc", token, "messages"), { from: "client", texte, vocal: v.id, duree: v.duree, at: fs.serverTimestamp() });
+        await fs.updateDoc(ref, { preview: texte, majLe: fs.serverTimestamp(), lastFrom: "client", nonLuAdmin: true });
+        log.push(Date.now()); try { localStorage.setItem("lgma_ncs_rate", JSON.stringify(log)); } catch {}
+      },
+    });
   }
   async function send(texte) {
     texte = texte.trim(); if (!texte || busy) return;
@@ -118,11 +156,7 @@
       } else {
         const { fs, db } = await initFb();
         const ref = fs.doc(db, "chatsnfc", token);
-        if (!exists) {
-          const snap = await fs.getDoc(ref).catch(() => null);
-          if (!snap || !snap.exists()) await fs.setDoc(ref, { carteId, nom: String(carte?.nom || "Carte NFC").slice(0, 80), createdAt: fs.serverTimestamp(), majLe: fs.serverTimestamp(), preview: texte.slice(0, 180), lastFrom: "client", nonLuAdmin: true });
-          exists = true;
-        }
+        await ensureChat(fs, db, ref, texte);
         await fs.addDoc(fs.collection(db, "chatsnfc", token, "messages"), { from: "client", texte, at: fs.serverTimestamp() });
         await fs.updateDoc(ref, { preview: texte.slice(0, 180), majLe: fs.serverTimestamp(), lastFrom: "client", nonLuAdmin: true });
       }
