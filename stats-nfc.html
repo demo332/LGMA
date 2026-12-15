@@ -119,6 +119,9 @@
     .rv-send { width: 100%; padding: 15px; border-radius: 999px; border: 0; cursor: pointer; font: 800 15px "Manrope", sans-serif; background: #fbbf24; color: #1a1205; }
     .rv-send:disabled { opacity: .6; cursor: default; }
     .rv-ok { text-align: center; } .rv-ok b { display: block; font-family: "Bricolage Grotesque", sans-serif; font-size: 21px; margin-bottom: 4px; } .rv-ok p { color: #cfcfe0; font-size: 14px; }
+    .clx h2 { font-family: "Bricolage Grotesque", sans-serif; font-size: 19px; margin-bottom: 4px; } .clx-s { color: #a6a6bb; font-size: 14px; margin-bottom: 12px; } .clx-s b { color: #fff; }
+    .clx-r { display: grid; grid-template-columns: 110px 1fr 40px; gap: 10px; align-items: center; padding: 7px 0; font-size: 14px; } .clx-r > span { font-weight: 700; color: #e6e6f0; } .clx-r > b { text-align: right; }
+    .clx-b { height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; } .clx-b i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6d28d9, #c6ff3d); }
     .err { text-align: center; margin-top: 14vh; } .err h1 { font-size: 30px; } .err p { color: #9a9ab0; margin-top: 8px; }
   </style>
 </head>
@@ -214,6 +217,17 @@
       </section>`;
     }
     // ---------- Avis sur LGMA (après réception de la carte, ou carte installée par LGMA)
+    // Page LGMA : clics par bouton (Instagram, avis Google…)
+    const CLIC_LAB = { avis: "⭐ Avis Google", instagram: "Instagram", tiktok: "TikTok", snapchat: "Snapchat", facebook: "Facebook", whatsapp: "WhatsApp", tel: "Appels", site: "Site web", maps: "Itinéraire", menu: "Menu", resa: "Réservation", autre: "Autre lien" };
+    function clicsHTML() {
+      const list = cartesL.length > 1 && !cartesL.find((c) => c.id === choix) ? cartesL : [cartesL.find((c) => c.id === choix) || cartesL[0]];
+      if (!list.some((c) => c && c.mode === "page")) return "";
+      const tot = {}; list.forEach((c) => Object.entries((c && c.clics) || {}).forEach(([k, v]) => { tot[k] = (tot[k] || 0) + (+v || 0); }));
+      const rows = Object.entries(tot).filter(([k, v]) => v > 0 && CLIC_LAB[k]).sort((a, b) => b[1] - a[1]);
+      const max = rows.length ? rows[0][1] : 1, sum = rows.reduce((a, r) => a + r[1], 0);
+      return `<section class="card clx"><h2>👆 Clics sur votre page</h2><p class="clx-s">${sum ? `<b>${sum}</b> clic${sum > 1 ? "s" : ""} sur les boutons de votre page depuis sa mise en service` : "Dès que vos clients cliqueront sur les boutons de votre page, vous verrez ici lesquels ils préfèrent."}</p>
+        ${rows.map(([k, v]) => `<div class="clx-r"><span>${CLIC_LAB[k]}</span><div class="clx-b"><i style="width:${Math.max(4, Math.round((v / max) * 100))}%"></i></div><b>${v}</b></div>`).join("")}</section>`;
+    }
     const RV_LAB = ["", "Pas satisfait", "Peut mieux faire", "Correct", "Très bien", "Excellent !"];
     function reviewHTML() {
       if (rv.sent) return `<section class="rv rv-ok"><b>Merci beaucoup pour votre avis 💛</b><p>Il compte énormément pour notre petite entreprise.</p></section>`;
@@ -282,6 +296,7 @@
         <section class="card">${NfcStats.block(shown, period)}</section>
         ${NfcStats.history ? NfcStats.history(cartesL.length > 1 && !cartesL.find((c) => c.id === choix) ? { derniers: Object.assign({}, ...cartesL.map((c, i) => Object.fromEntries(Object.entries(c.derniers || {}).map(([k, v]) => [c.id + k, v])))) } : shown) : ""}
         ${records(shown)}
+        ${clicsHTML()}
         <div class="info">⭐ <span>Chaque scan, c'est un client qui arrive directement sur votre page d'avis Google. <b>Astuce :</b> invitez vos clients à la scanner au moment du paiement, quand ils sont satisfaits de leur visite.</span></div>`
         : `<section class="card wait"><b>📊 Votre tableau de bord arrive bientôt</b>Dès que votre carte sera configurée, vous verrez ici le nombre de scans par jour, semaine et mois.</section>`}
         <div class="promo-site">
