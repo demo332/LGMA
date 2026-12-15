@@ -128,3 +128,138 @@ window.LGMAVocal = (function () {
 
   return { MAX, supported, isRecording: () => recOn, mount, html, fmt, setLoader: (fn) => { loader = fn; }, label: (d) => `🎤 Message vocal (${fmt(+d || 0)})` };
 })();
+
+/* =========================================================
+   Photos dans le chat + « Vu » + « en train d'écrire »
+   ========================================================= */
+window.LGMAPhoto = (function () {
+  const css = `
+  .lp-btn{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;cursor:pointer;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#e6e6f0;padding:0}
+  .lv-host .lp-btn{width:44px;height:44px;background:rgba(255,255,255,.05);color:#e6e6f0;border:1px solid rgba(255,255,255,.15)}
+  .lv-host .lp-btn:hover{border-color:rgba(198,255,61,.6);color:#c6ff3d}.lp-btn svg{width:19px;height:19px}.lp-btn[disabled]{opacity:.5}
+  .lp-img{display:block;width:220px;max-width:100%;aspect-ratio:4/3;border-radius:12px;background:rgba(255,255,255,.08);overflow:hidden;cursor:zoom-in;border:0;padding:0}
+  .lp-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .lp-img.wait{display:grid;place-items:center;font-size:12px;opacity:.75;cursor:default}
+  .lp-zoom{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.9);display:grid;place-items:center;padding:20px;cursor:zoom-out}
+  .lp-zoom img{max-width:100%;max-height:100%;border-radius:10px}
+  .lc-tick{margin-left:4px;letter-spacing:-2px;opacity:.75}.lc-tick.seen{color:#38bdf8;opacity:1}.bub.me .lc-tick.seen{color:#075985}
+  .lc-typing{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:16px;background:rgba(255,255,255,.07);font-size:13px;color:#c9c9da;margin-top:2px}
+  .lc-dots{display:inline-flex;gap:3px}.lc-dots i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:lcd 1.2s infinite}.lc-dots i:nth-child(2){animation-delay:.2s}.lc-dots i:nth-child(3){animation-delay:.4s}
+  @keyframes lcd{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-3px)}}`;
+  const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
+  const rid = () => { const a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", b = crypto.getRandomValues(new Uint8Array(20)); return Array.from(b, (x) => a[x % a.length]).join(""); };
+  // Réduit la photo dans le navigateur (1280 px max, JPEG) pour qu'elle tienne dans Firestore
+  function reduce(file) {
+    return new Promise((res, rej) => {
+      if (!file || !/^image\//.test(file.type)) return rej(new Error("type"));
+      const img = new Image(), u = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(u);
+        let m = 1280, q = 0.82, out = "";
+        for (let i = 0; i < 6; i++) {
+          const k = Math.min(1, m / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+          const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+          const c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); c.drawImage(img, 0, 0, w, h);
+          out = cv.toDataURL("image/jpeg", q).split(",")[1] || "";
+          if (out.length <= 600000) return res({ data: out, mime: "image/jpeg" });
+          m = Math.round(m * 0.8); q = Math.max(0.6, q - 0.06);
+        }
+        rej(new Error("taille"));
+      };
+      img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("lecture")); };
+      img.src = u;
+    });
+  }
+  // Bouton « photo » dans la zone de saisie. onSend({ id, data, mime }) enregistre la photo puis le message.
+  function mount(host, { onSend, before, onError }) {
+    if (!host || host.querySelector(".lp-btn")) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "lp-btn"; b.innerHTML = IC; b.title = "Envoyer une photo"; b.setAttribute("aria-label", "Envoyer une photo");
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.hidden = true;
+    host.classList.add("lv-host");
+    if (before && host.contains(before)) host.insertBefore(b, before); else host.appendChild(b);
+    host.appendChild(inp);
+    const err = (m) => (onError ? onError(m) : alert(m));
+    b.addEventListener("click", () => inp.click());
+    inp.addEventListener("change", async () => {
+      const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
+      b.disabled = true;
+      try { const r = await reduce(f); const id = rid(); mem[id] = r; await onSend({ id, data: r.data, mime: r.mime }); }
+      catch (e) { console.error(e); err(e && e.message === "type" ? "Ce fichier n'est pas une image." : "La photo n'a pas pu être envoyée. Vérifiez votre connexion et réessayez."); }
+      b.disabled = false;
+    });
+  }
+  let loader = null; const mem = {}, cache = new Map(), loading = new Map();
+  function html(id) {
+    if (!/^[A-Za-z0-9]{20}$/.test(String(id || ""))) return "";
+    const src = cache.get(id);
+    return src ? `<button type="button" class="lp-img" data-lp="${id}"><img src="${src}" alt="Photo envoyée" /></button>` : `<span class="lp-img wait" data-lp="${id}">Chargement…</span>`;
+  }
+  async function get(id) {
+    if (cache.has(id)) return cache.get(id);
+    if (loading.has(id)) return loading.get(id);
+    const pr = (async () => {
+      const v = mem[id] || (loader ? await loader(id) : null);
+      if (!v || !v.data) throw new Error("introuvable");
+      const src = `data:image/jpeg;base64,${v.data}`; cache.set(id, src); return src;
+    })();
+    loading.set(id, pr); pr.catch(() => loading.delete(id));
+    return pr;
+  }
+  // Remplit les vignettes qui attendent (à appeler après chaque affichage du chat)
+  function hydrate(root) {
+    (root || document).querySelectorAll(".lp-img.wait[data-lp]").forEach((el) => {
+      if (el.dataset.busy) return; el.dataset.busy = "1";
+      get(el.dataset.lp).then((src) => { if (el.isConnected) el.outerHTML = `<button type="button" class="lp-img" data-lp="${el.dataset.lp}"><img src="${src}" alt="Photo envoyée" /></button>`; })
+        .catch(() => { el.textContent = "Photo indisponible"; });
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("button.lp-img[data-lp]"); if (!t) { const z = e.target.closest(".lp-zoom"); if (z) z.remove(); return; }
+    const src = cache.get(t.dataset.lp); if (!src) return;
+    const z = document.createElement("div"); z.className = "lp-zoom"; z.innerHTML = `<img src="${src}" alt="Photo" />`; document.body.appendChild(z);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".lp-zoom").forEach((z) => z.remove()); });
+  return { mount, html, hydrate, setLoader: (fn) => { loader = fn; }, label: "📷 Photo" };
+})();
+
+// « Vu » et « en train d'écrire » : affichage commun aux 3 chats
+window.LGMAChat = (function () {
+  // container : la liste des messages ; mine : sélecteur des bulles envoyées par moi (avec data-at)
+  // vu : date (ms) à laquelle l'autre a lu la conversation ; typing : texte à afficher ou "" ; scroll : faire défiler en bas
+  function paint(container, { mine, vu, typing }) {
+    if (!container) return;
+    container.querySelectorAll(mine).forEach((b) => {
+      const sm = b.querySelector("small"); if (!sm) return;
+      let t = sm.querySelector(".lc-tick");
+      const seen = vu && +b.dataset.at && +b.dataset.at <= vu;
+      const txt = seen ? "✓✓" : "✓";
+      if (!t) { t = document.createElement("span"); t.className = "lc-tick"; sm.appendChild(t); }
+      if (t.textContent !== txt) t.textContent = txt;
+      if (t.classList.contains("seen") !== !!seen) t.classList.toggle("seen", !!seen);
+      if (t.title !== (seen ? "Vu" : "Envoyé")) t.title = seen ? "Vu" : "Envoyé";
+    });
+    let ty = container.querySelector(".lc-typing");
+    if (typing && !ty) { ty = document.createElement("div"); ty.className = "lc-typing"; ty.innerHTML = `<span class="lc-dots"><i></i><i></i><i></i></span><span></span>`; container.appendChild(ty); container.scrollTop = container.scrollHeight; }
+    if (typing && ty) { if (ty.lastChild.textContent !== typing) ty.lastChild.textContent = typing; if (ty !== container.lastElementChild) container.appendChild(ty); }
+    if (!typing && ty) ty.remove();
+  }
+  // Suit un document « chatetat » : renvoie l'état utile (vu de l'autre + s'il écrit, pendant 6 s après chaque frappe)
+  function tracker(otherVu, otherTape, onChange) {
+    let lastTape = null, until = 0, timer = null, etat = { vu: 0, typing: false };
+    function upd(doc) {
+      const vu = doc && doc[otherVu] ? (doc[otherVu].toMillis ? doc[otherVu].toMillis() : +doc[otherVu]) : 0;
+      const tp = doc && doc[otherTape] ? (doc[otherTape].toMillis ? doc[otherTape].toMillis() : +doc[otherTape]) : 0;
+      if (lastTape !== null && tp && tp !== lastTape) until = Date.now() + 6000;
+      lastTape = tp;
+      etat = { vu, typing: Date.now() < until };
+      onChange(etat);
+      clearTimeout(timer); if (etat.typing) timer = setTimeout(() => { etat = { ...etat, typing: Date.now() < until }; onChange(etat); }, until - Date.now() + 50);
+    }
+    return { update: upd, get: () => etat, reset: () => { lastTape = null; until = 0; etat = { vu: 0, typing: false }; }, stopTyping: () => { until = 0; etat = { ...etat, typing: false }; onChange(etat); } };
+  }
+  // Limite d'écriture : « en train d'écrire » au plus toutes les 3 s
+  function throttle(fn, ms) { let t = 0; return () => { const n = Date.now(); if (n - t > ms) { t = n; fn(); } }; }
+  return { paint, tracker, throttle };
+})();
