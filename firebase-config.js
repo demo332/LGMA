@@ -38,6 +38,16 @@ var EMAILJS_READY = !!(EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId);
 var ADMIN_URL = "https://lgma-services.com/admin.html";
 
 /* =========================================================
+   Recherche de commerces Google (panel admin → Cartes NFC → Nouvelle carte)
+   Clé Google Cloud du projet « LGMA Recherche », bloquée sur lgma-services.com.
+   parJour : limite de recherches par jour dans le panel (Google bloque aussi à 120/jour).
+   ========================================================= */
+var GOOGLE_PLACES = {
+  key: "AIzaSyAztsT6IomFzQoQOqvSj-uSesJZP2iFE8s",
+  parJour: 120,
+};
+
+/* =========================================================
    Infos de l'entreprise (utilisées sur les devis PDF du panel admin)
    👉 Complète le SIRET et l'adresse dès que tu les as.
    👉 Vérifie la mention TVA : elle est valable si tu es en franchise de TVA
